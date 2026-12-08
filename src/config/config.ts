@@ -1,6 +1,19 @@
 import { config } from 'dotenv'
 config()
 
+/**
+ * Lista de origins de Miruro desde el env (`MIRURO_ORIGINS`), separados por
+ * coma y trimados. `undefined` = env ausente (usa el default); una lista
+ * seteada pero vacía queda vacía a propósito: el canary la reporta.
+ */
+const MIRURO_ORIGINS_ENV = process.env.MIRURO_ORIGINS
+const miruroOriginsFromEnv: string[] | undefined =
+  MIRURO_ORIGINS_ENV === undefined
+    ? undefined
+    : MIRURO_ORIGINS_ENV.split(',')
+        .map((origin) => origin.trim())
+        .filter(Boolean)
+
 export const CONFIG = {
   JIKAN_BASE: process.env.JIKAN_BASE || 'https://api.jikan.moe/v4',
   MAL_BASE: 'https://myanimelist.net',
@@ -36,4 +49,27 @@ export const CONFIG = {
   // responder 407 sin ellas, H-18).
   PROXY_USER: process.env.PROXY_USER,
   PROXY_PASS: process.env.PROXY_PASS,
+
+  /**
+   * Miruro (fuente de enlaces/episodios/video, S2/S7). Dominios por orden de
+   * rotación (F6): los scripts los consumen de acá, nunca `miruro.tv`
+   * hardcodeado. Con el env seteado pero sin dominios válidos no hay
+   * fallback silencioso: el canary reporta `config_invalid`.
+   */
+  MIRURO_ORIGINS: miruroOriginsFromEnv ?? ['https://miruro.tv'],
+  MIRURO_SIDECAR_URL: process.env.MIRURO_SIDECAR_URL || 'http://127.0.0.1:8099',
+
+  /**
+   * Baseline del canary diario (S7): identidad de `/health` (64 hex), nombre
+   * del chunk de unseal del bundle (`<nodo>.<hash>.js`) y llave de sellado
+   * del env del SSR (`PUBLIC_PROXY_OBF_KEY`, la ruta proxy depende de ella).
+   * Tras un cambio upstream deliberado se actualiza por env o default; el
+   * reporte del canary siempre imprime observado vs esperado.
+   */
+  MIRURO_IDENTITY_VERSION:
+    process.env.MIRURO_IDENTITY_VERSION ||
+    '3a11831a515eb2ae74db062f3a8606fd93cf204be861ffaac09696365e0254b1',
+  MIRURO_UNSEAL_CHUNK: process.env.MIRURO_UNSEAL_CHUNK || '20.De5sJIaw.js',
+  MIRURO_SEAL_KEY:
+    process.env.MIRURO_SEAL_KEY || 'a54d389c18527d9fd3e7f0643e27edbe',
 }
