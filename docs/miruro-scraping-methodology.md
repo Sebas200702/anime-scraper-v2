@@ -145,6 +145,32 @@ byte). Al validar, el sidecar obtiene URLs de video sin browser.
   "signed HLS proxy". Es la parte más costosa en infraestructura del proyecto —
   presupuestarla desde el inicio.
 
+## F0/V0 recon — resultados medidos (2026-12-08)
+
+Captura real con Chromium patchright + curl_cffi (artefactos en
+`/tmp/opencode/miruro-recon/`: `events.json`, `home.html`, `watch.html`,
+`info.html`).
+
+| Medición | Resultado |
+|---|---|
+| Stack | **SvelteKit** (`id="svelte-announcer"`); datos inline vía chunks devalue `__sveltekit_jjd15k.resolve(N, ...)` en `<script>` |
+| **Crawl de metadata SIN browser** | ✅ `curl_cffi impersonate='chrome'` → 200, 1.69 MB, chunks completos. Validado end-to-end vía sidecar `/fetch` (FetcherSession) |
+| Identidad en data | `anime:{id:<token>, external_ids:{anilist, mal, kitsu, tvdb, imdb, anidb, simkl, wikidata, anisearch, livechart, animethemes, anime_planet, animeschedule, animecountdown, animefillerlist, animefillerguide, animenewsnetwork}, title{romaji,english,native}, episode_counts:{raw,sub,dub}, format, status, season, scores, ...}` |
+| Episodios en SSR | array completo por título: `episode_number, absolute_number, aired_season_number, kind, canon_type, title, synopsis, thumbnail_url (TMDB), aired_on, duration_seconds, finale_type, skip_times` |
+| Estabilidad del token | ✅ mismo token en 4 transportes/tiempos (browser del user, webfetch ~13:40, patchright ~15:00, curl_cffi ~15:10) → los tokens de URL son estables y NO dependen del fingerprint |
+| Capa de identidad aparte | workers `h1_...` + `POST /api/v1/identities` + `/health` con `identity_version` — anti-fraude/tracking, separada de los tokens de URL |
+| Endpoint de canary | `GET https://miruro.tv/health` → `{status:"ok", identity_version:"<64hex>"}` — hook natural para T9 |
+| Video/pipe | NO capturado aún: "Loading sources" requiere interacción en el player; V0 sigue con captura CDP en replay |
+
+Implicancias:
+- El crawl de `/info` = **HTTP puro (rung 1)**. Browser solo para bootstrap/refresh
+  de sesión CF y captura de streaming. La escalera F2 queda validada en su base.
+- T8 parser: extraer los chunks devalue del SSR → objetos tipados. El fixture
+  commiteado será el chunk extraído (no el HTML crudo de 2 MB).
+- Preguntas F0 restantes: dub gaps por episodio (el chunk trae
+  `episode_counts.dub` global; huecos sin verificar) y tokens de títulos trampa
+  (split cours) → se resuelven con el parser T8 + crawl de catálogo.
+
 ## Metodología — 7 fases
 
 ### F0 · Recon (antes de código)
