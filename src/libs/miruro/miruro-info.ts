@@ -1,5 +1,5 @@
 import { MiruroParseError } from './miruro-error.js'
-import { extractChunks } from './miruro-extract.js'
+import { extractChunks, extractMiruroInlinePayloads } from './miruro-extract.js'
 import type {
   MiruroEpisode,
   MiruroExternalIds,
@@ -21,23 +21,31 @@ const countOrNull = (value: unknown): number | null =>
 interface AnimeMatch {
   readonly value: Record<string, unknown>
   readonly inClusterData: boolean
+  /** El match vive bajo una clave `detail` (entrada inline de la página). */
+  readonly inDetail: boolean
 }
 
 /**
  * Busca objetos anime (`id` string === token, `title` objeto y
- * `episode_counts`) en los chunks, marcando los que viven dentro de un `data`
- * de cluster. En las fixtures grabadas el token canónico aparece exactamente
- * una vez como anime (en el `data` del cluster "show"); los cards de
- * recomendados/relaciones de otros títulos comparten forma pero no token.
+ * `episode_counts`) en los payloads del SSR (chunks `.resolve` + entradas
+ * inline de `kit.start`), marcando los que viven dentro de un `data` de
+ * cluster o bajo un `detail`. En las fixtures grabadas el token canónico
+ * aparece exactamente una vez como anime (en el `data` del cluster "show" o
+ * en el `detail` inline de la página); los cards de recomendados/relaciones
+ * de otros títulos comparten forma pero no token.
  */
 const collectAnimeMatches = (
-  chunks: Map<number, unknown>,
-  expectedToken: string,
+  payloads: readonly unknown[],
+  expectedToken: string
 ): AnimeMatch[] => {
   const matches: AnimeMatch[] = []
-  const walk = (value: unknown, inClusterData: boolean): void => {
+  const walk = (
+    value: unknown,
+    inClusterData: boolean,
+    inDetail: boolean
+  ): void => {
     if (Array.isArray(value)) {
-      for (const item of value) walk(item, inClusterData)
+      for (const item of value) walk(item, inClusterData, inDetail)
       return
     }
     const record = asRecord(value)
@@ -47,23 +55,25 @@ const collectAnimeMatches = (
       asRecord(record.title) !== null &&
       'episode_counts' in record
     ) {
-      matches.push({ value: record, inClusterData })
+      matches.push({ value: record, inClusterData, inDetail })
     }
     for (const [key, child] of Object.entries(record)) {
-      walk(child, inClusterData || key === 'data')
+      walk(child, inClusterData || key === 'data', inDetail || key === 'detail')
     }
   }
-  for (const value of chunks.values()) walk(value, false)
+  for (const payload of payloads) walk(payload, false, false)
   return matches
 }
 
 const mapAnime = (
   raw: Record<string, unknown>,
-  token: string,
+  token: string
 ): MiruroTitleInfo => {
   const externalIdsRaw = asRecord(raw.external_ids)
   if (externalIdsRaw === null) {
-    throw new MiruroParseError(`el anime ${token} no trae external_ids en el SSR`)
+    throw new MiruroParseError(
+      `el anime ${token} no trae external_ids en el SSR`
+    )
   }
   const idLists: Array<[string, readonly string[]]> = []
   for (const [source, value] of Object.entries(externalIdsRaw)) {
@@ -78,14 +88,14 @@ const mapAnime = (
   const slug = externalIds.animeschedule?.[0] ?? externalIds.anime_planet?.[0]
   if (slug === undefined) {
     throw new MiruroParseError(
-      `el anime ${token} no trae slug en animeschedule/anime_planet`,
+      `el anime ${token} no trae slug en animeschedule/anime_planet`
     )
   }
   const title = asRecord(raw.title)
   const counts = asRecord(raw.episode_counts)
   if (title === null || counts === null) {
     throw new MiruroParseError(
-      `el anime ${token} no trae title/episode_counts completos`,
+      `el anime ${token} no trae title/episode_counts completos`
     )
   }
   return {
@@ -109,22 +119,37 @@ const mapAnime = (
 /**
  * Parsea la página SSR `/info/<token>/<slug>` y devuelve la identidad del
  * título cuyo id de Miruro === `expectedToken` (S2). El token es opaco: se
- * devuelve tal cual y nunca se invierte. Falla con MiruroParseError si el
- * token no aparece como anime en los chunks, o si aparece más de una vez sin
- * poder desambiguarse por el cluster — nunca un resultado vacío silencioso.
+ * devuelve tal cual y nunca se invierte. La identidad puede llegar por dos
+ * transportes: los chunks `.resolve` (cluster "show") o la entrada inline de
+ * `kit.start` bajo `detail` — el mismo load, mismos campos (verificado en
+ * fixtures con ambos presentes). Preferencia: `detail` inline (la identidad
+ * propia de la página); sin detail, cluster; sin nada de eso, cualquier
+ * match único. Falla con MiruroParseError si el token no aparece como anime
+ * o si aparece más de una vez sin poder desambiguarse — nunca un resultado
+ * vacío silencioso.
  */
 export const parseAnimeInfo = (
   html: string,
-  expectedToken: string,
+  expectedToken: string
 ): MiruroTitleInfo => {
-  const matches = collectAnimeMatches(extractChunks(html), expectedToken)
+  const payloads: unknown[] = [...extractChunks(html).values()]
+  payloads.push(...extractMiruroInlinePayloads(html))
+  const matches = collectAnimeMatches(payloads, expectedToken)
+  const detailMatches = matches.filter((match) => match.inDetail)
   const clustered = matches.filter((match) => match.inClusterData)
-  const pool = clustered.length > 0 ? clustered : matches
+  let pool: readonly AnimeMatch[]
+  if (detailMatches.length > 0) {
+    pool = detailMatches
+  } else if (clustered.length > 0) {
+    pool = clustered
+  } else {
+    pool = matches
+  }
   if (pool.length !== 1) {
     throw new MiruroParseError(
       pool.length === 0
-        ? `el token ${expectedToken} no aparece como anime en los chunks devalue del SSR`
-        : `el token ${expectedToken} aparece ${pool.length} veces como anime; dato ambiguo`,
+        ? `el token ${expectedToken} no aparece como anime en los payloads devalue del SSR`
+        : `el token ${expectedToken} aparece ${pool.length} veces como anime; dato ambiguo`
     )
   }
   const [match] = pool
@@ -142,13 +167,14 @@ const looksLikeEpisodes = (value: unknown): boolean => {
       inner.some((item) => {
         const record = asRecord(item)
         return record !== null && 'episode_number' in record
-      }),
+      })
   )
 }
 
 const mapSkipTime = (raw: unknown): MiruroSkipTime => {
   const record = asRecord(raw)
-  if (record === null) return { kind: null, startSeconds: null, endSeconds: null }
+  if (record === null)
+    return { kind: null, startSeconds: null, endSeconds: null }
   return {
     kind: textOrNull(record.kind),
     startSeconds: countOrNull(record.start_seconds),
@@ -192,14 +218,16 @@ const mapEpisode = (raw: unknown): MiruroEpisode => {
  */
 export const parseEpisodes = (html: string): readonly MiruroEpisode[] => {
   const candidates: Array<Array<unknown[]>> = []
-  for (const value of extractChunks(html).values()) {
+  const payloads: unknown[] = [...extractChunks(html).values()]
+  payloads.push(...extractMiruroInlinePayloads(html))
+  for (const value of payloads) {
     if (looksLikeEpisodes(value)) candidates.push(value as Array<unknown[]>)
   }
   if (candidates.length !== 1) {
     throw new MiruroParseError(
       candidates.length === 0
         ? 'el SSR no trae chunk de episodios (array con episode_number)'
-        : `el SSR trae ${candidates.length} chunks que parecen episodios; dato ambiguo`,
+        : `el SSR trae ${candidates.length} chunks que parecen episodios; dato ambiguo`
     )
   }
   const [episodes] = candidates
