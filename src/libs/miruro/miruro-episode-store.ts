@@ -24,8 +24,10 @@ import type {
  * Takes the engine as a parameter (injection) so tests run against a
  * disposable database; the seed script passes the scraper pool.
  */
-export const upsertMiruroEpisode = async (
-  database: NodePgDatabase,
+export const upsertMiruroEpisode = async <
+  TSchema extends Record<string, unknown> = Record<string, never>,
+>(
+  database: NodePgDatabase<TSchema>,
   row: MiruroEpisodeInsert
 ): Promise<MiruroEpisodeRow> => {
   if (
@@ -72,8 +74,10 @@ export const upsertMiruroEpisode = async (
  * carries the upstream URL verbatim (WEBVTT `.jpeg`/`.vtt`/`.srt`); anidev
  * normalizes it to text/vtt in its proxy.
  */
-export const upsertMiruroEpisodeSubtitle = async (
-  database: NodePgDatabase,
+export const upsertMiruroEpisodeSubtitle = async <
+  TSchema extends Record<string, unknown> = Record<string, never>,
+>(
+  database: NodePgDatabase<TSchema>,
   row: MiruroEpisodeSubtitleInsert
 ): Promise<MiruroEpisodeSubtitleRow> => {
   const [stored] = await database

@@ -80,10 +80,15 @@ const createMockSidecarFetch = (
 ): { fetchImpl: typeof fetch; requestedUrls: string[] } => {
   const requestedUrls: string[] = []
   const fetchImpl = (async (
-    input: RequestInfo | URL,
+    input: string | URL | Request,
     init?: RequestInit
   ): Promise<Response> => {
-    const endpoint = typeof input === 'string' ? input : input.toString()
+    const endpoint =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url
     if (!endpoint.endsWith('/fetch')) {
       return new Response('Not found', { status: 404 })
     }

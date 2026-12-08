@@ -48,9 +48,7 @@ const healthBody = (identityVersion: string): string =>
   `{"status":"ok","identity_version":"${identityVersion}","version":"2.1.6",` +
   `"timestamp":"2026-12-08T17:09:42.794Z"}`
 
-interface FakeRoutes {
-  readonly [url: string]: string | Error
-}
+type FakeRoutes = Record<string, string | Error>
 
 const fakeFetch = (routes: FakeRoutes) => {
   const calls: string[] = []

@@ -65,7 +65,7 @@ describe('sealMiruroUrl: static XOR key + unpadded base64url (§T5 measured)', (
     )
     const key = Buffer.from(MIRURO_SEAL_KEY, 'hex')
     for (let i = 0; i < bytes.length; i++) {
-      bytes[i] = bytes[i] ^ key[i % key.length]
+      bytes[i] = (bytes[i] ?? 0) ^ (key[i % key.length] ?? 0)
     }
     expect(bytes.toString('utf-8')).toBe(url)
   })
@@ -402,7 +402,7 @@ describe('buildMiruroEpisodeRows: parse → staging rows (sealedSrc = seal(strea
     )
     const key = Buffer.from(MIRURO_SEAL_KEY, 'hex')
     for (let i = 0; i < bytes.length; i++) {
-      bytes[i] = bytes[i] ^ key[i % key.length]
+      bytes[i] = (bytes[i] ?? 0) ^ (key[i % key.length] ?? 0)
     }
     expect(bytes.toString('utf-8')).toBe(
       'https://echomeadow.glowmoon.top/m/AeTdsS6VjqcQZ7bjbmxO2YOFg8kFqR1qO8R7rAWzj5Gk0HMhM7hLQtiWQAHvvAW-aXnXmhtmAoNlPvGX153xzKSD0yktQLoXR6IXxrRWLTl8_pugvX9_t3T-_obhyGsopbyx8vgSiVAo9mnCpdjule7im-_Y4M2hzgFZT2Sza4SAaK5B7_b_8Uxo1zewY9JitlOl6lzDELx4TxJlxF1Ggk1Jmba4ue2xcFUB6gtw_K5CdhjEyoRSEwPxT54KzVrfKpMPfl85GlfrMGGk_79FDKJYDd2EfBO6nLzdvju7Myu0LxdrHfmuL05MtrBM73XydhxMRd9BKSGcMg.m3u8'
@@ -556,7 +556,7 @@ describe('miruroEpisodeSeed: unit-testable pieces (no network, no sidecar)', () 
 
   test('enumerateEpisodeTargets bounds episodes by the stored counts (S3 rule)', () => {
     const targets = enumerateEpisodeTargets(
-      { token: TOKEN, slug: 'one-piece', subCount: 1180, dubCount: 1162 },
+      { subCount: 1180, dubCount: 1162 },
       20
     )
     expect(targets).toHaveLength(40)
@@ -571,20 +571,12 @@ describe('miruroEpisodeSeed: unit-testable pieces (no network, no sidecar)', () 
   })
 
   test('enumerateEpisodeTargets skips unavailable audio and honors maxEpisodes=0 as unlimited', () => {
-    expect(
-      enumerateEpisodeTargets(
-        { token: 't', slug: 's', subCount: 3, dubCount: 0 },
-        20
-      )
-    ).toEqual([
+    expect(enumerateEpisodeTargets({ subCount: 3, dubCount: 0 }, 20)).toEqual([
       { ep: 1, audio: 'sub' },
       { ep: 2, audio: 'sub' },
       { ep: 3, audio: 'sub' },
     ])
-    const unlimited = enumerateEpisodeTargets(
-      { token: 't', slug: 's', subCount: 4, dubCount: 2 },
-      0
-    )
+    const unlimited = enumerateEpisodeTargets({ subCount: 4, dubCount: 2 }, 0)
     expect(unlimited).toHaveLength(6)
     expect(unlimited[4]).toEqual({ ep: 1, audio: 'dub' })
   })

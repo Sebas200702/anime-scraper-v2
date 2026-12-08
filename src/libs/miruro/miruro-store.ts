@@ -13,9 +13,11 @@ import type { MiruroTitleInsert } from './miruro-types.js'
  * Recibe el motor por parámetro (inyección) para que los tests corran contra
  * una DB desechable; el script de siembra pasa el pool del scraper.
  */
-export const upsertMiruroTitle = async (
-  database: NodePgDatabase,
-  row: MiruroTitleInsert,
+export const upsertMiruroTitle = async <
+  TSchema extends Record<string, unknown> = Record<string, never>,
+>(
+  database: NodePgDatabase<TSchema>,
+  row: MiruroTitleInsert
 ): Promise<MiruroTitle> => {
   const [stored] = await database
     .insert(miruroTitle)

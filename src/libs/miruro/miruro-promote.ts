@@ -170,8 +170,8 @@ export const resolveTitleAnimeId = (
   return null
 }
 
-const loadMiruroTitles = async (
-  database: NodePgDatabase,
+const loadMiruroTitles = async <TSchema extends Record<string, unknown>>(
+  database: NodePgDatabase<TSchema>,
   options: MiruroPromoteOptions
 ): Promise<MiruroTitleRow[]> => {
   const conditions = []
@@ -194,8 +194,8 @@ const loadMiruroTitles = async (
   return baseQuery
 }
 
-const loadResolutionIndexes = async (
-  database: NodePgDatabase,
+const loadResolutionIndexes = async <TSchema extends Record<string, unknown>>(
+  database: NodePgDatabase<TSchema>,
   titles: readonly MiruroTitleRow[]
 ): Promise<{
   anilistToAnimeId: Map<number, number>
@@ -245,8 +245,10 @@ const loadResolutionIndexes = async (
  * (`miruro_episode_subtitle`) into the mirrored catalog tables
  * (`episode_source` and `episode_subtitle`).
  */
-export const promoteMiruroToCatalog = async (
-  database: NodePgDatabase,
+export const promoteMiruroToCatalog = async <
+  TSchema extends Record<string, unknown> = Record<string, never>,
+>(
+  database: NodePgDatabase<TSchema>,
   options: MiruroPromoteOptions = {}
 ): Promise<MiruroPromoteReport> => {
   const dry = options.dry ?? false

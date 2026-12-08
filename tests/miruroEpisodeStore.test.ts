@@ -155,13 +155,9 @@ describe('miruroEpisode: schema metadata (no DB)', () => {
     const uniques = config.indexes.filter((i) => i.config.unique)
     expect(uniques).toHaveLength(1)
     expect(uniques[0]?.config.name).toBe('miruro_episode_row_unique')
-    expect(uniques[0]?.config.columns.map((c) => c.name)).toEqual([
-      'token',
-      'episode_number',
-      'audio',
-      'provider',
-      'server_name',
-    ])
+    expect(
+      uniques[0]?.config.columns.map((c) => ('name' in c ? c.name : undefined))
+    ).toEqual(['token', 'episode_number', 'audio', 'provider', 'server_name'])
   })
 })
 
@@ -180,13 +176,14 @@ describe('miruroEpisodeSubtitle: schema metadata (no DB)', () => {
   })
 
   test('all payload columns are NOT NULL: token, episode_number, provider, language, src', () => {
-    for (const column of [
+    const requiredColumns = [
       'token',
       'episodeNumber',
       'provider',
       'language',
       'src',
-    ]) {
+    ] as const
+    for (const column of requiredColumns) {
       expect(columns[column]).toMatchObject({ notNull: true })
     }
     expect(columns.language).toMatchObject({
@@ -213,13 +210,9 @@ describe('miruroEpisodeSubtitle: schema metadata (no DB)', () => {
     const uniques = config.indexes.filter((i) => i.config.unique)
     expect(uniques).toHaveLength(1)
     expect(uniques[0]?.config.name).toBe('miruro_episode_subtitle_unique')
-    expect(uniques[0]?.config.columns.map((c) => c.name)).toEqual([
-      'token',
-      'episode_number',
-      'provider',
-      'language',
-      'src',
-    ])
+    expect(
+      uniques[0]?.config.columns.map((c) => ('name' in c ? c.name : undefined))
+    ).toEqual(['token', 'episode_number', 'provider', 'language', 'src'])
   })
 })
 
@@ -265,6 +258,8 @@ describe.skipIf(!RUN)(
         .insert(miruroEpisode)
         .values(episodeRow())
         .returning()
+      expect(inserted).toBeDefined()
+      if (!inserted) throw new Error('expected inserted miruro_episode row')
       expect(inserted.token).toBe(TOKEN)
       expect(inserted.episodeNumber).toBe(1179)
       expect(inserted.audio).toBe('sub')

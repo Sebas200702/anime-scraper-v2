@@ -15,10 +15,15 @@ const createMockFetch = (
 ): { fetchImpl: typeof fetch; requests: RecordedRequest[] } => {
   const requests: RecordedRequest[] = []
   const fetchImpl = (async (
-    input: RequestInfo | URL,
+    input: string | URL | Request,
     init?: RequestInit
   ): Promise<Response> => {
-    const url = typeof input === 'string' ? input : input.toString()
+    const url =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url
     const headers = new Headers(init?.headers)
     const recorded: RecordedRequest = { url, headers }
     requests.push(recorded)
@@ -219,7 +224,7 @@ describe('JkAnimeProvider', () => {
 
     const networkErrorFetch = (async () => {
       throw new Error('ECONNRESET')
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const providerErr = new JkAnimeProvider({ fetchImpl: networkErrorFetch })
     const resErr = await providerErr.resolveEpisode({

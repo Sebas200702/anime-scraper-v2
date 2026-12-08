@@ -397,6 +397,8 @@ describe.skipIf(!RUN)('promoteMiruroToCatalog (DB integration)', () => {
       .insert(episode)
       .values({ animeId: 21, number: 1, title: 'I am Luffy!' })
       .returning()
+    expect(opEp1).toBeDefined()
+    if (!opEp1) throw new Error('expected inserted episode row')
 
     // Seed miruro_title:
     // 1. One Piece (matched via anime_external_ids.anilist_id)

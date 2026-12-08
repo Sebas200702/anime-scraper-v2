@@ -122,9 +122,9 @@ describe('miruroTitle: metadata del schema (sin DB)', () => {
       notNull: true,
       hasDefault: true,
     })
-    expect(
-      (columns.fetchedAt as { withTimezone?: boolean }).withTimezone
-    ).toBe(true)
+    expect((columns.fetchedAt as { withTimezone?: boolean }).withTimezone).toBe(
+      true
+    )
   })
 
   test('token y anilist_id tienen unique indexes independientes', () => {
@@ -147,7 +147,7 @@ const TOKEN = 'o8FU9Se7l1zWPEIo28kel7S1tthb6ldF'
  */
 const asPgError = (err: unknown): { code?: string; constraint?: string } => {
   const cause = (err as { cause?: unknown })?.cause
-  return ((cause ?? err) ?? {}) as { code?: string; constraint?: string }
+  return (cause ?? err ?? {}) as { code?: string; constraint?: string }
 }
 
 const dupInsert = async (values: {
@@ -181,6 +181,8 @@ describe.skipIf(!RUN)('miruro_title: round-trip y unicidad (DB)', () => {
       })
       .returning()
 
+    expect(inserted).toBeDefined()
+    if (!inserted) throw new Error('expected inserted miruro_title row')
     expect(inserted.token).toBe(TOKEN)
     expect(inserted.slug).toBe('one-piece')
     expect(inserted.anilistId).toBe(21)
@@ -194,6 +196,8 @@ describe.skipIf(!RUN)('miruro_title: round-trip y unicidad (DB)', () => {
       .select()
       .from(miruroTitle)
       .where(eq(miruroTitle.token, TOKEN))
+    expect(fetched).toBeDefined()
+    if (!fetched) throw new Error('expected fetched miruro_title row')
     expect(fetched.anilistId).toBe(21)
     expect(fetched.fetchedAt).toBeInstanceOf(Date)
   })
@@ -235,10 +239,17 @@ describe.skipIf(!RUN)('miruro_title: round-trip y unicidad (DB)', () => {
       dubCount: 24,
       domain: 'miruro.tv',
     }
-    await db.insert(miruroTitle).values(row).onConflictDoUpdate({
-      target: miruroTitle.token,
-      set: { subCount: row.subCount, dubCount: row.dubCount, domain: row.domain },
-    })
+    await db
+      .insert(miruroTitle)
+      .values(row)
+      .onConflictDoUpdate({
+        target: miruroTitle.token,
+        set: {
+          subCount: row.subCount,
+          dubCount: row.dubCount,
+          domain: row.domain,
+        },
+      })
     await db
       .insert(miruroTitle)
       .values({ ...row, subCount: 40 })
