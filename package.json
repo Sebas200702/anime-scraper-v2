@@ -13,6 +13,7 @@
     "start": "bun dist/src/index.js",
     "dev": "bun src/index.ts",
     "serve": "bun src/server.ts",
+    "start:provider-service": "bun src/server/providerServer.ts",
     "incremental": "bun src/scripts/incremental.ts",
     "incremental:hot": "bun src/scripts/incremental.ts --drain --group=hot",
     "incremental:slow": "bun src/scripts/incremental.ts --drain --group=slow",

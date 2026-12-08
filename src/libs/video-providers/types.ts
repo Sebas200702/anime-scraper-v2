@@ -14,6 +14,7 @@ export interface VideoProviderLookup {
   readonly anilistId: number
   readonly malId?: number | null
   readonly episodeNumber: number
+  readonly title?: string
   readonly preferredAudio?: readonly VideoAudioTrack[]
 }
 
