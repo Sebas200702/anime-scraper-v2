@@ -42,8 +42,9 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
 
 ## Tasks
 
-- **T1** [S2,S6] Schema staging `miruro_title` scraper-local + migración + tests — delegated (writer A, paralelo) — in_progress
-- **T2** [S6] Sidecar Python Scrapling (`/health`, `/fetch`, `/session/refresh`) + Dockerfile + tests con mocks — delegated (writer B, paralelo) — in_progress
+- **T1** [S2] Schema staging `miruro_title` scraper-local + migración + tests — delegated (writer A, paralelo) — **done** @ `2a4392c` — RED (module not found) → GREEN: unit 9 pass/4 skip; `RUN_DB_TESTS=1` 13 pass/0 fail (Postgres 18.7 real, DB desechable `miruro_schema_test`); `bun run build` exit 0. Ratificación parent: los writes `drizzle/meta/_journal.json` + `drizzle/meta/0011_snapshot.json` (side effect mecánico del `db:generate` autorizado) **se retienen** — sin ellos `migrate()` no aplica 0011. Nota honesta del writer: S2 cubierto solo a nivel schema; el llenado de la tabla es T8.
+- **T2** [S6] Sidecar Python Scrapling (`/health`, `/fetch`, `/session/refresh`) + Dockerfile + tests con mocks — delegated (writer B, paralelo) — **done** @ `8a5946c` — RED (ImportError) → GREEN: 12 passed (pytest 0.21s, mocks de `app.fetchers`, sin red/sin browser; seam probado con `scrapling` ausente). Rung 2 (persistencia de `cf_clearance` en TS) queda para el wiring con T8/T9. `sidecar/.gitignore` corregido por el parent (+`*.egg-info/`). Chromium/playwright NO instalados todavía (TODO en Dockerfile; el browser real se valida en T3/T4).
+- **Suite completa** (parent, una vez): `bun test` → 333 pass / 91 skip / 0 fail (424 tests, 67 archivos).
 - **T3** [S2,S3] F0 recon: estabilidad del token, numeración `ep` en títulos trampa, dub contiguo vs gaps, validación TMDB stills — pending (requiere T2)
 - **T4** [S5] V0 recon del pipe: captura CDP → contrato documentado — pending (requiere T2)
 - **T5** [S1,S5] V1 cliente del pipe validado byte a byte contra captura CDP — pending
@@ -71,6 +72,13 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
   video requería decisión de alcance.
 - **L6** (2026-12-08): owner: "todo quiero que los capitulos se puedan ver
   desde anidev" — video EN alcance, riesgo ToS aceptado.
+- **L10** (2026-12-08): Incidente T2-verificado: `scrapling install` falló
+  (`patchright install chromium` exit 1) porque la base wheel de scrapling
+  0.5.3 no trae fetchers (`Requires: cssselect, lxml, orjson, tld...`). Fix:
+  `pip install "scrapling[fetchers]"` (instala patchright 1.64.4 + curl_cffi,
+  el TLS impersonation del Fetcher) y `sidecar/pyproject.toml` ahora declara
+  `scrapling[fetchers]` para que una instalación fresca no repita el fallo.
+  Descarga de Chromium reintentada en background.
 - **L7** (2026-12-08): "Lito utiliza multi agentes par empezar a implementar" —
   arranque: branch `feat/miruro-source` desde `origin/main`, writers paralelos
   T1 (schema) y T2 (sidecar). Recon F0/V0 (T3/T4) después, sobre el sidecar.
@@ -81,4 +89,5 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
   manual.
 - **L9** (2026-12-08): Espejo Engram PENDIENTE (transport degradado,
   `session registration was not acknowledged`). El archivo es la fuente de
-  verdad; resincronizar cuando Engram vuelva.
+  verdad; resincronizar cuando Engram vuelva. Retry tras el cierre de T1/T2
+  también falló — sigue pendiente.
