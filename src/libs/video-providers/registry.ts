@@ -10,6 +10,8 @@ import {
 import type {
   NormalizedSubtitleTrack,
   NormalizedVideoSource,
+  SubtitleProvider,
+  SubtitleProviderLookup,
   VideoProviderLookup,
   VideoSourceProvider,
 } from './types.js'
@@ -52,27 +54,53 @@ const isUndefinedTableError = (error: unknown): boolean => {
 
 export class ProviderRegistry {
   readonly providers: readonly VideoSourceProvider[]
+  readonly subtitleProviders: readonly SubtitleProvider[]
   private readonly db: NodePgDatabase | null
 
   constructor(
     providers: readonly VideoSourceProvider[],
-    db: NodePgDatabase | null = null
+    db: NodePgDatabase | null = null,
+    subtitleProviders: readonly SubtitleProvider[] = []
   ) {
     this.providers = [...providers]
     this.db = db
+    this.subtitleProviders = [...subtitleProviders]
   }
 
   get providerIds(): readonly string[] {
     return this.providers.map((provider) => provider.id)
   }
 
+  get subtitleProviderIds(): readonly string[] {
+    return this.subtitleProviders.map((provider) => provider.id)
+  }
+
   async resolveAll(lookup: VideoProviderLookup): Promise<ResolveAllResult> {
-    const settled = await Promise.allSettled(
-      this.providers.map(async (provider) => ({
-        id: provider.id,
-        result: await provider.resolveEpisode(lookup),
-      }))
-    )
+    const subtitleLookup: SubtitleProviderLookup | null =
+      lookup.malId !== undefined && lookup.malId !== null
+        ? {
+            malId: lookup.malId,
+            anilistId: lookup.anilistId,
+            episodeNumber: lookup.episodeNumber,
+            title: lookup.title,
+          }
+        : null
+
+    const [settled, subtitleSettled] = await Promise.all([
+      Promise.allSettled(
+        this.providers.map(async (provider) => ({
+          id: provider.id,
+          result: await provider.resolveEpisode(lookup),
+        }))
+      ),
+      subtitleLookup !== null && this.subtitleProviders.length > 0
+        ? Promise.allSettled(
+            this.subtitleProviders.map((provider) =>
+              provider.resolveSubtitles(subtitleLookup)
+            )
+          )
+        : Promise.resolve([]),
+    ])
 
     const bestSourceByKey = new Map<string, NormalizedVideoSource>()
     const subtitleByKey = new Map<string, NormalizedSubtitleTrack>()
@@ -95,6 +123,16 @@ export class ProviderRegistry {
       }
 
       for (const subtitle of result.subtitles) {
+        const key = `${subtitle.language}\0${subtitle.src}`
+        if (!subtitleByKey.has(key)) {
+          subtitleByKey.set(key, subtitle)
+        }
+      }
+    }
+
+    for (const entry of subtitleSettled) {
+      if (entry.status !== 'fulfilled') continue
+      for (const subtitle of entry.value) {
         const key = `${subtitle.language}\0${subtitle.src}`
         if (!subtitleByKey.has(key)) {
           subtitleByKey.set(key, subtitle)

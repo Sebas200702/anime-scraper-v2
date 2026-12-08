@@ -10,6 +10,7 @@ const DEFAULT_PORT = 8098
 export interface ProviderServerDeps {
   readonly sidecarUrl: string
   readonly providerIds: readonly string[]
+  readonly subtitleProviderIds?: readonly string[]
   readonly secret?: string
   readonly negativeCacheTtlMs?: number
   readonly now?: () => number
@@ -106,6 +107,9 @@ export const createProviderServerHandler = (
       return jsonResponse({
         ok: true,
         providers: [...deps.providerIds],
+        ...(deps.subtitleProviderIds !== undefined
+          ? { subtitleProviders: [...deps.subtitleProviderIds] }
+          : {}),
         sidecarUrl: deps.sidecarUrl,
       })
     }
@@ -192,12 +196,14 @@ const startProviderServer = async (): Promise<void> => {
     { db },
     { JkAnimeProvider },
     { MiruroProvider },
+    { OpenSubtitlesProvider },
     { ProviderRegistry },
   ] = await Promise.all([
     import('../config/config.js'),
     import('../libs/db.js'),
     import('../libs/video-providers/jkanime-provider.js'),
     import('../libs/video-providers/miruro-provider.js'),
+    import('../libs/video-providers/opensubtitles-provider.js'),
     import('../libs/video-providers/registry.js'),
   ])
 
@@ -212,11 +218,15 @@ const startProviderServer = async (): Promise<void> => {
     db,
   })
   const jkAnimeProvider = new JkAnimeProvider()
-  const registry = new ProviderRegistry([miruroProvider, jkAnimeProvider], db)
+  const openSubtitlesProvider = new OpenSubtitlesProvider()
+  const registry = new ProviderRegistry([miruroProvider, jkAnimeProvider], db, [
+    openSubtitlesProvider,
+  ])
 
   const handler = createProviderServerHandler({
     sidecarUrl,
     providerIds: registry.providerIds,
+    subtitleProviderIds: registry.subtitleProviderIds,
     secret,
     resolve: (req) => registry.resolveAndPromote(req),
   })
@@ -227,7 +237,7 @@ const startProviderServer = async (): Promise<void> => {
   })
 
   console.log(
-    `[provider-service] listening on http://0.0.0.0:${server.port} (providers=${registry.providerIds.join(',')}, sidecar=${sidecarUrl})`
+    `[provider-service] listening on http://0.0.0.0:${server.port} (providers=${registry.providerIds.join(',')}, subtitleProviders=${registry.subtitleProviderIds.join(',')}, sidecar=${sidecarUrl})`
   )
 }
 

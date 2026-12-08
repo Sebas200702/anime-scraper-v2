@@ -49,3 +49,18 @@ export interface VideoSourceProvider {
   readonly id: string
   resolveEpisode(lookup: VideoProviderLookup): Promise<VideoProviderResult>
 }
+
+export interface SubtitleProviderLookup {
+  readonly malId: number
+  readonly anilistId?: number | null
+  readonly episodeNumber: number
+  readonly season?: number
+  readonly title?: string
+}
+
+export interface SubtitleProvider {
+  readonly id: string
+  resolveSubtitles(
+    lookup: SubtitleProviderLookup
+  ): Promise<readonly NormalizedSubtitleTrack[]>
+}
