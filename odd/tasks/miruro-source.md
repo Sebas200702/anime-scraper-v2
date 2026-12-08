@@ -45,7 +45,7 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
 - **T1** [S2] Schema staging `miruro_title` scraper-local + migración + tests — delegated (writer A, paralelo) — **done** @ `2a4392c` — RED (module not found) → GREEN: unit 9 pass/4 skip; `RUN_DB_TESTS=1` 13 pass/0 fail (Postgres 18.7 real, DB desechable `miruro_schema_test`); `bun run build` exit 0. Ratificación parent: los writes `drizzle/meta/_journal.json` + `drizzle/meta/0011_snapshot.json` (side effect mecánico del `db:generate` autorizado) **se retienen** — sin ellos `migrate()` no aplica 0011. Nota honesta del writer: S2 cubierto solo a nivel schema; el llenado de la tabla es T8.
 - **T2** [S6] Sidecar Python Scrapling (`/health`, `/fetch`, `/session/refresh`) + Dockerfile + tests con mocks — delegated (writer B, paralelo) — **done** @ `8a5946c` — RED (ImportError) → GREEN: 12 passed (pytest 0.21s, mocks de `app.fetchers`, sin red/sin browser; seam probado con `scrapling` ausente). Rung 2 (persistencia de `cf_clearance` en TS) queda para el wiring con T8/T9. `sidecar/.gitignore` corregido por el parent (+`*.egg-info/`). Chromium/playwright NO instalados todavía (TODO en Dockerfile; el browser real se valida en T3/T4).
 - **Suite completa** (parent, una vez): `bun test` → 333 pass / 91 skip / 0 fail (424 tests, 67 archivos).
-- **T3** [S2,S3] F0 recon: estabilidad del token, numeración `ep`, dub gaps, TMDB stills — **mostly done** — token estable en 4 transportes/tiempos ✅; `ep` = ordinal confirmado con `episode_number` + `absolute_number` en SSR ✅; TMDB stills confirmadas (`thumbnail_url` por episodio) ✅; dub gaps y títulos trampa **pendientes** (requieren parser T8 + crawl de catálogo)
+- **T3** [S2,S3] F0 recon: estabilidad del token, numeración `ep`, dub gaps, TMDB stills — **done salvo dub-gaps** — token estable en 4 transportes/tiempos ✅; `ep` = ordinal confirmado con `episode_number` + `absolute_number` en SSR ✅; TMDB stills confirmadas (`thumbnail_url` por episodio) ✅; tokens de trampa descubiertos en el seed real (3 variantes SSR: cluster OK, hydration-detail de movies/NOT_YET y chunks uneval → parse failure tipado, pendiente extensión del parser) ⚠️; dub gaps aún sin verificar (requiere comparar disponibilidad por episodio, no solo conteos) ⚠️
 - **T4** [S5] V0 recon del pipe: captura CDP → contrato documentado — **done (contrato medido; unseal pendiente = T5)** — player = iframe `strm.cx/?embed=1`; sourcesData en SSR con providers/servers/headers/subs selladas; blobs sellados en SSR (~93 opacas), desello dentro del bundle JS sin XHR visible; playback final = HLS `echomeadow.glowmoon.top` (1080p, referer `https://strm.cx/`) + subs WEBVTT disfrazados de `.jpeg`. Ver `docs/miruro-scraping-methodology.md` § T4.
 - **T8** [S2,S3,S8] Parser `/info` + fixtures golden + minteo de URLs — delegated (writer) — **done (parser y fixture; minteo de URLs queda para wiring)** @ `49925ab` — RED (module not found) → GREEN: 19 pass/0 fail (50 expect, fixture HxH 2011, 374 KB, sin red en CI); `bun run build` exit 0. Hallazgos del writer que corrigen el recon: el objeto canónico vive en el chunk "show" (`data:[...]`), los chunks `{anime:{...}}` son cards de recomendados; el orden/ids de chunks varía por página → parser identifica por contenido; slug del URL == `external_ids.animeschedule[0]` (verificado en 2 títulos); conversor de literal estricto (NUNCA eval — sonda anti-eval en tests). Sub/dub `null`→0 documentado. Nota de alcance (upgrade): los chunks traen synopsis/thumbnails/aired por episodio → el parser alimenta también el cross-check de S4.
 - **T5** [S1,S5] V1 cliente del pipe validado byte a byte contra captura CDP — **done** @ `73b0e7c` — sello = XOR clave repetida + base64url, clave estática del SSR (`a54d389c...`, fuente `nodes/20.De5sJIaw.js`); 44 tests offline (goldens del bundle real via bun) + validación en vivo del proxy byte a byte; suite sidecar 56 pass. Corrección: el SSR ya trae URLs resueltas — el sello solo aplica en modo proxy (`s1/s2.keeply.top`). Ruta HTTP-pura para video: SSR → URLs resueltas → fetch por proxy sellado (con fallback s1→s2). `Risk: none` (módulo aislado, sin shared code).
@@ -91,6 +91,19 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
   resueltas (el sello solo aplica en modo proxy con keeply). Video HTTP-puro
   demostrado en vivo: m3u8 1080p 200 por proxy sellado, VTT byte-idéntico.
   Rutas de scratch del writer limpiadas por el parent.
+- **L16** (2026-12-08): Seed E2E entregado (`68a1664`): `miruro-cards.ts`
+  (extracción de cards de list pages — formato hydration flat, no el
+  `{anime:{...}}` anidado), `miruro-store.ts` (upsert idempotente por token,
+  conflict solo counts/domain/fetchedAt), `src/scripts/miruroSeed.ts`
+  (`--limit/--dry/--sidecar-url`, pacing 2s, fallos tipados por título).
+  Run real: 12/15 upserts (`/info 12/15`, 18 fallos tipados: 14 cards sin
+  slug, 3 parse errors por variantes SSR). `scraper_local` creada fresh por el
+  writer (CREATE DATABASE + pg_trgm + migrate — anidev real no tocada).
+  `/discover` usa reducers uneval → fallo tipado hasta que el parser lo
+  soporte (decisión T8). Slug: el `/info` SSR manda (card puede diferir,
+  ej. `…-season-4` vs `…-4th-season`). Fixture `/trending` (122 cards, 99 con
+  slug) commiteada.
+
 - **L11** (2026-12-08): F0/V0 recon ejecutado con Chromium patchright + curl_cffi
   (artefactos en `/tmp/opencode/miruro-recon/`). Hallazgos clave: SvelteKit con
   chunks devalue inline; crawl de metadata = HTTP puro sin browser (rung 1
