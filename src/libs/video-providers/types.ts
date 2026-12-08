@@ -11,10 +11,11 @@ export type VideoAudioTrack = 'sub' | 'dub'
 export type VideoStreamFormat = 'hls' | 'mp4' | 'webm'
 
 export interface VideoProviderLookup {
-  readonly anilistId: number
+  readonly anilistId?: number | null
   readonly malId?: number | null
   readonly episodeNumber: number
   readonly title?: string
+  readonly synonyms?: readonly string[]
   readonly preferredAudio?: readonly VideoAudioTrack[]
 }
 

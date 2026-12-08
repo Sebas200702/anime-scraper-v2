@@ -553,6 +553,234 @@ describe('MiruroProvider', () => {
     expect(result.sources).toHaveLength(1)
     expect(result.sources[0]?.provider).toBe('sun')
   })
+
+  test('resolves with anilistId: null using malId exact match on /info and caches by malId', async () => {
+    const searchUrl = 'https://miruro.tv/search?q=Monster'
+    const infoWrongUrl = 'https://miruro.tv/info/tok-other/monster-special'
+    const infoRightUrl = 'https://miruro.tv/info/tok-monster/monster'
+    const watchSub1Url =
+      'https://miruro.tv/watch/tok-monster/monster?ep=1&audio=sub'
+    const watchSub2Url =
+      'https://miruro.tv/watch/tok-monster/monster?ep=2&audio=sub'
+
+    const searchHtml = buildKitStartHtml({
+      items: [
+        {
+          id: 'tok-monster',
+          title: { romaji: 'Monster' },
+          external_ids: { animeschedule: ['monster'] },
+        },
+        {
+          id: 'tok-other',
+          title: { romaji: 'Monster Special' },
+          external_ids: { animeschedule: ['monster-special'] },
+        },
+      ],
+    })
+
+    const infoWithoutAnilistHtml = buildKitStartHtml({
+      detail: {
+        id: 'tok-monster',
+        title: {
+          romaji: 'Monster',
+          english: 'Monster',
+          native: 'モンスター',
+        },
+        external_ids: {
+          animeschedule: ['monster'],
+          mal: ['19'],
+        },
+        episode_counts: { raw: null, sub: 74, dub: 74 },
+        format: 'TV',
+        status: 'FINISHED',
+        description: 'Classic thriller',
+      },
+    })
+
+    let insertCalled = false
+    const mockDb = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => [],
+          }),
+        }),
+      }),
+      insert: () => {
+        insertCalled = true
+        return {
+          values: () => ({
+            onConflictDoUpdate: async () => {},
+          }),
+        }
+      },
+    }
+
+    const { fetchImpl, requestedUrls } = createMockSidecarFetch({
+      [searchUrl]: searchHtml,
+      [infoWrongUrl]: buildInfoHtml({
+        token: 'tok-other',
+        slug: 'monster-special',
+        anilistId: '99999',
+        malId: '99999',
+      }),
+      [infoRightUrl]: infoWithoutAnilistHtml,
+      [watchSub1Url]: buildWatchHtml({
+        episodeNumber: 1,
+        track: 'ssub',
+        providers: [
+          {
+            provider: 'sun',
+            servers: [
+              {
+                server: 'kiwi',
+                streams: [
+                  {
+                    url: 'https://cdn.example.com/monster-1.m3u8',
+                    format: 'hls',
+                    quality: '1080p',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+      [watchSub2Url]: buildWatchHtml({
+        episodeNumber: 2,
+        track: 'ssub',
+        providers: [
+          {
+            provider: 'sun',
+            servers: [
+              {
+                server: 'kiwi',
+                streams: [
+                  {
+                    url: 'https://cdn.example.com/monster-2.m3u8',
+                    format: 'hls',
+                    quality: '1080p',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    })
+
+    const provider = new MiruroProvider({
+      sidecarUrl: 'http://127.0.0.1:8099',
+      fetchImpl,
+      db: mockDb as never,
+    })
+
+    const result1 = await provider.resolveEpisode({
+      anilistId: null,
+      malId: 19,
+      episodeNumber: 1,
+      title: 'Monster',
+      preferredAudio: ['sub'],
+    })
+
+    expect(result1.sources).toHaveLength(1)
+    expect(result1.sources[0]?.provider).toBe('sun')
+    expect(insertCalled).toBe(false)
+    expect(requestedUrls).toEqual([
+      searchUrl,
+      infoWrongUrl,
+      infoRightUrl,
+      watchSub1Url,
+    ])
+
+    // Second episode should hit mal:19 in-memory cache without searching again
+    const result2 = await provider.resolveEpisode({
+      anilistId: null,
+      malId: 19,
+      episodeNumber: 2,
+      title: 'Monster',
+      preferredAudio: ['sub'],
+    })
+    expect(result2.sources).toHaveLength(1)
+    expect(requestedUrls).toEqual([
+      searchUrl,
+      infoWrongUrl,
+      infoRightUrl,
+      watchSub1Url,
+      watchSub2Url,
+    ])
+  })
+
+  test('tries synonym search query when primary title search yields no match', async () => {
+    const primarySearchUrl =
+      'https://miruro.tv/search?q=Kami%20no%20Tou%3A%20Koubou-sen'
+    const synonymSearchUrl =
+      'https://miruro.tv/search?q=Tower%20of%20God%20Season%202'
+    const watchSubUrl =
+      'https://miruro.tv/watch/tok-tog2/tower-of-god-s2?ep=1&audio=sub'
+
+    const emptySearchHtml = buildKitStartHtml({ items: [] })
+    const synonymSearchHtml = buildKitStartHtml({
+      items: [
+        {
+          id: 'tok-tog2',
+          title: { romaji: 'Tower of God Season 2' },
+          external_ids: {
+            animeschedule: ['tower-of-god-s2'],
+            mal: ['52635'],
+          },
+        },
+      ],
+    })
+
+    const { fetchImpl, requestedUrls } = createMockSidecarFetch({
+      [primarySearchUrl]: emptySearchHtml,
+      [synonymSearchUrl]: synonymSearchHtml,
+      [watchSubUrl]: buildWatchHtml({
+        episodeNumber: 1,
+        track: 'ssub',
+        providers: [
+          {
+            provider: 'sun',
+            servers: [
+              {
+                server: 'kiwi',
+                streams: [
+                  {
+                    url: 'https://cdn.example.com/tog2-1.m3u8',
+                    format: 'hls',
+                    quality: '1080p',
+                  },
+                ],
+              },
+            ],
+          },
+        ],
+      }),
+    })
+
+    const provider = new MiruroProvider({
+      sidecarUrl: 'http://127.0.0.1:8099',
+      fetchImpl,
+    })
+
+    const result = await provider.resolveEpisode({
+      anilistId: null,
+      malId: 52635,
+      episodeNumber: 1,
+      title: 'Kami no Tou: Koubou-sen',
+      synonyms: ['Kami no Tou: Koubou-sen', '神之塔', 'Tower of God Season 2'],
+      preferredAudio: ['sub'],
+    })
+
+    expect(requestedUrls).toEqual([
+      primarySearchUrl,
+      synonymSearchUrl,
+      watchSubUrl,
+    ])
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.provider).toBe('sun')
+  })
 })
 
 describe('ProviderRegistry', () => {
@@ -604,6 +832,64 @@ describe('ProviderRegistry', () => {
     expect(result.sources).toHaveLength(1)
     expect(result.subtitles).toHaveLength(1)
     expect(result.providers).toEqual(['miruro'])
+  })
+
+  test('resolveAndPromote passes anilistId: null and loads synonyms gracefully when anilistId is absent', async () => {
+    const capturedLookups: VideoProviderLookup[] = []
+    const capturingProvider: VideoSourceProvider = {
+      id: 'capture',
+      async resolveEpisode(
+        lookup: VideoProviderLookup
+      ): Promise<VideoProviderResult> {
+        capturedLookups.push(lookup)
+        return { sources: [], subtitles: [] }
+      },
+    }
+
+    let selectCount = 0
+    const mockDb = {
+      select: () => ({
+        from: () => ({
+          where: () => ({
+            limit: async () => {
+              selectCount += 1
+              // 1: animeExternalIds -> no anilistId
+              if (selectCount === 1) return []
+              // 2: anime -> title + titleEnglish
+              if (selectCount === 2) {
+                return [
+                  {
+                    title: 'Kami no Tou: Koubou-sen',
+                    titleEnglish: 'Tower of God Season 2',
+                  },
+                ]
+              }
+              // 3: animeTitleSynonym -> returns synonyms
+              if (selectCount === 3) {
+                return [{ title: 'Tower of God 2nd Season' }]
+              }
+              // 4: episode -> returns episode id
+              return [{ id: 42 }]
+            },
+          }),
+        }),
+      }),
+    }
+
+    const registry = new ProviderRegistry([capturingProvider], mockDb as never)
+    const result = await registry.resolveAndPromote({
+      malId: 52635,
+      episodeNumber: 1,
+    })
+
+    expect(result.resolved).toBe(false)
+    expect(capturedLookups[0]).toEqual({
+      anilistId: null,
+      malId: 52635,
+      episodeNumber: 1,
+      title: 'Kami no Tou: Koubou-sen',
+      synonyms: ['Tower of God Season 2', 'Tower of God 2nd Season'],
+    })
   })
 })
 

@@ -31,6 +31,39 @@ import type {
 
 const DEFAULT_MIRURO_ORIGIN = 'https://miruro.tv'
 const MAX_INFO_CANDIDATES = 3
+const MAX_SEARCH_QUERIES = 3
+
+const isPositiveId = (id: number | null | undefined): id is number =>
+  typeof id === 'number' && Number.isInteger(id) && id > 0
+
+const hasLatinCharacters = (value: string): boolean =>
+  /\p{Script=Latin}/u.test(value)
+
+const buildSearchQueries = (
+  title?: string,
+  synonyms?: readonly string[]
+): string[] => {
+  const queries: string[] = []
+  const seen = new Set<string>()
+
+  const addQuery = (raw: string | undefined, requireLatin: boolean): void => {
+    if (queries.length >= MAX_SEARCH_QUERIES) return
+    const trimmed = raw?.trim()
+    if (!trimmed) return
+    if (requireLatin && !hasLatinCharacters(trimmed)) return
+    const normalized = trimmed.toLowerCase().replace(/\s+/g, ' ')
+    if (seen.has(normalized)) return
+    seen.add(normalized)
+    queries.push(trimmed)
+  }
+
+  addQuery(title, false)
+  for (const synonym of synonyms ?? []) {
+    addQuery(synonym, true)
+  }
+
+  return queries
+}
 
 export interface MiruroResolvedTitle {
   readonly token: string
@@ -126,15 +159,10 @@ const matchesLookupIds = (
   malIds: readonly number[],
   lookup: Pick<VideoProviderLookup, 'anilistId' | 'malId'>
 ): boolean => {
-  if (lookup.anilistId > 0 && anilistIds.includes(lookup.anilistId)) {
+  if (isPositiveId(lookup.anilistId) && anilistIds.includes(lookup.anilistId)) {
     return true
   }
-  if (
-    lookup.malId !== undefined &&
-    lookup.malId !== null &&
-    lookup.malId > 0 &&
-    malIds.includes(lookup.malId)
-  ) {
+  if (isPositiveId(lookup.malId) && malIds.includes(lookup.malId)) {
     return true
   }
   return false
@@ -155,7 +183,7 @@ export class MiruroProvider implements VideoSourceProvider {
   private readonly miruroOrigin: string
   private readonly fetchImpl: typeof fetch
   private readonly db: NodePgDatabase | null
-  private readonly titleCache = new Map<number, MiruroResolvedTitle>()
+  private readonly titleCache = new Map<string, MiruroResolvedTitle>()
 
   constructor(options: MiruroProviderOptions) {
     this.sidecarUrl = options.sidecarUrl.replace(/\/+$/, '')
@@ -187,14 +215,22 @@ export class MiruroProvider implements VideoSourceProvider {
   }
 
   private async lookupTitleInDb(
-    anilistId: number
+    anilistId: number | null | undefined,
+    malId: number | null | undefined
   ): Promise<MiruroResolvedTitle | null> {
-    if (this.db === null || anilistId <= 0) return null
+    if (this.db === null) return null
+    const whereClause = isPositiveId(anilistId)
+      ? eq(miruroTitle.anilistId, anilistId)
+      : isPositiveId(malId)
+        ? eq(miruroTitle.malId, malId)
+        : null
+    if (whereClause === null) return null
+
     try {
       const rows = await this.db
         .select({ token: miruroTitle.token, slug: miruroTitle.slug })
         .from(miruroTitle)
-        .where(eq(miruroTitle.anilistId, anilistId))
+        .where(whereClause)
         .limit(1)
       const first = rows[0]
       if (first === undefined) return null
@@ -227,118 +263,163 @@ export class MiruroProvider implements VideoSourceProvider {
     }
   }
 
-  private cacheTitle(anilistId: number, resolved: MiruroResolvedTitle): void {
-    if (anilistId > 0) {
-      this.titleCache.set(anilistId, resolved)
+  private getCachedTitle(
+    anilistId: number | null | undefined,
+    malId: number | null | undefined
+  ): MiruroResolvedTitle | undefined {
+    if (isPositiveId(anilistId)) {
+      const cached = this.titleCache.get(`anilist:${anilistId}`)
+      if (cached !== undefined) return cached
+    }
+    if (isPositiveId(malId)) {
+      const cached = this.titleCache.get(`mal:${malId}`)
+      if (cached !== undefined) return cached
+    }
+    return undefined
+  }
+
+  private cacheTitle(
+    resolved: MiruroResolvedTitle,
+    anilistId: number | null | undefined,
+    malId: number | null | undefined
+  ): void {
+    if (isPositiveId(anilistId)) {
+      this.titleCache.set(`anilist:${anilistId}`, resolved)
+    }
+    if (isPositiveId(malId)) {
+      this.titleCache.set(`mal:${malId}`, resolved)
     }
   }
 
   async resolveTitle(
-    lookup: Pick<VideoProviderLookup, 'anilistId' | 'malId' | 'title'>
+    lookup: Pick<
+      VideoProviderLookup,
+      'anilistId' | 'malId' | 'title' | 'synonyms'
+    >
   ): Promise<MiruroResolvedTitle | null> {
-    if (lookup.anilistId > 0) {
-      const cached = this.titleCache.get(lookup.anilistId)
-      if (cached !== undefined) return cached
-
-      const fromDb = await this.lookupTitleInDb(lookup.anilistId)
-      if (fromDb !== null) {
-        this.cacheTitle(lookup.anilistId, fromDb)
-        return fromDb
-      }
-    }
-
-    const queryTitle = lookup.title?.trim()
-    if (!queryTitle) return null
-
-    const searchUrl = `${this.miruroOrigin}/search?q=${encodeURIComponent(queryTitle)}`
-    let searchHtml: string
-    try {
-      searchHtml = await this.fetchViaSidecar(searchUrl)
-    } catch {
+    if (!isPositiveId(lookup.anilistId) && !isPositiveId(lookup.malId)) {
       return null
     }
 
-    let cards: ReturnType<typeof extractMiruroCards>
-    try {
-      cards = extractMiruroCards(searchHtml)
-    } catch {
-      return null
+    const cached = this.getCachedTitle(lookup.anilistId, lookup.malId)
+    if (cached !== undefined) return cached
+
+    const fromDb = await this.lookupTitleInDb(lookup.anilistId, lookup.malId)
+    if (fromDb !== null) {
+      this.cacheTitle(fromDb, lookup.anilistId, lookup.malId)
+      return fromDb
     }
 
-    const cardExternalIds = extractCardExternalIds(searchHtml)
+    const searchQueries = buildSearchQueries(lookup.title, lookup.synonyms)
+    if (searchQueries.length === 0) return null
+
     const domain = extractOriginHost(this.miruroOrigin)
+    const checkedInfoTokens = new Set<string>()
 
-    // Pass 1: direct match from search card external IDs
-    for (const card of cards) {
-      if (card.slug === null || card.token === '') continue
-      const ext = cardExternalIds.get(card.token)
-      if (ext === undefined) continue
-      if (matchesLookupIds(ext.anilistIds, ext.malIds, lookup)) {
-        const resolved: MiruroResolvedTitle = {
-          token: card.token,
-          slug: card.slug,
-        }
-        const resolvedAnilistId = ext.anilistIds[0] ?? lookup.anilistId
-        this.cacheTitle(resolvedAnilistId, resolved)
-        if (resolvedAnilistId > 0) {
-          await this.persistTitleBestEffort({
+    for (const queryTitle of searchQueries) {
+      const searchUrl = `${this.miruroOrigin}/search?q=${encodeURIComponent(queryTitle)}`
+      let searchHtml: string
+      try {
+        searchHtml = await this.fetchViaSidecar(searchUrl)
+      } catch {
+        continue
+      }
+
+      let cards: ReturnType<typeof extractMiruroCards>
+      try {
+        cards = extractMiruroCards(searchHtml)
+      } catch {
+        continue
+      }
+
+      const cardExternalIds = extractCardExternalIds(searchHtml)
+
+      // Pass 1: direct match from search card external IDs
+      for (const card of cards) {
+        if (card.slug === null || card.token === '') continue
+        const ext = cardExternalIds.get(card.token)
+        if (ext === undefined) continue
+        if (matchesLookupIds(ext.anilistIds, ext.malIds, lookup)) {
+          const resolved: MiruroResolvedTitle = {
             token: card.token,
             slug: card.slug,
-            anilistId: resolvedAnilistId,
-            malId: ext.malIds[0] ?? lookup.malId ?? null,
-            subCount: 0,
-            dubCount: 0,
-            domain,
-            fetchedAt: new Date(),
-          })
+          }
+          const resolvedAnilistId =
+            ext.anilistIds[0] ??
+            (isPositiveId(lookup.anilistId) ? lookup.anilistId : null)
+          const resolvedMalId =
+            ext.malIds[0] ?? (isPositiveId(lookup.malId) ? lookup.malId : null)
+          this.cacheTitle(resolved, resolvedAnilistId, resolvedMalId)
+          if (isPositiveId(resolvedAnilistId)) {
+            await this.persistTitleBestEffort({
+              token: card.token,
+              slug: card.slug,
+              anilistId: resolvedAnilistId,
+              malId: resolvedMalId,
+              subCount: 0,
+              dubCount: 0,
+              domain,
+              fetchedAt: new Date(),
+            })
+          }
+          return resolved
+        }
+      }
+
+      // Pass 2: verify up to 3 top candidates via /info/<token>/<slug>
+      const candidates = cards
+        .filter(
+          (
+            card
+          ): card is {
+            token: string
+            slug: string
+            titleRomaji: string | null
+          } =>
+            card.slug !== null &&
+            card.token !== '' &&
+            !checkedInfoTokens.has(card.token)
+        )
+        .slice(0, MAX_INFO_CANDIDATES)
+
+      for (const candidate of candidates) {
+        checkedInfoTokens.add(candidate.token)
+        const infoUrl = `${this.miruroOrigin}/info/${candidate.token}/${candidate.slug}`
+        let info: MiruroTitleInfo
+        try {
+          const infoHtml = await this.fetchViaSidecar(infoUrl)
+          info = parseAnimeInfo(infoHtml, candidate.token)
+        } catch {
+          continue
+        }
+
+        const anilistIds = parsePositiveIntList(info.externalIds.anilist)
+        const malIds = parsePositiveIntList(info.externalIds.mal)
+        if (!matchesLookupIds(anilistIds, malIds, lookup)) {
+          continue
+        }
+
+        const resolved: MiruroResolvedTitle = {
+          token: info.token,
+          slug: info.slug,
+        }
+        const resolvedAnilistId =
+          anilistIds[0] ??
+          (isPositiveId(lookup.anilistId) ? lookup.anilistId : null)
+        const resolvedMalId =
+          malIds[0] ?? (isPositiveId(lookup.malId) ? lookup.malId : null)
+        this.cacheTitle(resolved, resolvedAnilistId, resolvedMalId)
+
+        if (isPositiveId(resolvedAnilistId)) {
+          try {
+            const titleRow = buildMiruroTitle(info, domain)
+            await this.persistTitleBestEffort(titleRow)
+          } catch {
+            // Ignore if info lacked a strict anilistId when matched via malId.
+          }
         }
         return resolved
       }
-    }
-
-    // Pass 2: verify up to 3 top candidates via /info/<token>/<slug>
-    const candidates = cards
-      .filter(
-        (
-          card
-        ): card is {
-          token: string
-          slug: string
-          titleRomaji: string | null
-        } => card.slug !== null && card.token !== ''
-      )
-      .slice(0, MAX_INFO_CANDIDATES)
-
-    for (const candidate of candidates) {
-      const infoUrl = `${this.miruroOrigin}/info/${candidate.token}/${candidate.slug}`
-      let info: MiruroTitleInfo
-      try {
-        const infoHtml = await this.fetchViaSidecar(infoUrl)
-        info = parseAnimeInfo(infoHtml, candidate.token)
-      } catch {
-        continue
-      }
-
-      const anilistIds = parsePositiveIntList(info.externalIds.anilist)
-      const malIds = parsePositiveIntList(info.externalIds.mal)
-      if (!matchesLookupIds(anilistIds, malIds, lookup)) {
-        continue
-      }
-
-      const resolved: MiruroResolvedTitle = {
-        token: info.token,
-        slug: info.slug,
-      }
-      const resolvedAnilistId = anilistIds[0] ?? lookup.anilistId
-      this.cacheTitle(resolvedAnilistId, resolved)
-
-      try {
-        const titleRow = buildMiruroTitle(info, domain)
-        await this.persistTitleBestEffort(titleRow)
-      } catch {
-        // Ignore if info lacked a strict anilistId when matched via malId.
-      }
-      return resolved
     }
 
     return null

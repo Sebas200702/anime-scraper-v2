@@ -259,4 +259,85 @@ describe('JkAnimeProvider', () => {
     expect(result.sources).toHaveLength(1)
     expect(result.sources[0]?.src).toBe(m3u8Url)
   })
+
+  test('resolves via synonym fallback query while rejecting unrelated OVA/movie titles', async () => {
+    const primarySearchUrl =
+      'https://jkanime.net/buscar/Kami_no_Tou%3A_Koubou-sen/'
+    const synonymSearchUrl = 'https://jkanime.net/buscar/Tower_of_God_Season_2/'
+    const episode1Url = 'https://jkanime.net/tower-of-god-season-2/1/'
+    const episode2Url = 'https://jkanime.net/tower-of-god-season-2/2/'
+    const umIframe1Url = 'https://jkanime.net/jkplayer/um?e=tog1'
+    const umIframe2Url = 'https://jkanime.net/jkplayer/um?e=tog2'
+    const m3u8Url1 = 'https://playmudos.com/hls/tog-s2-1/master.m3u8'
+    const m3u8Url2 = 'https://playmudos.com/hls/tog-s2-2/master.m3u8'
+
+    const primarySearchHtml = `
+      <div class="anime__item">
+        <h5><a href="https://jkanime.net/kami-no-tou-ova/">Kami no Tou OVA</a></h5>
+        <h5><a href="https://jkanime.net/kami-no-tou-movie/">Kami no Tou: The Movie</a></h5>
+      </div>
+    `
+    const synonymSearchHtml = `
+      <div class="anime__item">
+        <h5><a href="https://jkanime.net/tower-of-god-ova/">Tower of God OVA</a></h5>
+        <h5><a href="https://jkanime.net/tower-of-god-season-2/">Tower of God Season 2</a></h5>
+      </div>
+    `
+
+    const { fetchImpl, requests } = createMockFetch({
+      [primarySearchUrl]: primarySearchHtml,
+      [synonymSearchUrl]: synonymSearchHtml,
+      [episode1Url]: `video[0] = '<iframe src="${umIframe1Url}"></iframe>';`,
+      [umIframe1Url]: `file: "${m3u8Url1}"`,
+      [episode2Url]: `video[0] = '<iframe src="${umIframe2Url}"></iframe>';`,
+      [umIframe2Url]: `file: "${m3u8Url2}"`,
+    })
+
+    const provider = new JkAnimeProvider({ fetchImpl })
+    const result1 = await provider.resolveEpisode({
+      anilistId: null,
+      malId: 52635,
+      episodeNumber: 1,
+      title: 'Kami no Tou: Koubou-sen',
+      synonyms: ['神之塔', 'Tower of God Season 2'],
+    })
+
+    expect(result1.sources).toHaveLength(1)
+    expect(result1.sources[0]?.src).toBe(m3u8Url1)
+    expect(requests.map((r) => r.url)).toEqual([
+      primarySearchUrl,
+      synonymSearchUrl,
+      episode1Url,
+      umIframe1Url,
+    ])
+
+    // Second episode with same malId should hit cache without searching again
+    const result2 = await provider.resolveEpisode({
+      anilistId: null,
+      malId: 52635,
+      episodeNumber: 2,
+      title: 'Kami no Tou: Koubou-sen',
+      synonyms: ['神之塔', 'Tower of God Season 2'],
+    })
+    expect(result2.sources).toHaveLength(1)
+    expect(result2.sources[0]?.src).toBe(m3u8Url2)
+    expect(requests.filter((r) => r.url.includes('/buscar/'))).toHaveLength(2)
+
+    // Still rejects when neither primary nor synonyms match unrelated OVA/movie
+    const rejectProvider = new JkAnimeProvider({
+      fetchImpl: createMockFetch({
+        [primarySearchUrl]: primarySearchHtml,
+        [synonymSearchUrl]:
+          '<a href="https://jkanime.net/tower-of-god-movie/">Tower of God Movie</a>',
+      }).fetchImpl,
+    })
+    const rejected = await rejectProvider.resolveEpisode({
+      anilistId: null,
+      malId: 52635,
+      episodeNumber: 1,
+      title: 'Kami no Tou: Koubou-sen',
+      synonyms: ['Tower of God Season 2'],
+    })
+    expect(rejected).toEqual({ sources: [], subtitles: [] })
+  })
 })

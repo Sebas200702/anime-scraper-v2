@@ -7,8 +7,12 @@ import type {
 const DEFAULT_JKANIME_ORIGIN = 'https://jkanime.net'
 const DEFAULT_TIMEOUT_MS = 8_000
 const JKANIME_PRIORITY = 30
+const MAX_FALLBACK_SYNONYM_QUERIES = 2
 const BROWSER_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
+
+const hasLatinCharacters = (value: string): boolean =>
+  /\p{Script=Latin}/u.test(value)
 
 const EMPTY_RESULT: VideoProviderResult = {
   sources: [],
@@ -149,27 +153,67 @@ export class JkAnimeProvider implements VideoSourceProvider {
     }
   }
 
-  async resolveSlug(title: string, cacheKey?: string): Promise<string | null> {
+  async resolveSlug(
+    title: string,
+    cacheKey?: string,
+    synonyms?: readonly string[]
+  ): Promise<string | null> {
     const trimmedTitle = title.trim()
     const targetNormalized = normalizeTitle(trimmedTitle)
-    if (!targetNormalized) return null
 
-    const resolvedCacheKey = cacheKey ?? targetNormalized
+    const targetNormalizedSet = new Set<string>()
+    if (targetNormalized) {
+      targetNormalizedSet.add(targetNormalized)
+    }
+    for (const synonym of synonyms ?? []) {
+      const normalizedSynonym = normalizeTitle(synonym)
+      if (normalizedSynonym) {
+        targetNormalizedSet.add(normalizedSynonym)
+      }
+    }
+
+    if (targetNormalizedSet.size === 0) return null
+
+    const resolvedCacheKey =
+      cacheKey ?? (targetNormalized || Array.from(targetNormalizedSet)[0])
+    if (!resolvedCacheKey) return null
+
     const cached = this.slugCache.get(resolvedCacheKey)
     if (cached !== undefined) {
       return cached
     }
 
-    const query = trimmedTitle.replace(/\s+/g, '_')
-    const searchUrl = `${this.origin}/buscar/${encodeURIComponent(query)}/`
-    const searchHtml = await this.fetchText(searchUrl)
-    if (searchHtml === null) return null
+    const searchQueries: string[] = []
+    const seenQueryNorms = new Set<string>()
+    if (trimmedTitle && targetNormalized) {
+      searchQueries.push(trimmedTitle)
+      seenQueryNorms.add(targetNormalized)
+    }
 
-    const candidates = extractSearchCandidates(searchHtml, this.origin)
-    for (const candidate of candidates) {
-      if (normalizeTitle(candidate.title) === targetNormalized) {
-        this.slugCache.set(resolvedCacheKey, candidate.slug)
-        return candidate.slug
+    let fallbackCount = 0
+    for (const synonym of synonyms ?? []) {
+      if (fallbackCount >= MAX_FALLBACK_SYNONYM_QUERIES) break
+      const trimmedSynonym = synonym.trim()
+      if (!trimmedSynonym || !hasLatinCharacters(trimmedSynonym)) continue
+      const normalizedSynonym = normalizeTitle(trimmedSynonym)
+      if (!normalizedSynonym || seenQueryNorms.has(normalizedSynonym)) continue
+      seenQueryNorms.add(normalizedSynonym)
+      searchQueries.push(trimmedSynonym)
+      fallbackCount += 1
+    }
+
+    for (const rawQuery of searchQueries) {
+      const query = rawQuery.replace(/\s+/g, '_')
+      const searchUrl = `${this.origin}/buscar/${encodeURIComponent(query)}/`
+      const searchHtml = await this.fetchText(searchUrl)
+      if (searchHtml === null) continue
+
+      const candidates = extractSearchCandidates(searchHtml, this.origin)
+      for (const candidate of candidates) {
+        if (targetNormalizedSet.has(normalizeTitle(candidate.title))) {
+          this.slugCache.set(resolvedCacheKey, candidate.slug)
+          return candidate.slug
+        }
       }
     }
 
@@ -187,10 +231,14 @@ export class JkAnimeProvider implements VideoSourceProvider {
         return EMPTY_RESULT
       }
 
-      const title = lookup.title?.trim()
+      const title =
+        lookup.title?.trim() ||
+        lookup.synonyms?.find((s) => s.trim() !== '')?.trim()
       if (!title) return EMPTY_RESULT
 
       const cacheKey =
+        lookup.anilistId !== undefined &&
+        lookup.anilistId !== null &&
         lookup.anilistId > 0
           ? `anilist:${lookup.anilistId}`
           : lookup.malId !== undefined &&
@@ -199,7 +247,7 @@ export class JkAnimeProvider implements VideoSourceProvider {
             ? `mal:${lookup.malId}`
             : undefined
 
-      const slug = await this.resolveSlug(title, cacheKey)
+      const slug = await this.resolveSlug(title, cacheKey, lookup.synonyms)
       if (slug === null) return EMPTY_RESULT
 
       const episodeUrl = `${this.origin}/${slug}/${lookup.episodeNumber}/`

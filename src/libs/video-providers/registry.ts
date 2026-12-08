@@ -1,6 +1,6 @@
 import { and, eq } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
-import { anime } from '../../schemas/anime.js'
+import { anime, animeTitleSynonym } from '../../schemas/anime.js'
 import { animeExternalIds } from '../../schemas/animeExternal.js'
 import {
   episode,
@@ -33,6 +33,21 @@ export interface ResolveAndPromoteResult {
   readonly sourcesPromoted: number
   readonly subtitlesPromoted: number
   readonly providers: readonly string[]
+}
+
+const MAX_SYNONYMS = 10
+
+const asRecord = (value: unknown): Record<string, unknown> | null =>
+  value !== null && typeof value === 'object' && !Array.isArray(value)
+    ? (value as Record<string, unknown>)
+    : null
+
+const isUndefinedTableError = (error: unknown): boolean => {
+  const rec = asRecord(error)
+  if (rec === null) return false
+  if (rec.code === '42P01') return true
+  const cause = asRecord(rec.cause)
+  return cause !== null && cause.code === '42P01'
 }
 
 export class ProviderRegistry {
@@ -100,6 +115,7 @@ export class ProviderRegistry {
     let anilistId = request.anilistId
     let title = request.title
     let episodeId = request.episodeId
+    const synonyms: string[] = []
 
     if (this.db !== null) {
       if (anilistId === undefined) {
@@ -126,6 +142,26 @@ export class ProviderRegistry {
         const animeRow = animeRows[0]
         if (animeRow !== undefined) {
           title = animeRow.title || animeRow.titleEnglish || undefined
+          if (animeRow.titleEnglish && animeRow.titleEnglish !== title) {
+            synonyms.push(animeRow.titleEnglish)
+          }
+        }
+      }
+
+      try {
+        const synonymRows = await this.db
+          .select({ title: animeTitleSynonym.title })
+          .from(animeTitleSynonym)
+          .where(eq(animeTitleSynonym.animeId, request.malId))
+          .limit(MAX_SYNONYMS)
+        for (const row of synonymRows) {
+          if (row.title && !synonyms.includes(row.title)) {
+            synonyms.push(row.title)
+          }
+        }
+      } catch (error) {
+        if (!isUndefinedTableError(error)) {
+          throw error
         }
       }
 
@@ -154,10 +190,11 @@ export class ProviderRegistry {
     }
 
     const { sources, subtitles, providers } = await this.resolveAll({
-      anilistId: anilistId ?? 0,
+      anilistId: anilistId ?? null,
       malId: request.malId,
       episodeNumber: request.episodeNumber,
       title,
+      ...(synonyms.length > 0 ? { synonyms } : {}),
     })
 
     if (sources.length === 0) {
