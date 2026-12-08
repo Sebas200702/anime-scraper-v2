@@ -48,7 +48,7 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
 - **T3** [S2,S3] F0 recon: estabilidad del token, numeración `ep`, dub gaps, TMDB stills — **mostly done** — token estable en 4 transportes/tiempos ✅; `ep` = ordinal confirmado con `episode_number` + `absolute_number` en SSR ✅; TMDB stills confirmadas (`thumbnail_url` por episodio) ✅; dub gaps y títulos trampa **pendientes** (requieren parser T8 + crawl de catálogo)
 - **T4** [S5] V0 recon del pipe: captura CDP → contrato documentado — **done (contrato medido; unseal pendiente = T5)** — player = iframe `strm.cx/?embed=1`; sourcesData en SSR con providers/servers/headers/subs selladas; blobs sellados en SSR (~93 opacas), desello dentro del bundle JS sin XHR visible; playback final = HLS `echomeadow.glowmoon.top` (1080p, referer `https://strm.cx/`) + subs WEBVTT disfrazados de `.jpeg`. Ver `docs/miruro-scraping-methodology.md` § T4.
 - **T8** [S2,S3,S8] Parser `/info` + fixtures golden + minteo de URLs — delegated (writer) — **done (parser y fixture; minteo de URLs queda para wiring)** @ `49925ab` — RED (module not found) → GREEN: 19 pass/0 fail (50 expect, fixture HxH 2011, 374 KB, sin red en CI); `bun run build` exit 0. Hallazgos del writer que corrigen el recon: el objeto canónico vive en el chunk "show" (`data:[...]`), los chunks `{anime:{...}}` son cards de recomendados; el orden/ids de chunks varía por página → parser identifica por contenido; slug del URL == `external_ids.animeschedule[0]` (verificado en 2 títulos); conversor de literal estricto (NUNCA eval — sonda anti-eval en tests). Sub/dub `null`→0 documentado. Nota de alcance (upgrade): los chunks traen synopsis/thumbnails/aired por episodio → el parser alimenta también el cross-check de S4.
-- **T5** [S1,S5] V1 cliente del pipe validado byte a byte contra captura CDP — pending
+- **T5** [S1,S5] V1 cliente del pipe validado byte a byte contra captura CDP — **done** @ `73b0e7c` — sello = XOR clave repetida + base64url, clave estática del SSR (`a54d389c...`, fuente `nodes/20.De5sJIaw.js`); 44 tests offline (goldens del bundle real via bun) + validación en vivo del proxy byte a byte; suite sidecar 56 pass. Corrección: el SSR ya trae URLs resueltas — el sello solo aplica en modo proxy (`s1/s2.keeply.top`). Ruta HTTP-pura para video: SSR → URLs resueltas → fetch por proxy sellado (con fallback s1→s2). `Risk: none` (módulo aislado, sin shared code).
 - **T6** [S4] Enrichment TMDB de episodios + columna `episode.image` (espejo anidev-v2: coordinar con el otro repo) — pending
 - **T7** [S5] V3 storage `episode_source` formato/proveedor (columnas en anidev-v2) + subtítulos — pending
 - **T9** [S7] Canario + breaker de video + rotación de dominio — pending
@@ -86,6 +86,11 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
   es client-side en el bundle), HLS final en `echomeadow.glowmoon.top` con
   referer `https://strm.cx/`, subs WEBVTT disfrazados. T5 (extracción de la
   derivación de clave del bundle) queda como siguiente unidad.
+- **L15** (2026-12-08): T5 crackeado por el writer (`73b0e7c`): sello = XOR +
+  base64url con clave estática del SSR; nada session-bound. El SSR trae URLs
+  resueltas (el sello solo aplica en modo proxy con keeply). Video HTTP-puro
+  demostrado en vivo: m3u8 1080p 200 por proxy sellado, VTT byte-idéntico.
+  Rutas de scratch del writer limpiadas por el parent.
 - **L11** (2026-12-08): F0/V0 recon ejecutado con Chromium patchright + curl_cffi
   (artefactos en `/tmp/opencode/miruro-recon/`). Hallazgos clave: SvelteKit con
   chunks devalue inline; crawl de metadata = HTTP puro sin browser (rung 1

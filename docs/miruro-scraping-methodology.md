@@ -191,6 +191,34 @@ server/provider). Falta extraer la derivación de clave del bundle JS
 reproducir el unseal en HTTP puro. Ruta alternativa (fallback V2): dejar que el
 browser haga el unseal y capturar la URL final de HLS por (provider, server).
 
+## T5 · Unseal del pipe portado a Python (2026-12-08)
+
+Resultado (`sidecar/app/unseal.py` + `sidecar/tests/test_unseal.py`, commit
+`73b0e7c`): el sello **no es AES ni sesión** — es XOR de clave repetida +
+base64url sin padding, con clave estática servida en el SSR
+(`PUBLIC_PROXY_OBF_KEY = a54d389c18527d9fd3e7f0643e27edbe`, 16 bytes, en
+`__sveltekit_jjd15k.env`). Fuente: bundle `nodes/20.De5sJIaw.js` (@22944 `zn`,
+@25596 seal, @25786 unseal, @26040 build_proxy_url). Validación byte a byte
+tres veces: goldens ejecutando el bundle real con bun, proxy en vivo
+(`seal('https://strm.cx/') == 'zTlM7GtoUrCgk4IJEESVkQ'`), y el par capturado
+blob→URL de la sesión CDP. 44 tests offline, suite sidecar: 56 pass.
+
+**Corrección a la hipótesis T4:** el SSR `sourcesData` ya trae las URLs de
+stream **resueltas** (`echomeadow`/`calmgrove`/`vault-6`/... y las URLs de subs
+aparecen verbatim — el player consumió las URLs del SSR tal cual, 0 requests al
+proxy en la captura). Los ~93 blobs opacas del watch SSR son tokens del lado
+del provider, NO el sello. El sello importa solo para **modo proxy** (los
+proxies públicos propios: `s1/s2.keeply.top`).
+
+Hechos de wiring para V3 (medidos):
+- Tokens `/m/` de providers → **403 directo** por curl_cffi (cualquier
+  impersonation/headers) → la ruta HTTP-pura es el **proxy con URL sellada**
+  (`build_proxy_url`) con fallback `s1` → `s2`.
+- Subs `/a/` → directo con header `Origin: https://strm.cx`.
+- Referers que el proxy acepta: `ultracloud.cc/` y `strm.cx/` (`miruro.tv/` → 500).
+- La clave del SSR puede rotar en deploys de ellos → el canario V3 debe
+  vigilar `__sveltekit_jjd15k.env` además del hash del bundle.
+
 ## Metodología — 7 fases
 
 ### F0 · Recon (antes de código)
