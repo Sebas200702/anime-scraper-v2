@@ -187,13 +187,19 @@ export const createProviderServerHandler = (
 }
 
 const startProviderServer = async (): Promise<void> => {
-  const [{ CONFIG }, { db }, { MiruroProvider }, { ProviderRegistry }] =
-    await Promise.all([
-      import('../config/config.js'),
-      import('../libs/db.js'),
-      import('../libs/video-providers/miruro-provider.js'),
-      import('../libs/video-providers/registry.js'),
-    ])
+  const [
+    { CONFIG },
+    { db },
+    { JkAnimeProvider },
+    { MiruroProvider },
+    { ProviderRegistry },
+  ] = await Promise.all([
+    import('../config/config.js'),
+    import('../libs/db.js'),
+    import('../libs/video-providers/jkanime-provider.js'),
+    import('../libs/video-providers/miruro-provider.js'),
+    import('../libs/video-providers/registry.js'),
+  ])
 
   const port = Number(process.env.PROVIDER_SERVICE_PORT || DEFAULT_PORT)
   const secret = process.env.PROVIDER_SERVICE_SECRET || undefined
@@ -205,7 +211,8 @@ const startProviderServer = async (): Promise<void> => {
     miruroOrigin,
     db,
   })
-  const registry = new ProviderRegistry([miruroProvider], db)
+  const jkAnimeProvider = new JkAnimeProvider()
+  const registry = new ProviderRegistry([miruroProvider, jkAnimeProvider], db)
 
   const handler = createProviderServerHandler({
     sidecarUrl,
