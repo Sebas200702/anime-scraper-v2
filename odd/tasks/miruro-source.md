@@ -52,7 +52,7 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
 - **T5** [S1,S5] V1 cliente del pipe validado byte a byte contra captura CDP — **done** @ `73b0e7c` — sello = XOR clave repetida + base64url, clave estática del SSR (`a54d389c...`, fuente `nodes/20.De5sJIaw.js`); 44 tests offline (goldens del bundle real via bun) + validación en vivo del proxy byte a byte; suite sidecar 56 pass. Corrección: el SSR ya trae URLs resueltas — el sello solo aplica en modo proxy (`s1/s2.keeply.top`). Ruta HTTP-pura para video: SSR → URLs resueltas → fetch por proxy sellado (con fallback s1→s2). `Risk: none` (módulo aislado, sin shared code).
 - **T6** [S4] Enrichment TMDB de episodios + columna `episode.image` (espejo anidev-v2: coordinar con el otro repo) — pending
 - **T7** [S5] V3 storage `episode_source` formato/proveedor (columnas en anidev-v2) + subtítulos — pending
-- **T9** [S7] Canario + breaker de video + rotación de dominio — pending
+- **T9** [S7] Canario + breaker de video + rotación de dominio — delegated (worker) — **done** @ `d4dac48` — RED (module not found) → GREEN: 17 pass/0 fail; suite completa 499 tests / 0 fail (era 482); build exit 0; biome limpio. `miruro-canary.ts` módulo puro con 6 checks tipados: home/catálogo cards>0 vía `extractMiruroCards` (0 cards = alerta, nunca silencio), `/health` identidad 64-hex, acuerdo 3-vías de `identityVersion` (inline == `/health` == baseline de config), clave de sello presente en el SSR home (guarda de la ruta proxy — prioridad del owner), filename del chunk unseal vía cadena de 2 pasos (home HTML → `entry/app.<hash>.js` → `nodes/20.*.js`). Rotación de dominios desde `MIRURO_ORIGINS` (rota solo ante fallo de transporte del home; el drift de contenido alerta sobre el origen elegido — un redesign afecta a todos los dominios). `miruroCanary.ts` script diario por sidecar, reporte tipado, exit 1 ante fallo. Corrección medida del writer: el HTML de página NO trae `nodes/20.*.js` (vive dentro del entry JS) — la cadena de 2 pasos es la única ruta honesta. Vivado: `bun src/scripts/miruroCanary.ts` → 6/6 ok (home 9 cards, catálogo 122, identidad 3a11831a… coincide en las tres vías). No cubre: wiring del breaker de F6 al run-loop (lo mantiene el `TaskDispatcher` existente; no se duplica). `Risk: none` (config aditiva +36 líneas, módulos nuevos miruro-only).
 - **T10** [S1] Proxy HLS firmado + player `hls.js` en anidev — pending
 
 ## Log
@@ -121,6 +121,19 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
   Implementación inline (una sola unidad de comportamiento, ~1000 líneas
   autoradas contando tests y fixtures — excede la heurística de ~400 por
   necesidad coherente: dividirla dejaba el parser medio roto).
+
+- **L18** (2026-12-08, T9): Canary entregado por writer (`d4dac48`). Baseline
+  elegido: config defaults + overrides por env (sin archivo JSON ni
+  `--update-baseline` — sigue el patrón CONFIG del repo; tras un cambio
+  deliberado del upstream, actualizar env/config default). Semántica de
+  rotación: solo fallo de transporte del home dispara rotación; fallos de
+  contenido son alertas tipadas sobre el origen elegido. Identidad 3-vías:
+  inline == /health == baseline. Cadena del chunk unseal: 2 pasos (el HTML
+  solo expone `entry/app.<hash>.js`). Assess post-commit de la rama
+  (origin/main → HEAD, untracked de sesión excluidos con inventario
+  declarado): risk **medium** (`executable_change` en `drizzle/0011_…sql`
+  de T1), `review_due: false` (`under_budget`) — la porción pendiente
+  sigue acumulándose; ningún review ahora, boundary no avanzado.
 
 - **L11** (2026-12-08): F0/V0 recon ejecutado con Chromium patchright + curl_cffi
   (artefactos en `/tmp/opencode/miruro-recon/`). Hallazgos clave: SvelteKit con
