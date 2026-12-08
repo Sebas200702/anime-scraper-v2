@@ -124,7 +124,7 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
   regenera). Toda tabla staging de Miruro va en archivo scraper-local (patrón
   `ingest.ts`), nunca en un espejado. El barrel `src/schemas/index.ts` es
   manual.
-- **L9** (2026-12-08): Espejo Engram PENDIENTE (transport degradado,
-  `session registration was not acknowledged`). El archivo es la fuente de
-  verdad; resincronizar cuando Engram vuelva. Retry tras el cierre de T1/T2
-  también falló — sigue pendiente.
+- **L9** (2026-12-08): Espejo Engram PENDIENTE durante T1/T2 (transport
+  degradado, `session registration was not acknowledged`). El archivo es la
+  fuente de verdad. **Resuelto** (2026-12-08, tras el seed E2E): espejo
+  sincronizado (obs 9, topic `odd/miruro-source/tasks`).
