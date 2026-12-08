@@ -86,6 +86,36 @@ export const selectBestSourcesPerProviderAudio = (
 }
 
 /**
+ * Default provider ranking for Miruro sources (lower number = higher priority
+ * in `anidev`'s `ORDER BY priority ASC, id ASC`). `sun` is Miruro's default
+ * status provider and rides the verified keeply proxy path, so it wins over
+ * secondary providers when a row carries the default priority (100).
+ */
+export const DEFAULT_SOURCE_PRIORITY = 100
+
+export const MIRURO_PROVIDER_PRIORITY: Readonly<Record<string, number>> = {
+  sun: 10,
+  hop: 40,
+  bee: 50,
+  knob: 60,
+}
+
+/**
+ * Resolves the effective promotion priority for a Miruro source row.
+ * Preserves explicit non-default priorities; applies provider defaults when
+ * the staged row still holds {@linkcode DEFAULT_SOURCE_PRIORITY}.
+ */
+export const resolveEffectivePriority = (
+  provider: string,
+  stagedPriority: number
+): number => {
+  if (stagedPriority !== DEFAULT_SOURCE_PRIORITY) {
+    return stagedPriority
+  }
+  return MIRURO_PROVIDER_PRIORITY[provider] ?? stagedPriority
+}
+
+/**
  * Maps a winning `miruro_episode` row to an `episode_source` insert payload.
  * `sealedSrc` is written verbatim into `src` — never unsealed.
  */
@@ -101,7 +131,7 @@ export const mapMiruroEpisodeToSource = (
   quality: row.quality,
   audio: row.audio,
   headers: row.headers,
-  priority: row.priority,
+  priority: resolveEffectivePriority(row.provider, row.priority),
 })
 
 /** Maps a `miruro_episode_subtitle` row to an `episode_subtitle` insert payload. */
