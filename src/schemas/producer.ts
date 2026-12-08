@@ -5,7 +5,7 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
 
 export const producer = pgTable('producer', {
   malId: integer('mal_id').primaryKey(),
@@ -25,5 +25,9 @@ export const producerTitle = pgTable(
   },
   (table) => [
     uniqueIndex('producer_title_unique').on(table.producerId, table.title),
+    index('producer_title_title_trgm_idx').using(
+      'gin',
+      table.title.op('gin_trgm_ops')
+    ),
   ]
 )

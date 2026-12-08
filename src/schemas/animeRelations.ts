@@ -24,7 +24,10 @@ export const animeStaff = pgTable(
       .references(() => staff.malId, { onDelete: 'cascade' }),
     role: text('role').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.animeId, t.staffId, t.role] })]
+  (t) => [
+    primaryKey({ columns: [t.animeId, t.staffId, t.role] }),
+    index('anime_staff_staff_id_idx').on(t.staffId),
+  ]
 )
 export const animeMusic = pgTable(
   'anime_music',
@@ -38,7 +41,10 @@ export const animeMusic = pgTable(
     sequence: integer('sequence'),
     episodes: text('episodes'),
   },
-  (t) => [primaryKey({ columns: [t.animeId, t.musicId] })]
+  (t) => [
+    primaryKey({ columns: [t.animeId, t.musicId] }),
+    index('anime_music_music_id_idx').on(t.musicId),
+  ]
 )
 export const animeCharacter = pgTable(
   'anime_character',
@@ -51,7 +57,10 @@ export const animeCharacter = pgTable(
       .references(() => character.malId, { onDelete: 'cascade' }),
     role: text('role').notNull(),
   },
-  (t) => [primaryKey({ columns: [t.animeId, t.characterId, t.role] })]
+  (t) => [
+    primaryKey({ columns: [t.animeId, t.characterId, t.role] }),
+    index('anime_character_character_id_idx').on(t.characterId),
+  ]
 )
 export const animeRelatedAnime = pgTable(
   'anime_relation',
@@ -66,6 +75,7 @@ export const animeRelatedAnime = pgTable(
   },
   (t) => [
     primaryKey({ columns: [t.animeId, t.relatedAnimeId, t.relationType] }),
+    index('anime_relation_related_anime_id_idx').on(t.relatedAnimeId),
   ]
 )
 export const animeProducer = pgTable(
@@ -82,6 +92,7 @@ export const animeProducer = pgTable(
   (t) => [
     primaryKey({ columns: [t.animeId, t.producerId, t.role] }),
     index('anime_producer_role_idx').on(t.role, t.producerId),
+    index('anime_producer_producer_id_idx').on(t.producerId, t.role),
   ]
 )
 
@@ -95,7 +106,10 @@ export const animeGenre = pgTable(
       .notNull()
       .references(() => genre.malId, { onDelete: 'cascade' }),
   },
-  (t) => [primaryKey({ columns: [t.animeId, t.genreId] })]
+  (t) => [
+    primaryKey({ columns: [t.animeId, t.genreId] }),
+    index('anime_genre_genre_id_idx').on(t.genreId),
+  ]
 )
 export const animeTheme = pgTable(
   'anime_theme',
@@ -107,7 +121,10 @@ export const animeTheme = pgTable(
       .notNull()
       .references(() => theme.malId, { onDelete: 'cascade' }),
   },
-  (t) => [primaryKey({ columns: [t.animeId, t.themeId] })]
+  (t) => [
+    primaryKey({ columns: [t.animeId, t.themeId] }),
+    index('anime_theme_theme_id_idx').on(t.themeId),
+  ]
 )
 export const animeDemographic = pgTable(
   'anime_demographic',
@@ -119,5 +136,8 @@ export const animeDemographic = pgTable(
       .notNull()
       .references(() => demographic.malId, { onDelete: 'cascade' }),
   },
-  (t) => [primaryKey({ columns: [t.animeId, t.demographicId] })]
+  (t) => [
+    primaryKey({ columns: [t.animeId, t.demographicId] }),
+    index('anime_demographic_demographic_id_idx').on(t.demographicId),
+  ]
 )

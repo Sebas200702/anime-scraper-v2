@@ -5,7 +5,7 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
 import { staff } from './staff.js'
 
 export const artist = pgTable(
@@ -13,7 +13,12 @@ export const artist = pgTable(
   {
     id: serial('id').primaryKey(),
     name: text('name').notNull(),
-    malId: integer('mal_id').references(() => staff.malId),
+    malId: integer('mal_id').references(() => staff.malId, {
+      onDelete: 'set null',
+    }),
   },
-  (t) => [uniqueIndex('artist_name_unique').on(t.name)]
+  (t) => [
+    uniqueIndex('artist_name_unique').on(t.name),
+    index('artist_mal_id_idx').on(t.malId),
+  ]
 )

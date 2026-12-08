@@ -12,7 +12,7 @@ export const animeExternalIds = pgTable('anime_external_ids', {
   animeId: integer('anime_id')
     .notNull()
     .primaryKey()
-    .references(() => anime.malId),
+    .references(() => anime.malId, { onDelete: 'cascade' }),
   animeThemesSlug: text('anime_themes_slug'),
   kitsuId: integer('kitsu_id'),
   tvdbId: integer('tvdb_id'),
