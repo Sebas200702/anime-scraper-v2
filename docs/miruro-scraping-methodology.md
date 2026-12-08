@@ -171,6 +171,26 @@ Implicancias:
   `episode_counts.dub` global; huecos sin verificar) y tokens de títulos trampa
   (split cours) → se resuelven con el parser T8 + crawl de catálogo.
 
+## T4 · Contrato del pipe — captura con playback (2026-12-08)
+
+Captura v2 con interacción real (`requests_play.json`, `frames.txt`,
+`events_play.json`): el player arranca solo, sin click (los overlays de ads
+bloquean el click; playback igual).
+
+| Capa | Medición |
+|---|---|
+| Player | iframe `https://strm.cx/?embed=1` (subframe único del player; `chrome-error` = iframe de ad roto) |
+| sourcesData en SSR | chunk `defer(5)` del watch page: `providers:[{name:"sun"/"bee"/"hop", ...}]`, por provider `servers:[{server:"icarus-2-1"/"Vidstream-1"/"Vid", headers:{Origin/Referer:"https://mega.../krussdomi..."}}]`, `subtitles` (tracks `ssub`, `file:"<blob sellado>"`, `format:"vtt"`), `thumbnails` (vtt sprite), `downloads`, y `anilistId:21, externalIds:{mal:["21"],...}` embebidos |
+| Blobs sellados | ~93 strings opacas en el watch SSR (blobs largos base64url terminados en id corto, ej. `...bEw-1z` + `xDNeDrGD2GsZ6x9N2Kf-X95-zRWbKX-jBL6XEs4`) — el desello ocurre **dentro del bundle JS** (sin XHR visible de resolución), consistente con lo documentado por terceros (sealed token + constants del bundle) |
+| Playback final | HLS en `echomeadow.glowmoon.top/m/<opaque>`: master (`BANDWIDTH=5500000, RESOLUTION=1920x1080`) → media playlist → segments; referer requerido `https://strm.cx/`; playback via MSE (`blob:https://strm.cx/...`) |
+| Subtítulos | WEBVTT servidos como `.jpeg` disfrazado en `echomeadow.glowmoon.top/a/<sha256>.jpeg` (+ sprite de thumbnails vtt) |
+
+**Lectura para T5:** el input del unseal ya está en el SSR (blobs sellados por
+server/provider). Falta extraer la derivación de clave del bundle JS
+(`_app/immutable/chunks/*`, 122 chunks identificados en la captura) para
+reproducir el unseal en HTTP puro. Ruta alternativa (fallback V2): dejar que el
+browser haga el unseal y capturar la URL final de HLS por (provider, server).
+
 ## Metodología — 7 fases
 
 ### F0 · Recon (antes de código)

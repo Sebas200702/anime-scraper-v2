@@ -46,7 +46,7 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
 - **T2** [S6] Sidecar Python Scrapling (`/health`, `/fetch`, `/session/refresh`) + Dockerfile + tests con mocks — delegated (writer B, paralelo) — **done** @ `8a5946c` — RED (ImportError) → GREEN: 12 passed (pytest 0.21s, mocks de `app.fetchers`, sin red/sin browser; seam probado con `scrapling` ausente). Rung 2 (persistencia de `cf_clearance` en TS) queda para el wiring con T8/T9. `sidecar/.gitignore` corregido por el parent (+`*.egg-info/`). Chromium/playwright NO instalados todavía (TODO en Dockerfile; el browser real se valida en T3/T4).
 - **Suite completa** (parent, una vez): `bun test` → 333 pass / 91 skip / 0 fail (424 tests, 67 archivos).
 - **T3** [S2,S3] F0 recon: estabilidad del token, numeración `ep`, dub gaps, TMDB stills — **mostly done** — token estable en 4 transportes/tiempos ✅; `ep` = ordinal confirmado con `episode_number` + `absolute_number` en SSR ✅; TMDB stills confirmadas (`thumbnail_url` por episodio) ✅; dub gaps y títulos trampa **pendientes** (requieren parser T8 + crawl de catálogo)
-- **T4** [S5] V0 recon del pipe: captura CDP → contrato documentado — **partial**: capa de identidad documentada (workers `h1_`, `/api/v1/identities`, `/health` con `identity_version`); el pipe/streaming NO capturado — requiere replay con interacción en el player (click play + espera de m3u8). Sigue pendiente.
+- **T4** [S5] V0 recon del pipe: captura CDP → contrato documentado — **done (contrato medido; unseal pendiente = T5)** — player = iframe `strm.cx/?embed=1`; sourcesData en SSR con providers/servers/headers/subs selladas; blobs sellados en SSR (~93 opacas), desello dentro del bundle JS sin XHR visible; playback final = HLS `echomeadow.glowmoon.top` (1080p, referer `https://strm.cx/`) + subs WEBVTT disfrazados de `.jpeg`. Ver `docs/miruro-scraping-methodology.md` § T4.
 - **T8** [S2,S3,S8] Parser `/info` + fixtures golden + minteo de URLs — delegated (writer) — **done (parser y fixture; minteo de URLs queda para wiring)** @ `49925ab` — RED (module not found) → GREEN: 19 pass/0 fail (50 expect, fixture HxH 2011, 374 KB, sin red en CI); `bun run build` exit 0. Hallazgos del writer que corrigen el recon: el objeto canónico vive en el chunk "show" (`data:[...]`), los chunks `{anime:{...}}` son cards de recomendados; el orden/ids de chunks varía por página → parser identifica por contenido; slug del URL == `external_ids.animeschedule[0]` (verificado en 2 títulos); conversor de literal estricto (NUNCA eval — sonda anti-eval en tests). Sub/dub `null`→0 documentado. Nota de alcance (upgrade): los chunks traen synopsis/thumbnails/aired por episodio → el parser alimenta también el cross-check de S4.
 - **T5** [S1,S5] V1 cliente del pipe validado byte a byte contra captura CDP — pending
 - **T6** [S4] Enrichment TMDB de episodios + columna `episode.image` (espejo anidev-v2: coordinar con el otro repo) — pending
@@ -80,6 +80,12 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
   `scrapling[fetchers]` para que una instalación fresca no repita el fallo.
   Chromium instalado y validado (launch OK sin install-deps — las libs de
   sistema ya existen; ese paso pide sudo y acá no hace falta).
+- **L14** (2026-12-08): T4 ejecutado (captura con playback, 2 scripts de
+  recon). Contrato del pipe documentado en `docs/miruro-scraping-methodology.md`
+  §T4: iframe `strm.cx/?embed=1`, blobs sellados en el SSR del watch (el unseal
+  es client-side en el bundle), HLS final en `echomeadow.glowmoon.top` con
+  referer `https://strm.cx/`, subs WEBVTT disfrazados. T5 (extracción de la
+  derivación de clave del bundle) queda como siguiente unidad.
 - **L11** (2026-12-08): F0/V0 recon ejecutado con Chromium patchright + curl_cffi
   (artefactos en `/tmp/opencode/miruro-recon/`). Hallazgos clave: SvelteKit con
   chunks devalue inline; crawl de metadata = HTTP puro sin browser (rung 1
