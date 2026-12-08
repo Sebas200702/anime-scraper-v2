@@ -1,7 +1,28 @@
-import type { miruroTitle } from '../../schemas/miruro.js'
+import type {
+  miruroEpisode,
+  miruroEpisodeSubtitle,
+  miruroTitle,
+} from '../../schemas/miruro.js'
 
 /** Forma de inserción de `miruro_title` (schema staging de la fuente). */
 export type MiruroTitleInsert = typeof miruroTitle.$inferInsert
+
+/** Row of `miruro_title` as stored (staging source shape). */
+export type MiruroTitleRow = typeof miruroTitle.$inferSelect
+
+/** Forma de inserción de `miruro_episode` (staging de video por server). */
+export type MiruroEpisodeInsert = typeof miruroEpisode.$inferInsert
+
+/** Row of `miruro_episode` as stored. Named `Row` because the existing
+ * `MiruroEpisode` type is the `/info` episode shape (T8 parser). */
+export type MiruroEpisodeRow = typeof miruroEpisode.$inferSelect
+
+/** Forma de inserción de `miruro_episode_subtitle` (staging de subtítulos). */
+export type MiruroEpisodeSubtitleInsert =
+  typeof miruroEpisodeSubtitle.$inferInsert
+
+/** Row of `miruro_episode_subtitle` as stored. */
+export type MiruroEpisodeSubtitleRow = typeof miruroEpisodeSubtitle.$inferSelect
 
 /** `external_ids` del SSR: cada fuente es un array de ids como strings. */
 export interface MiruroExternalIds {
@@ -61,4 +82,71 @@ export interface MiruroEpisode {
   readonly durationSeconds: number | null
   readonly finaleType: string | null
   readonly skipTimes: readonly MiruroSkipTime[]
+}
+
+/** Watch SSR track variant: `ssub` (requested audio + soft subs),
+ * `sub` (Japanese audio, hard-subbed) and `dub` (dubbed audio). */
+export type MiruroWatchTrack = 'ssub' | 'sub' | 'dub'
+
+/** Staging audio (anidev `episode_source.audio` shape): `sub` | `dub`. */
+export type MiruroWatchAudio = 'sub' | 'dub'
+
+/** Resolved stream of a watch SSR server: URL verbatim from the upstream. */
+export interface MiruroWatchStream {
+  readonly url: string
+  readonly format: string
+  readonly quality: string | null
+}
+
+/**
+ * Server of a watch SSR provider: `headers` as a flat key→value map exactly
+ * as carried (null when the provider declares none), resolved streams and
+ * `embedUrl` for iframe-only providers (`player: "iframe"` in the config,
+ * e.g. `bun`) which carry no streams — typed, never dropped silently.
+ */
+export interface MiruroWatchServer {
+  readonly server: string
+  readonly headers: Readonly<Record<string, string>> | null
+  readonly streams: readonly MiruroWatchStream[]
+  readonly embedUrl: string | null
+}
+
+/**
+ * Provider inside a watch SSR track (S5). `track` is the raw SSR variant;
+ * `audio` is the staging mapping: `ssub` follows the requested audio (soft
+ * subs of the same audio), `sub`/`dub` are literal. `position` is the
+ * provider order inside its track, as carried by the SSR.
+ */
+export interface MiruroWatchProvider {
+  readonly provider: string
+  readonly track: MiruroWatchTrack
+  readonly audio: MiruroWatchAudio
+  readonly position: number
+  readonly servers: readonly MiruroWatchServer[]
+  readonly subtitles: readonly MiruroWatchSubtitle[]
+}
+
+/** Subtitle track of a watch SSR provider (format `vtt`, upstream file
+ * verbatim — WEBVTT disguised as `.jpeg`, `.vtt` or `.srt`). */
+export interface MiruroWatchSubtitle {
+  readonly language: string
+  readonly label: string | null
+  readonly url: string
+  readonly format: string | null
+  readonly isDefault: boolean
+}
+
+/**
+ * Data of the watch SSR `/watch/{token}/{slug}?ep={n}&audio={sub|dub}`
+ * (S3/S5). `episodeNumber` is the number the page itself declares in
+ * `sourcesData` (absolute AniList numbering) — never invented or derived
+ * from the URL. `episodeTitle` comes from the page's episodes payload (null
+ * when the page does not carry it). `providerOrder` is the global order as
+ * carried by the SSR; the `tracks` providers arrive in document order.
+ */
+export interface MiruroWatchInfo {
+  readonly episodeNumber: number
+  readonly episodeTitle: string | null
+  readonly providers: readonly MiruroWatchProvider[]
+  readonly providerOrder: readonly string[]
 }
