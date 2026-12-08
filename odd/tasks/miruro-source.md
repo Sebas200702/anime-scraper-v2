@@ -24,11 +24,24 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
 - **S4** — "Y las imagenes , descripciones y titulos de los capitulos ademas de
   las url de video": títulos/synopsis/aired de AniList/MAL; imágenes + overview
   de TMDB oficial (`tv/{id}/season/{s}/episode/{e}` → `still_path`, `overview`).
-  Cero scraping de Miruro para metadatos.
+  Cero scraping de Miruro para metadatos. **Actualizado (plan conjunto
+  aprobado, L19)**: los stills aterrizan como filas `episode_media`
+  (`mediaType='thumbnail'`, `source='tmdb'`) en anidev-v2 — la "columna
+  episode.image" ya no es requerimiento; el contrato de storage/delivery de
+  anidev ya cubría el caso.
 - **S5** — Video: V0 captura CDP del player → contrato del pipe documentado;
   V1 cliente del pipe en sidecar Python validado byte a byte contra la captura;
-  V2 canario de hash del bundle + fallback CDP; V3 `episode_source`
-  (formato/proveedor) + subtítulos + proxy HLS firmado + `hls.js` en anidev.
+  V2 canario de hash del bundle + fallback CDP (hecho en T9); V3
+  `episode_source` (formato/proveedor) + subtítulos + proxy HLS firmado +
+  `hls.js` en anidev. **Actualizado (plan conjunto aprobado, L19)**:
+  `episode_source.src` guarda el token sellado (clave estática, no
+  session-bound); índice único `(episodeId, provider, audio)` para refresh
+  idempotente; proxy `GET /api/stream/{sourceId}/{expiry}/{hmac}` (HMAC, DB
+  lookup, unseal/reseal TS, reescritura de URIs del m3u8, s1→s2 en serve,
+  `Referer: strm.cx` por allow-list, VTT normalizado a `text/vtt`);
+  `STREAM_SIGNING_SECRET` opcional all-or-none (`404 STREAM_NOT_CONFIGURED`);
+  buckets de rate manifest/segmentos separados; playback público v1; player
+  island `episode-player` (hls.js + fallback nativo, sub/dub como selector).
 - **S6** — Escalera de fetch: `Fetcher(impersonate='chrome')` + proxy →
   `FetcherSession` persistente (cookie `cf_clearance`) → `StealthyFetcher`
   (`solve_cloudflare=True`) solo para refrescar sesión. Browser nunca en el
@@ -50,10 +63,12 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
 - **T8** [S2,S3,S8] Parser `/info` + fixtures golden + minteo de URLs — delegated (writer) — **done (parser y fixture; minteo de URLs queda para wiring)** @ `49925ab` — RED (module not found) → GREEN: 19 pass/0 fail (50 expect, fixture HxH 2011, 374 KB, sin red en CI); `bun run build` exit 0. Hallazgos del writer que corrigen el recon: el objeto canónico vive en el chunk "show" (`data:[...]`), los chunks `{anime:{...}}` son cards de recomendados; el orden/ids de chunks varía por página → parser identifica por contenido; slug del URL == `external_ids.animeschedule[0]` (verificado en 2 títulos); conversor de literal estricto (NUNCA eval — sonda anti-eval en tests). Sub/dub `null`→0 documentado. Nota de alcance (upgrade): los chunks traen synopsis/thumbnails/aired por episodio → el parser alimenta también el cross-check de S4.
 - **T8-ext** [S2,S3,S8] Parser para las variantes SSR faltantes (inline, parent) — **done** @ `e9a3272` — RED observado (exports ausentes + 3 cards-tests de discover en rojo) → GREEN: suite 482 tests / 0 fail (era 452), build exit 0, biome limpio en los 7 archivos de la unidad. Cobre: `miruro-literal` gana modo hydratación (forma uneval de devalue@4.3.x `(function(params){stmts;return expr}(args))`, `Array(n)`, `void 0`, `Infinity`/`NaN`, huecos de array y marcadores `__sveltekit_jjd15k.defer(N)` — intérprete estricto sin eval, sonda anti-eval en la forma uneval); `extractChunks` despacha literal/uneval por prefijo; nuevo `extractMiruroInlinePayloads` (entradas inline de `kit.start`, sentinel `{defer:N}`); `parseAnimeInfo` une chunks+inline con preferencia `detail` (campos idénticos a cluster verificado en HxH/tanuki/frieren/fafner); `parseEpisodes` sobre la unión (1 candidato en toda fixture real); `asCard` acepta `externalIds` camelCase (spotlights de /discover). Fixtures nuevas: `discover.html`, `tanuki-to-kitsune-tv-info.html`, `wanmei-shijie-7-info.html`, `demvamps-info.html`. E2E real (`--dry`, sidecar local): `listas 2/2 · cards 134 · únicas 134 · /info 40/40` — los 4 títulos que el seed anterior no parseaba (doupo movie, tanuki uneval, wanmei ONA, demvamps NOT_YET) ahora parsean; los 23 fallos restantes son `no_slug` por diseño (reportados, nunca silencio). `Risk: none` (módulos miruro-only, sin shared code fuera del feature; comportamiento previo pinnéado por la suite completa).
 - **T5** [S1,S5] V1 cliente del pipe validado byte a byte contra captura CDP — **done** @ `73b0e7c` — sello = XOR clave repetida + base64url, clave estática del SSR (`a54d389c...`, fuente `nodes/20.De5sJIaw.js`); 44 tests offline (goldens del bundle real via bun) + validación en vivo del proxy byte a byte; suite sidecar 56 pass. Corrección: el SSR ya trae URLs resueltas — el sello solo aplica en modo proxy (`s1/s2.keeply.top`). Ruta HTTP-pura para video: SSR → URLs resueltas → fetch por proxy sellado (con fallback s1→s2). `Risk: none` (módulo aislado, sin shared code).
-- **T6** [S4] Enrichment TMDB de episodios + columna `episode.image` (espejo anidev-v2: coordinar con el otro repo) — pending
-- **T7** [S5] V3 storage `episode_source` formato/proveedor (columnas en anidev-v2) + subtítulos — pending
+- **T6** [S4] Enrichment TMDB de episodios + stills — **re-scoped (plan conjunto, L19)**: sin columna nueva; el scraper llena `episode_media` (thumbnail) + `episode.synopsis` vía su pipeline TMDB existente — **pending (verificar qué cubre hoy `anime_episodes_hydration`/`tmdb_images_hydration` en el scraper y extender lo que falte hacia `episode_media`)**; espejo: sin cambio de schema.
+- **T7** [S5] V3 storage `episode_source` formato/proveedor + subtítulos — **anidev-v2 (writer B, en curso)**: columnas `provider/server_name/format/quality/audio/headers/priority` + índice único `(episodeId, provider, audio)` reemplazando `(episodeId, src)`, migración nacida en anidev sobre `feat/miruro-playback` desde `master`; el scraper espeja después (`schema:mirror --check`) y recién ahí comienza el pipeline miruro_episode → episode_source. Subtítulos: `episode_subtitle` sin cambios (upstream `.jpeg` en `src`, el proxy normaliza a `text/vtt`).
 - **T9** [S7] Canario + breaker de video + rotación de dominio — delegated (worker) — **done** @ `d4dac48` — RED (module not found) → GREEN: 17 pass/0 fail; suite completa 499 tests / 0 fail (era 482); build exit 0; biome limpio. `miruro-canary.ts` módulo puro con 6 checks tipados: home/catálogo cards>0 vía `extractMiruroCards` (0 cards = alerta, nunca silencio), `/health` identidad 64-hex, acuerdo 3-vías de `identityVersion` (inline == `/health` == baseline de config), clave de sello presente en el SSR home (guarda de la ruta proxy — prioridad del owner), filename del chunk unseal vía cadena de 2 pasos (home HTML → `entry/app.<hash>.js` → `nodes/20.*.js`). Rotación de dominios desde `MIRURO_ORIGINS` (rota solo ante fallo de transporte del home; el drift de contenido alerta sobre el origen elegido — un redesign afecta a todos los dominios). `miruroCanary.ts` script diario por sidecar, reporte tipado, exit 1 ante fallo. Corrección medida del writer: el HTML de página NO trae `nodes/20.*.js` (vive dentro del entry JS) — la cadena de 2 pasos es la única ruta honesta. Vivado: `bun src/scripts/miruroCanary.ts` → 6/6 ok (home 9 cards, catálogo 122, identidad 3a11831a… coincide en las tres vías). No cubre: wiring del breaker de F6 al run-loop (lo mantiene el `TaskDispatcher` existente; no se duplica). `Risk: none` (config aditiva +36 líneas, módulos nuevos miruro-only).
-- **T10** [S1] Proxy HLS firmado + player `hls.js` en anidev — pending
+- **T10** [S1] Proxy HLS firmado + player `hls.js` en anidev — **anidev-v2 (writers A/B, en curso sobre `feat/miruro-playback`)**: S1 crypto/config (unseal/reseal TS + goldens del scraper), S2 firma + ruta `/api/stream` (reescritura de playlist, Range, VTT), S3 API de episodios con `playbackUrl`s firmados, S4 serve de subtítulos, S5 island `episode-player`. Doc de feature del lado anidev: `odd/tasks/miruro-playback.md` (en anidev-v2).
+- **T11** [S3,S5] Parser del SSR `/watch` → staging `miruro_episode` (tokens sellados por provider/server/audio + subs) + wiring del seed de episodios — pending
+- **T12** [S5,S7] Recon de medida: TTL de tokens sellados/resueltos, firmas de fallo por provider, forma de URLs de segmentos vía keeply (abs/rel) — pending
 
 ## Log
 
@@ -134,6 +149,20 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
   declarado): risk **medium** (`executable_change` en `drizzle/0011_…sql`
   de T1), `review_due: false` (`under_budget`) — la porción pendiente
   sigue acumulándose; ningún review ahora, boundary no avanzado.
+
+- **L19** (2026-12-08): owner: "Vamos con todo implementa y dile al agente
+  que anidev que tambien comience tenemos que dejar eso listo" — aprueba el
+  plan conjunto del debate (obs 21, topic
+  `integration/miruro-playback-plan`) con las 5 recomendaciones: (1) índice
+  único `(episodeId, provider, audio)`; (2) `STREAM_SIGNING_SECRET` opcional
+  all-or-none con `404 STREAM_NOT_CONFIGURED`; (3) rate split
+  manifest/segmentos; (4) playback público v1; (5) runbook de rotación:
+  canary avisa → mantenidor actualiza env de anidev. Consecuencia: T6
+  re-scoped a `episode_media` (sin columna), T7/T10 nacen en anidev-v2
+  (worktree `~/Projects/anidev-v2-miruro`, rama `feat/miruro-playback` desde
+  `master` @81238ff) y el scraper arranca T11 (parser del SSR `/watch` →
+  staging `miruro_episode`). Orden de integración: migración anidev →
+  espejo scraper → pipeline → API/player.
 
 - **L11** (2026-12-08): F0/V0 recon ejecutado con Chromium patchright + curl_cffi
   (artefactos en `/tmp/opencode/miruro-recon/`). Hallazgos clave: SvelteKit con
