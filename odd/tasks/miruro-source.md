@@ -47,11 +47,10 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
 - **Suite completa** (parent, una vez): `bun test` → 333 pass / 91 skip / 0 fail (424 tests, 67 archivos).
 - **T3** [S2,S3] F0 recon: estabilidad del token, numeración `ep`, dub gaps, TMDB stills — **mostly done** — token estable en 4 transportes/tiempos ✅; `ep` = ordinal confirmado con `episode_number` + `absolute_number` en SSR ✅; TMDB stills confirmadas (`thumbnail_url` por episodio) ✅; dub gaps y títulos trampa **pendientes** (requieren parser T8 + crawl de catálogo)
 - **T4** [S5] V0 recon del pipe: captura CDP → contrato documentado — **partial**: capa de identidad documentada (workers `h1_`, `/api/v1/identities`, `/health` con `identity_version`); el pipe/streaming NO capturado — requiere replay con interacción en el player (click play + espera de m3u8). Sigue pendiente.
-- **T8** (upgrade de alcance): los chunks devalue del SSR traen synopsis/thumbnails/aired por episodio — el parser puede alimentar la sección S4 además de S2/S3 (los datos de Miruro sirven como cross-check de las fuentes oficiales, no las reemplazan).
+- **T8** [S2,S3,S8] Parser `/info` + fixtures golden + minteo de URLs — delegated (writer) — **done (parser y fixture; minteo de URLs queda para wiring)** @ `49925ab` — RED (module not found) → GREEN: 19 pass/0 fail (50 expect, fixture HxH 2011, 374 KB, sin red en CI); `bun run build` exit 0. Hallazgos del writer que corrigen el recon: el objeto canónico vive en el chunk "show" (`data:[...]`), los chunks `{anime:{...}}` son cards de recomendados; el orden/ids de chunks varía por página → parser identifica por contenido; slug del URL == `external_ids.animeschedule[0]` (verificado en 2 títulos); conversor de literal estricto (NUNCA eval — sonda anti-eval en tests). Sub/dub `null`→0 documentado. Nota de alcance (upgrade): los chunks traen synopsis/thumbnails/aired por episodio → el parser alimenta también el cross-check de S4.
 - **T5** [S1,S5] V1 cliente del pipe validado byte a byte contra captura CDP — pending
 - **T6** [S4] Enrichment TMDB de episodios + columna `episode.image` (espejo anidev-v2: coordinar con el otro repo) — pending
 - **T7** [S5] V3 storage `episode_source` formato/proveedor (columnas en anidev-v2) + subtítulos — pending
-- **T8** [S2,S3,S8] Parser `/info` + fixtures golden + minteo de URLs — pending
 - **T9** [S7] Canario + breaker de video + rotación de dominio — pending
 - **T10** [S1] Proxy HLS firmado + player `hls.js` en anidev — pending
 
@@ -79,7 +78,20 @@ Branch: `feat/miruro-source` · Estrategia: `ask-on-risk` · Runner: `bun test`
   `pip install "scrapling[fetchers]"` (instala patchright 1.64.4 + curl_cffi,
   el TLS impersonation del Fetcher) y `sidecar/pyproject.toml` ahora declara
   `scrapling[fetchers]` para que una instalación fresca no repita el fallo.
-  Descarga de Chromium reintentada en background.
+  Chromium instalado y validado (launch OK sin install-deps — las libs de
+  sistema ya existen; ese paso pide sudo y acá no hace falta).
+- **L11** (2026-12-08): F0/V0 recon ejecutado con Chromium patchright + curl_cffi
+  (artefactos en `/tmp/opencode/miruro-recon/`). Hallazgos clave: SvelteKit con
+  chunks devalue inline; crawl de metadata = HTTP puro sin browser (rung 1
+  validado end-to-end por el sidecar `/fetch`); token estable en 4 transportes;
+  capa de identidad `h1_` separada de los tokens de URL; `/health` con
+  `identity_version` = hook de canary. Pendiente T4: el pipe no se capturó
+  (el player requiere interacción).
+- **L12** (2026-12-08): T8 parser implementado (writer). Correcciones al recon:
+  chunks `{anime:{...}}` = cards de recomendados (el canónico va en el chunk
+  "show"); orden de chunks varía por página; slug == `external_ids.animeschedule[0]`.
+  Conversor de literal estricto sin eval con sonda anti-eval. Fixture golden
+  commiteable (HxH 2011, 374 KB). Suite completa tras la unidad: 352 pass / 0 fail.
 - **L7** (2026-12-08): "Lito utiliza multi agentes par empezar a implementar" —
   arranque: branch `feat/miruro-source` desde `origin/main`, writers paralelos
   T1 (schema) y T2 (sidecar). Recon F0/V0 (T3/T4) después, sobre el sidecar.
