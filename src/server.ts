@@ -12,6 +12,11 @@ import { sql } from 'drizzle-orm'
 import { db, closeDb, pool } from './libs/db.js'
 import { taskRepository } from './repositories/tasks.js'
 import { CONFIG } from './config/config.js'
+import { JkAnimeProvider } from './libs/video-providers/jkanime-provider.js'
+import { MiruroProvider } from './libs/video-providers/miruro-provider.js'
+import { OpenSubtitlesProvider } from './libs/video-providers/opensubtitles-provider.js'
+import { ProviderRegistry } from './libs/video-providers/registry.js'
+import { createProviderServerHandler } from './server/providerServer.js'
 import { discoveryWarnings } from './shared/discoveryWarnings.js'
 
 const PORT = Number(process.env.PORT ?? 3000)
@@ -131,12 +136,35 @@ const stats = async (source?: string) => {
   })
 }
 
+const providerRegistry = new ProviderRegistry(
+  [
+    new MiruroProvider({
+      db,
+      miruroOrigin: CONFIG.MIRURO_ORIGINS[0],
+    }),
+    new JkAnimeProvider(),
+  ],
+  db,
+  [new OpenSubtitlesProvider()]
+)
+
+const providerHandler = createProviderServerHandler({
+  resolve: (request) => providerRegistry.resolveAndPromote(request),
+  secret: process.env.PROVIDER_SERVICE_SECRET,
+  providerIds: providerRegistry.providerIds,
+  subtitleProviderIds: providerRegistry.subtitleProviderIds,
+})
+
 const server = Bun.serve({
   port: PORT,
   async fetch(request) {
     const url = new URL(request.url)
 
     if (url.pathname === '/health') return await health()
+
+    if (url.pathname === '/v1/resolve') {
+      return await providerHandler(request)
+    }
 
     if (url.pathname === '/stats') {
       if (!authorized(request))

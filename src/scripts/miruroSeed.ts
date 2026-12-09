@@ -1,9 +1,9 @@
 /**
  * Siembra `miruro_title` desde las páginas de catálogo de Miruro (S2).
  *
- * Flujo: páginas de listado (`/trending`, `/discover`) vía sidecar `POST
- * /fetch` → cards del payload de hydratación (`extractMiruroCards`) → por
- * título, respetando `--limit`: `/info/<token>/<slug>` vía sidecar →
+ * Flujo: páginas de listado (`/trending`, `/discover`) vía impit directo →
+ * cards del payload de hydratación (`extractMiruroCards`) → por
+ * título, respetando `--limit`: `/info/<token>/<slug>` vía impit directo →
  * `parseAnimeInfo` → `buildMiruroTitle` → upsert por `token` en
  * `miruro_title` (idempotente: en conflicto se actualizan conteos/domain/
  * fetchedAt).
@@ -13,10 +13,12 @@
  * pacing de 2 s entre fetches de `/info` respeta al upstream (S7).
  *
  * Uso: bun src/scripts/miruroSeed.ts [--limit 30] [--dry]
- *                     [--sidecar-url http://127.0.0.1:8099]
  */
 import { db } from '../libs/db.js'
-import { FetchError, fetcher } from '../libs/fetcher.js'
+import {
+  fetchMiruroHtml,
+  MiruroFetchError,
+} from '../libs/miruro/miruro-fetch.js'
 import { extractMiruroCards } from '../libs/miruro/miruro-cards.js'
 import type { MiruroCard } from '../libs/miruro/miruro-cards.js'
 import { MiruroParseError } from '../libs/miruro/miruro-error.js'
@@ -31,8 +33,6 @@ const MIRURO_DOMAIN = 'miruro.tv'
 const LIST_PAGES = [`${MIRURO_ORIGIN}/trending`, `${MIRURO_ORIGIN}/discover`]
 /** Pacing entre fetches de /info (be respectful con el upstream). */
 const PACE_MS = 2000
-/** Páginas /info grandes (~400 KB) a través del sidecar. */
-const FETCH_TIMEOUT_MS = 30_000
 
 type SeedStage = 'list' | 'card' | 'fetch' | 'parse' | 'map' | 'upsert'
 
@@ -41,12 +41,6 @@ interface SeedFailure {
   readonly label: string
   readonly code: string
   readonly message: string
-}
-
-interface SidecarFetch {
-  readonly status: number
-  readonly url: string
-  readonly html: string
 }
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
@@ -63,43 +57,14 @@ if (!Number.isInteger(limit) || limit <= 0) {
   process.exit(1)
 }
 const dry = process.argv.includes('--dry')
-const sidecarUrl =
-  flagValue('--sidecar-url') ??
-  process.env.MIRURO_SIDECAR_URL ??
-  'http://127.0.0.1:8099'
-
-/**
- * El envelope tipado del sidecar viaja como snippet del FetchError (los
- * errores upstream llegan con HTTP 502 y body `{"error":{code,message}}`).
- */
-const sidecarEnvelope = (
-  snippet: string | undefined,
-): { code: string; message: string } | null => {
-  if (snippet === undefined) return null
-  try {
-    const parsed = JSON.parse(snippet) as {
-      error?: { code?: string; message?: string }
-    }
-    if (parsed.error?.code === undefined) return null
-    return { code: parsed.error.code, message: parsed.error.message ?? '' }
-  } catch {
-    return null
-  }
-}
 
 const asFailure = (
   stage: SeedStage,
   label: string,
   error: unknown,
 ): SeedFailure => {
-  if (error instanceof FetchError) {
-    const envelope = sidecarEnvelope(error.snippet)
-    return {
-      stage,
-      label,
-      code: envelope?.code ?? error.kind,
-      message: envelope === null ? error.message : `${envelope.message} (${error.message})`,
-    }
+  if (error instanceof MiruroFetchError) {
+    return { stage, label, code: error.code, message: error.message }
   }
   if (error instanceof MiruroParseError) {
     return { stage, label, code: 'parse_error', message: error.message }
@@ -112,16 +77,7 @@ const asFailure = (
   }
 }
 
-const fetchPage = async (url: string): Promise<string> => {
-  const response = await fetcher<SidecarFetch>({
-    url: `${sidecarUrl}/fetch`,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url }),
-    timeoutMs: FETCH_TIMEOUT_MS,
-  })
-  return response.html
-}
+const fetchPage = (url: string): Promise<string> => fetchMiruroHtml(url)
 
 const main = async () => {
   const failures: SeedFailure[] = []

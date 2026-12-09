@@ -468,7 +468,6 @@ describe('ProviderRegistry with SubtitleProvider', () => {
 
   test('GET /health includes subtitleProviders when configured', async () => {
     const handler = createProviderServerHandler({
-      sidecarUrl: 'http://127.0.0.1:8099',
       providerIds: ['miruro', 'jkanime'],
       subtitleProviderIds: ['opensubtitles'],
       resolve: async () => ({
@@ -485,7 +484,6 @@ describe('ProviderRegistry with SubtitleProvider', () => {
       ok: true,
       providers: ['miruro', 'jkanime'],
       subtitleProviders: ['opensubtitles'],
-      sidecarUrl: 'http://127.0.0.1:8099',
     })
   })
 })

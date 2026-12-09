@@ -335,7 +335,6 @@ describe('runMiruroCanary (S7/F6, sin red: fixtures grabadas + HTML a mano)', ()
 
   test('la config del repo trae el baseline de miruro (campos aditivos de CONFIG)', () => {
     expect(CONFIG.MIRURO_ORIGINS).toEqual(['https://miruro.tv'])
-    expect(CONFIG.MIRURO_SIDECAR_URL).toBe('http://127.0.0.1:8099')
     expect(CONFIG.MIRURO_IDENTITY_VERSION).toBe(IDENT)
     expect(CONFIG.MIRURO_UNSEAL_CHUNK).toBe(UNSEAL_CHUNK)
     expect(CONFIG.MIRURO_SEAL_KEY).toBe(SEAL_KEY)

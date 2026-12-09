@@ -1,5 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
+import { MiruroFetchError } from '../src/libs/miruro/miruro-fetch.js'
 import { MiruroParseError } from '../src/libs/miruro/miruro-error.js'
 import type { MiruroEpisodeInsert } from '../src/libs/miruro/miruro-types.js'
 import {
@@ -455,7 +456,7 @@ describe('buildMiruroEpisodeRows: parse → staging rows (sealedSrc = seal(strea
   })
 })
 
-describe('miruroEpisodeSeed: unit-testable pieces (no network, no sidecar)', () => {
+describe('miruroEpisodeSeed: unit-testable pieces (no network)', () => {
   test('parseEpisodeSeedArgs: single-target mode with defaults', () => {
     const args = parseEpisodeSeedArgs([
       '--token',
@@ -471,10 +472,9 @@ describe('miruroEpisodeSeed: unit-testable pieces (no network, no sidecar)', () 
     expect(args.ep).toBe(1179)
     expect(args.audio).toBe('sub')
     expect(args.dry).toBe(false)
-    expect(args.sidecarUrl).toBe('http://127.0.0.1:8099')
   })
 
-  test('parseEpisodeSeedArgs: explicit audio, dry and sidecar url', () => {
+  test('parseEpisodeSeedArgs: explicit audio and dry', () => {
     const args = parseEpisodeSeedArgs([
       '--token',
       TOKEN,
@@ -485,12 +485,9 @@ describe('miruroEpisodeSeed: unit-testable pieces (no network, no sidecar)', () 
       '--audio',
       'dub',
       '--dry',
-      '--sidecar-url',
-      'http://127.0.0.1:9000',
     ])
     expect(args.audio).toBe('dub')
     expect(args.dry).toBe(true)
-    expect(args.sidecarUrl).toBe('http://127.0.0.1:9000')
   })
 
   test('parseEpisodeSeedArgs: targets mode by default with --limit and --max-episodes', () => {
@@ -594,7 +591,7 @@ describe('miruroEpisodeSeed: unit-testable pieces (no network, no sidecar)', () 
     )
   })
 
-  test('asSeedFailure maps MiruroParseError, FetchError envelopes and generic errors', () => {
+  test('asSeedFailure maps MiruroParseError, MiruroFetchError and generic errors', () => {
     const parse = asSeedFailure(
       'parse',
       'label-1',
@@ -610,15 +607,10 @@ describe('miruroEpisodeSeed: unit-testable pieces (no network, no sidecar)', () 
     const fetch = asSeedFailure(
       'fetch',
       'label-2',
-      new (require('../src/libs/fetcher.js').FetchError)({
-        kind: 'not_found',
-        url: 'http://127.0.0.1:8099/fetch',
-        status: 502,
-        snippet: '{"error":{"code":"upstream_status","message":"HTTP 404"}}',
-      })
+      new MiruroFetchError('not_found', 'HTTP 404 for https://miruro.tv/x')
     )
     expect(fetch.stage).toBe('fetch')
-    expect(fetch.code).toBe('upstream_status')
+    expect(fetch.code).toBe('not_found')
     expect(fetch.message).toContain('HTTP 404')
 
     const generic = asSeedFailure('upsert', 'label-3', new Error('db down'))

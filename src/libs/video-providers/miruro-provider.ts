@@ -1,5 +1,6 @@
-import { eq } from 'drizzle-orm'
+import { eq, sql } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
+import { fetchMiruroHtml, type MiruroFetchText } from '../miruro/miruro-fetch.js'
 import { miruroTitle } from '../../schemas/miruro.js'
 import { extractMiruroCards } from '../miruro/miruro-cards.js'
 import { extractMiruroInlinePayloads } from '../miruro/miruro-extract.js'
@@ -71,9 +72,8 @@ export interface MiruroResolvedTitle {
 }
 
 export interface MiruroProviderOptions {
-  readonly sidecarUrl: string
   readonly miruroOrigin?: string
-  readonly fetchImpl?: typeof fetch
+  readonly fetchText?: MiruroFetchText
   readonly db?: NodePgDatabase | null
 }
 
@@ -179,39 +179,18 @@ const extractOriginHost = (origin: string): string => {
 export class MiruroProvider implements VideoSourceProvider {
   readonly id = 'miruro' as const
 
-  private readonly sidecarUrl: string
   private readonly miruroOrigin: string
-  private readonly fetchImpl: typeof fetch
+  private readonly fetchText: MiruroFetchText
   private readonly db: NodePgDatabase | null
   private readonly titleCache = new Map<string, MiruroResolvedTitle>()
 
-  constructor(options: MiruroProviderOptions) {
-    this.sidecarUrl = options.sidecarUrl.replace(/\/+$/, '')
+  constructor(options: MiruroProviderOptions = {}) {
     this.miruroOrigin = (options.miruroOrigin ?? DEFAULT_MIRURO_ORIGIN).replace(
       /\/+$/,
       ''
     )
-    this.fetchImpl = options.fetchImpl ?? globalThis.fetch
+    this.fetchText = options.fetchText ?? fetchMiruroHtml
     this.db = options.db ?? null
-  }
-
-  private async fetchViaSidecar(url: string): Promise<string> {
-    const response = await this.fetchImpl(`${this.sidecarUrl}/fetch`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json' },
-      body: JSON.stringify({ url }),
-    })
-    if (!response.ok) {
-      throw new Error(
-        `Sidecar fetch failed with status ${response.status} for ${url}`
-      )
-    }
-    const payload = asRecord(await response.json())
-    const html = payload?.html ?? payload?.body ?? payload?.text
-    if (typeof html !== 'string') {
-      throw new Error(`Sidecar payload missing html/body/text for ${url}`)
-    }
-    return html
   }
 
   private async lookupTitleInDb(
@@ -251,8 +230,9 @@ export class MiruroProvider implements VideoSourceProvider {
           target: miruroTitle.token,
           set: {
             slug: row.slug,
-            subCount: row.subCount,
-            dubCount: row.dubCount,
+            // Search-resolved rows carry 0 counts: never lower counts a seed stored.
+            subCount: sql`GREATEST(${miruroTitle.subCount}, ${row.subCount})`,
+            dubCount: sql`GREATEST(${miruroTitle.dubCount}, ${row.dubCount})`,
             domain: row.domain,
             fetchedAt: row.fetchedAt ?? new Date(),
           },
@@ -320,7 +300,7 @@ export class MiruroProvider implements VideoSourceProvider {
       const searchUrl = `${this.miruroOrigin}/search?q=${encodeURIComponent(queryTitle)}`
       let searchHtml: string
       try {
-        searchHtml = await this.fetchViaSidecar(searchUrl)
+        searchHtml = await this.fetchText(searchUrl)
       } catch {
         continue
       }
@@ -387,7 +367,7 @@ export class MiruroProvider implements VideoSourceProvider {
         const infoUrl = `${this.miruroOrigin}/info/${candidate.token}/${candidate.slug}`
         let info: MiruroTitleInfo
         try {
-          const infoHtml = await this.fetchViaSidecar(infoUrl)
+          const infoHtml = await this.fetchText(infoUrl)
           info = parseAnimeInfo(infoHtml, candidate.token)
         } catch {
           continue
@@ -446,7 +426,7 @@ export class MiruroProvider implements VideoSourceProvider {
     for (const audio of audios) {
       const watchUrl = `${this.miruroOrigin}/watch/${resolvedTitle.token}/${resolvedTitle.slug}?ep=${lookup.episodeNumber}&audio=${audio}`
       try {
-        const html = await this.fetchViaSidecar(watchUrl)
+        const html = await this.fetchText(watchUrl)
         const watch = parseMiruroWatch(html, audio)
         const { rows, subs } = buildMiruroEpisodeRows(
           watch,

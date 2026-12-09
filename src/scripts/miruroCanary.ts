@@ -11,81 +11,35 @@
  * config; el reporte siempre imprime observado vs esperado y el canary
  * nunca pasa silencioso (S7).
  *
- * Todos los fetches van por el sidecar `POST /fetch` (los tests de CI son
- * offline; esta corrida en vivo es la excepción F7). Uso:
+ * Todos los fetches van directos con impit (los tests de CI son offline;
+ * esta corrida en vivo es la excepción F7). Uso:
  *
- *   bun src/scripts/miruroCanary.ts [--sidecar-url http://127.0.0.1:8099]
+ *   bun src/scripts/miruroCanary.ts
  */
 import { CONFIG } from '../config/config.js'
-import { FetchError, fetcher } from '../libs/fetcher.js'
+import {
+  fetchMiruroHtml,
+  MiruroFetchError,
+} from '../libs/miruro/miruro-fetch.js'
 import { runMiruroCanary } from '../libs/miruro/miruro-canary.js'
 
-/** Páginas /info grandes (~400 KB) y home (~200 KB) a través del sidecar. */
-const FETCH_TIMEOUT_MS = 30_000
-
-interface SidecarFetch {
-  readonly status: number
-  readonly url: string
-  readonly html: string
-}
-
-const flagValue = (flag: string): string | undefined => {
-  const index = process.argv.indexOf(flag)
-  return index === -1 ? undefined : process.argv[index + 1]
-}
-
-const sidecarUrl = flagValue('--sidecar-url') ?? CONFIG.MIRURO_SIDECAR_URL
-
 /**
- * El envelope tipado del sidecar viaja como snippet del FetchError (los
- * errores upstream llegan con HTTP 502 y body `{"error":{code,message}}`).
- */
-const sidecarEnvelope = (
-  snippet: string | undefined
-): { code: string; message: string } | null => {
-  if (snippet === undefined) return null
-  try {
-    const parsed = JSON.parse(snippet) as {
-      error?: { code?: string; message?: string }
-    }
-    if (parsed.error?.code === undefined) return null
-    return { code: parsed.error.code, message: parsed.error.message ?? '' }
-  } catch {
-    return null
-  }
-}
-
-/**
- * Fetch por el sidecar. El error se re-lanza con el código upstream del
- * envelope (o el `kind` del transporte) para que el `observed` de cada
- * chequeo del canary cuente qué pasó de verdad.
+ * Fetch in-process. El error se re-lanza con el código (`code`) para que el
+ * `observed` de cada chequeo del canary cuente qué pasó de verdad.
  */
 const fetchText = async (url: string): Promise<string> => {
-  let response: SidecarFetch
   try {
-    response = await fetcher<SidecarFetch>({
-      url: `${sidecarUrl}/fetch`,
-      method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ url }),
-      timeoutMs: FETCH_TIMEOUT_MS,
-    })
+    return await fetchMiruroHtml(url)
   } catch (error) {
-    if (error instanceof FetchError) {
-      const envelope = sidecarEnvelope(error.snippet)
-      throw new Error(
-        envelope === null
-          ? `${error.kind}: ${error.message}`
-          : `${envelope.code}: ${envelope.message}`
-      )
+    if (error instanceof MiruroFetchError) {
+      throw new Error(`${error.code}: ${error.message}`)
     }
     throw error
   }
-  return response.html
 }
 
 const main = async (): Promise<void> => {
-  console.log(`miruro canary via sidecar ${sidecarUrl}`)
+  console.log('miruro canary (direct impit fetch)')
   const result = await runMiruroCanary({
     fetchText,
     origins: CONFIG.MIRURO_ORIGINS,
