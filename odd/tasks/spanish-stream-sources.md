@@ -14,12 +14,12 @@ Objective: add Spanish-language streaming providers to `/v1/resolve`, modeled on
 
 ## Tasks
 
-- **T1** [S3, S4] Shared `embed-resolvers.ts` + `spanish-slug-match.ts` with tests — delegated (writer) — pending
-- **T2** [S1, S2, S5, S7] AnimeAV1 provider (`/catalogo?search=`, `/media/<slug>/<n>`, SvelteKit `embeds:{SUB,DUB}`) — delegated (writer, parallel after T1) — pending
-- **T3** [S1, S2, S5, S7] TioAnime provider (`/directorio?q=` + required params, `var videos`) — delegated (writer, parallel) — pending
-- **T4** [S1, S2, S5, S7] Latanime provider (`/buscar?q=`, `/ver/<slug>-episodio-<n>`, base64 `data-player`, LAT / CAST) — delegated (writer, parallel) — pending
-- **T5** [S1, S2, S5, S7] Henaojara provider (`/animes?buscar=`, `/ver/<slug>-<n>`, POST `/hj` hex-decoded embeds, sub / LAT / CAST) — delegated (writer, parallel) — pending
-- **T6** [S1, S2, S5, S7] AnimeGratis provider (JSON `/api/animes/directory?q=`, `.server-btn[data-url]`, large headers) — delegated (writer, parallel) — pending
+- **T1** [S3, S4] Shared `embed-resolvers.ts` + `spanish-slug-match.ts` with tests — delegated (writer) — done `8edc0c5`
+- **T2** [S1, S2, S5, S7] AnimeAV1 provider (`AnimeAv1Provider`, id `animeav1`, priority 20) — delegated (writer, parallel after T1) — done `00c0117`
+- **T3** [S1, S2, S5, S7] TioAnime provider (`TioAnimeProvider`, id `tioanime`, priority 22) — delegated (writer, parallel) — done `9b2988c`
+- **T4** [S1, S2, S5, S7] Latanime providers (`LatanimeProvider` id `latanime` 24, `LatanimeEsProvider` id `latanime-es` 25) — delegated (writer, parallel) — done `baed00f`
+- **T5** [S1, S2, S5, S7] Henaojara providers (`HenaojaraSubLatProvider` id `henaojara` 26, `HenaojaraEsProvider` id `henaojara-es` 27) — delegated (writer, parallel) — done (see Log L3)
+- **T6** [S1, S2, S5, S7] AnimeGratis providers (`AnimeGratisProvider` id `animegratis` 28, `AnimeGratisEsProvider` id `animegratis-es` 29) — delegated (writer, parallel) — done `730fc8d`
 - **T7** [S6] Registration in `src/server.ts` + docs + full suite + build — delegated (writer, after T2–T6) — pending
 - **T8** [S1] Live probe: one popular anime per provider through `/v1/resolve` locally — parent — pending
 
@@ -27,3 +27,4 @@ Objective: add Spanish-language streaming providers to `/v1/resolve`, modeled on
 
 - **L1** (2026-12-09, user): "https://github.com/Pigamer37/animeflv-stremio-addon esto que es" → "ok pero no te pregunte crea oro worktree e implementa las nuevas fuentes".
 - **L2** (2026-12-09, map): provider contract `types.ts:10-51`; registry keeps one source per `provider\0audio` (`registry.ts:135-139`), upsert on `(episodeId, provider, audio)`; jkanime model `jkanime-provider.ts` (exact-title match, in-memory slug cache, direct m3u8); no embed resolvers exist in the scraper; addon resolves only YourUpload / MP4Upload / Uqload (`lib/streamParsing.js:32`), others browser-only. Addon clone (read-only reference): `/tmp/claude-1000/s/938442631614/scratchpad/animes-addon`.
+- **L3** (2026-12-09, progress): T1–T6 done, all offline-tested; full `bun test` 619 pass / 97 skip / 0 fail, `bun run build` clean. `EMPTY_RESULT` is not exported from `types.ts`; every provider defines it locally. None of the providers is registered yet. User is moving to another PC. Next: T7 (register all 8 provider classes in `src/server.ts` `ProviderRegistry` array, write `docs/spanish-stream-sources.md`, full suite + build), then T8 live probe; push / PR stays the user's decision.
