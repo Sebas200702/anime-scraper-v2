@@ -144,7 +144,10 @@ const providerRegistry = new ProviderRegistry(
       miruroOrigin: CONFIG.MIRURO_ORIGINS[0],
     }),
     new JkAnimeProvider(),
-    new TatakaiProvider({ origin: CONFIG.TOKO_API_URL }),
+    new TatakaiProvider({
+      origin: CONFIG.TOKO_API_URL,
+      timeoutMs: CONFIG.TOKO_TIMEOUT_MS,
+    }),
   ],
   db,
   [new OpenSubtitlesProvider()]

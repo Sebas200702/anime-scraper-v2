@@ -79,4 +79,11 @@ export const CONFIG = {
    * vacíos del provider, nunca crash.
    */
   TOKO_API_URL: process.env.TOKO_API_URL || 'http://127.0.0.1:8099',
+
+  /**
+   * Timeout de la petición a Toko (ms). Un arranque frío hace fan-out a ~80
+   * upstreams y puede tardar más de 2 minutos (~142 s medidos); 3 min lo
+   * tolera. Las respuestas cacheadas responden en milisegundos.
+   */
+  TOKO_TIMEOUT_MS: Number(process.env.TOKO_TIMEOUT_MS || 180_000),
 }

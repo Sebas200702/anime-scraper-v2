@@ -20,6 +20,11 @@
  * result; the ProviderRegistry resolves the id from the mirrored DB. This
  * provider NEVER throws: any failure degrades to `EMPTY_RESULT`.
  *
+ * Latency: a cold `sources` request fans out to ~80 upstream sites and can
+ * take well over 2 minutes (measured ~142 s); cached responses answer in
+ * milliseconds. The default timeout is therefore 3 minutes and configurable
+ * via `TOKO_TIMEOUT_MS`.
+ *
  * @see src/libs/video-providers/types.ts
  */
 import { createProviderFetch } from './provider-proxy.js'
@@ -34,7 +39,13 @@ import type {
 } from './types.js'
 
 const DEFAULT_TOKO_ORIGIN = 'http://127.0.0.1:8099'
-const DEFAULT_TIMEOUT_MS = 8_000
+
+/**
+ * Cold fan-out across Toko's upstream providers can exceed 2 minutes
+ * (~142 s observed against the live sidecar); 3 minutes tolerates it while
+ * keeping a hard ceiling. See {@link TatakaiProviderOptions.timeoutMs}.
+ */
+export const DEFAULT_TOKO_TIMEOUT_MS = 180_000
 const TATAKAI_PRIORITY = 5
 
 /** Headers forwarded to the player; everything else (Cookie, auth, …) is dropped. */
@@ -160,7 +171,7 @@ export class TatakaiProvider implements VideoSourceProvider {
   constructor(options: TatakaiProviderOptions = {}) {
     this.origin = (options.origin ?? DEFAULT_TOKO_ORIGIN).replace(/\/+$/, '')
     this.fetchImpl = options.fetchImpl ?? createProviderFetch()
-    this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
+    this.timeoutMs = options.timeoutMs ?? DEFAULT_TOKO_TIMEOUT_MS
   }
 
   async resolveEpisode(

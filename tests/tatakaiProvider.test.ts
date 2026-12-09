@@ -1,6 +1,10 @@
 import { describe, expect, test } from 'bun:test'
+import { CONFIG } from '../src/config/config.js'
 import { ProviderRegistry } from '../src/libs/video-providers/registry.js'
-import { TatakaiProvider } from '../src/libs/video-providers/tatakai-provider.js'
+import {
+  DEFAULT_TOKO_TIMEOUT_MS,
+  TatakaiProvider,
+} from '../src/libs/video-providers/tatakai-provider.js'
 import type {
   VideoProviderResult,
   VideoSourceProvider,
@@ -9,6 +13,7 @@ import type {
 interface RecordedRequest {
   readonly url: string
   readonly headers: Headers
+  readonly signal?: AbortSignal
 }
 
 const createMockFetch = (
@@ -29,7 +34,7 @@ const createMockFetch = (
           ? input.toString()
           : input.url
     const headers = new Headers(init?.headers)
-    const recorded: RecordedRequest = { url, headers }
+    const recorded: RecordedRequest = { url, headers, signal: init?.signal }
     requests.push(recorded)
 
     const handler = routes[url]
@@ -503,5 +508,69 @@ describe('TatakaiProvider', () => {
     expect(
       (tatakaiRow?.priority ?? Infinity) < (jkanimeRow?.priority ?? 0)
     ).toBe(true)
+  })
+
+  test('default timeout tolerates Toko cold fan-out (3 minutes, env-configurable)', () => {
+    // Cold provider fan-out measured ~142s against the live sidecar, so the
+    // default must far exceed the old 8s fetch timeout.
+    expect(DEFAULT_TOKO_TIMEOUT_MS).toBe(180_000)
+    if (process.env.TOKO_TIMEOUT_MS === undefined) {
+      expect(CONFIG.TOKO_TIMEOUT_MS).toBe(180_000)
+    }
+  })
+
+  test('wires the timeout into the fetch signal: short override aborts, default stays pending', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+
+    // Hanging fetch that rejects when its signal aborts (mimics real fetch).
+    const abortingFetch = (async (
+      _input: string | URL | Request,
+      init?: RequestInit
+    ): Promise<Response> =>
+      new Promise((_resolve, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(new Error('AbortError'))
+        )
+      })) as typeof fetch
+
+    const shortProvider = new TatakaiProvider({
+      fetchImpl: abortingFetch,
+      timeoutMs: 50,
+    })
+    const shortResult = await shortProvider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+    expect(shortResult).toEqual({ sources: [], subtitles: [] })
+
+    // Gated fetch that records the signal and waits for a manual release.
+    let defaultSignal: AbortSignal | undefined
+    let release: (() => void) | undefined
+    const gatedFetch = (async (
+      _input: string | URL | Request,
+      init?: RequestInit
+    ): Promise<Response> =>
+      new Promise((resolve) => {
+        defaultSignal = init?.signal
+        release = () =>
+          resolve(
+            new Response(JSON.stringify({ sources: [] }), {
+              status: 200,
+              headers: { 'content-type': 'application/json' },
+            })
+          )
+      })) as typeof fetch
+
+    const defaultProvider = new TatakaiProvider({ fetchImpl: gatedFetch })
+    const pending = defaultProvider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+    // A 3-minute default must not fire while a 50ms timeout clearly does.
+    await Bun.sleep(200)
+    expect(defaultSignal?.aborted).toBe(false)
+    release?.()
+    await pending
   })
 })
