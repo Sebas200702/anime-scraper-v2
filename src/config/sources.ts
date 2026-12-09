@@ -358,6 +358,22 @@ export const SOURCES: SourceConfig[] = [
     },
   },
   {
+    name: 'malCharacterBios',
+    // Biografías de todos los personajes de un anime en un request de la API
+    // v2 (`/anime/{id}/characters?fields=biography`): ~100x menos requests que
+    // la ficha HTML por personaje. Cuota de la API por IP.
+    maxWorkers: envPositiveInt('MAL_CHARACTER_BIOS_MAX_WORKERS', 50),
+    pageBatch: 50,
+    taskBatchSize: 500,
+    rateLimit: { perSecond: 1, perMinute: 60 },
+    tasks: {
+      anime_character_bios_hydration: {
+        entity: 'malCharacterBios',
+        needsPayload: true,
+      },
+    },
+  },
+  {
     name: 'malHtml',
     // Web de MAL (HTML): ~35-48 KB gzip por ficha, ~1.1 GB para todo el
     // catálogo (cabe en el trial). Su throttle es por IP y agresivo.
@@ -418,6 +434,11 @@ const BACKFILL_PROFILES: Record<
     maxWorkers: 100,
     rateLimit: { perSecond: 1, perMinute: 40 },
     taskBatchSize: envPositiveInt('MAL_PEOPLE_TASK_BATCH_SIZE', 2_000),
+  },
+  malCharacterBios: {
+    maxWorkers: envPositiveInt('MAL_CHARACTER_BIOS_MAX_WORKERS', 50),
+    rateLimit: { perSecond: 1, perMinute: 60 },
+    taskBatchSize: 500,
   },
   malCharacterPage: {
     maxWorkers: 100,
@@ -612,6 +633,10 @@ export const SOURCE_HOSTS: Record<
     // consigue con más IPs (proxies), no con más cuota por IP.
     host: 'myanimelist.net',
     limits: { perSecond: 1, perMinute: 40 },
+  },
+  malCharacterBios: {
+    host: 'api.myanimelist.net',
+    limits: { perSecond: 1, perMinute: 60 },
   },
   malCharacterPage: {
     host: 'myanimelist.net',

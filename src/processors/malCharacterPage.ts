@@ -1,4 +1,5 @@
 import { parseCharacterAbout } from '../libs/mal/aboutText.js'
+import type { MalCharacterPageRaw } from '../services/malCharacterPage.js'
 import type { ScrapingTask } from '../types/index.js'
 
 export interface MalCharacterPageResult {
@@ -9,9 +10,9 @@ export interface MalCharacterPageResult {
 
 /** Mapea la ficha HTML de un personaje de MAL a su biografía. */
 export const processMalCharacterPage = (
-  raw: { html: string; characterId: number },
+  raw: MalCharacterPageRaw,
   _task: ScrapingTask
-): MalCharacterPageResult => ({
-  characterId: raw.characterId,
-  about: parseCharacterAbout(raw.html),
-})
+): MalCharacterPageResult | null =>
+  raw.skipped
+    ? null
+    : { characterId: raw.characterId, about: parseCharacterAbout(raw.html) }

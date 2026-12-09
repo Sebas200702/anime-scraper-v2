@@ -3,18 +3,28 @@ import { CONFIG } from '../config/config.js'
 import { fetcher } from '../libs/fetcher.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
 import type { ProxyTarget } from '../libs/transport.js'
+import { hasCharacterAbout } from '../repositories/malCharacterPage.js'
 
 /**
  * Ficha HTML de un personaje de MAL (`/character/{id}`): su biografía
  * (`about`). La API v2 no expone personajes y la ficha del anime solo trae el
  * nombre, el rol y el retrato.
  */
+export type MalCharacterPageRaw =
+  | { html: string; characterId: number; skipped?: undefined }
+  | { characterId: number; skipped: true }
+
 export const fetchMalCharacterPage = async (
   task: ScrapingTask,
-  proxy?: ProxyTarget
-): Promise<{ html: string; characterId: number }> => {
+  proxy?: ProxyTarget,
+  deps: { hasAbout?: (id: number) => Promise<boolean> } = {}
+): Promise<MalCharacterPageRaw> => {
   const { characterId } = task.payload as { characterId?: number }
   if (!characterId) throw new SkippedTaskError('missing:characterId')
+
+  // Otra fuente (API de MAL) ya la rellenó: ni un request de HTML.
+  if (await (deps.hasAbout ?? hasCharacterAbout)(characterId))
+    return { characterId, skipped: true }
 
   const response = await fetcher<string>({
     url: `${CONFIG.MAL_WEB_BASE}/character/${characterId}`,

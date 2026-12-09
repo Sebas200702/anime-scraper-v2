@@ -45,3 +45,20 @@ export const parseCharacterAbout = (html: string): string | null => {
   const text = htmlFragmentToText(end === -1 ? rest : rest.slice(0, end))
   return text.length > 0 ? text : null
 }
+
+/**
+ * Biografía de la API v2 (`fields=biography`): HTML con `<br />`, entidades y
+ * BBCode (`[url=..]texto[/url]`, `[b]`, `[spoiler]`…). Devuelve el mismo texto
+ * plano que `parseCharacterAbout`; `null` si queda vacío.
+ */
+export const apiBiographyToText = (
+  biography: string | null | undefined
+): string | null => {
+  if (!biography) return null
+  const text = htmlFragmentToText(biography)
+    .replace(/\[url=[^\]]*\]([\s\S]*?)\[\/url\]/gi, '$1')
+    .replace(/\[\/?[a-z]+(?:=[^\]]*)?\]/gi, '')
+    .replace(/\n{3,}/g, '\n\n')
+    .trim()
+  return text.length > 0 ? text : null
+}

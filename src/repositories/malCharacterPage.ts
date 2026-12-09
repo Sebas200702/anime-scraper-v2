@@ -3,6 +3,14 @@ import { db } from '../libs/db.js'
 import type { MalCharacterPageResult } from '../processors/malCharacterPage.js'
 import { chunk } from '../utils/chunk.js'
 
+/** ¿El personaje ya tiene `about` no vacío? */
+export const hasCharacterAbout = async (characterId: number) => {
+  const { rows } = await db.execute(
+    sql`SELECT 1 FROM character WHERE mal_id = ${characterId} AND about IS NOT NULL AND about <> '' LIMIT 1`
+  )
+  return rows.length > 0
+}
+
 /**
  * Guarda la biografía de los personajes. Solo rellena huecos: un `about`
  * existente (no vacío) nunca se pisa y un `null` jamás escribe.

@@ -42,4 +42,17 @@ export const PEOPLE_ABOUT_TARGETS: Record<string, MissingTarget> = {
     entityId: (id) => `character_about_${id}`,
     payload: (id) => ({ characterId: id }),
   },
+  'character-about-mal-api': {
+    description:
+      'Anime (>= 10.000 miembros) con personajes sin about: biografías de todo el reparto en un request de la API de MAL',
+    source: 'malCharacterBios',
+    taskType: 'anime_character_bios_hydration',
+    priority: 20,
+    fromSql: 'anime a',
+    idSql: 'a.mal_id',
+    whereSql: `a.members >= 10000 AND EXISTS (SELECT 1 FROM anime_character ac JOIN character c ON c.mal_id = ac.character_id WHERE ac.anime_id = a.mal_id AND (c.about IS NULL OR c.about = '') AND c.mal_id < ${ANILIST_ONLY_CHARACTER_FLOOR})`,
+    orderBySql: 'a.members DESC NULLS LAST, a.mal_id',
+    entityId: (id) => `character_bios_${id}`,
+    payload: (id) => ({ animeId: id }),
+  },
 }

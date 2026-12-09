@@ -1,0 +1,5 @@
+{"data":[
+{"node":{"id":1,"first_name":"Spike","biography":"Birthdate: June 26, 2044<br />Height: 185 cm<br /><br />He&#039;s a [b]bounty hunter[/b]. See [url=https://example.com/x]this page[/url]."},"role":"Main"},
+{"node":{"id":2,"biography":""},"role":"Main"},
+{"node":{"id":3},"role":"Supporting"}
+],"paging":{"next":"https://api.myanimelist.net/v2/anime/1/characters?offset=3&limit=3&fields=biography"}}
