@@ -14,6 +14,8 @@ const miruroOriginsFromEnv: string[] | undefined =
         .map((origin) => origin.trim())
         .filter(Boolean)
 
+const rawTokoTimeoutMs = Number(process.env.TOKO_TIMEOUT_MS)
+
 export const CONFIG = {
   JIKAN_BASE: process.env.JIKAN_BASE || 'https://api.jikan.moe/v4',
   MAL_BASE: 'https://myanimelist.net',
@@ -71,4 +73,22 @@ export const CONFIG = {
   MIRURO_UNSEAL_CHUNK: process.env.MIRURO_UNSEAL_CHUNK || '20.De5sJIaw.js',
   MIRURO_SEAL_KEY:
     process.env.MIRURO_SEAL_KEY || 'a54d389c18527d9fd3e7f0643e27edbe',
+
+  /**
+   * API del sidecar Toko (Tatakai, S2/S3): `/api/v3/toko/sources` con
+   * `anilistId` + `episode` + `stream=0`. Self-hosteada en el mismo host
+   * (compose de `toko-sidecar/`); ausente o inalcanzable → resultados
+   * vacíos del provider, nunca crash.
+   */
+  TOKO_API_URL: process.env.TOKO_API_URL || 'http://127.0.0.1:8099',
+
+  /**
+   * Timeout de la petición a Toko (ms). Un arranque frío hace fan-out a ~80
+   * upstreams y puede tardar más de 2 minutos (~142 s medidos); 3 min lo
+   * tolera. Las respuestas cacheadas responden en milisegundos.
+   */
+  TOKO_TIMEOUT_MS:
+    Number.isFinite(rawTokoTimeoutMs) && rawTokoTimeoutMs > 0
+      ? rawTokoTimeoutMs
+      : 180_000,
 }
