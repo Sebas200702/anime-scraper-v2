@@ -34,7 +34,11 @@ const createMockFetch = (
           ? input.toString()
           : input.url
     const headers = new Headers(init?.headers)
-    const recorded: RecordedRequest = { url, headers, signal: init?.signal }
+    const recorded: RecordedRequest = {
+      url,
+      headers,
+      signal: init?.signal ?? undefined,
+    }
     requests.push(recorded)
 
     const handler = routes[url]
@@ -552,7 +556,7 @@ describe('TatakaiProvider', () => {
       init?: RequestInit
     ): Promise<Response> =>
       new Promise((resolve) => {
-        defaultSignal = init?.signal
+        defaultSignal = init?.signal ?? undefined
         release = () =>
           resolve(
             new Response(JSON.stringify({ sources: [] }), {
