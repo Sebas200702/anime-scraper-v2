@@ -71,4 +71,12 @@ export const CONFIG = {
   MIRURO_UNSEAL_CHUNK: process.env.MIRURO_UNSEAL_CHUNK || '20.De5sJIaw.js',
   MIRURO_SEAL_KEY:
     process.env.MIRURO_SEAL_KEY || 'a54d389c18527d9fd3e7f0643e27edbe',
+
+  /**
+   * API del sidecar Toko (Tatakai, S2/S3): `/api/v3/toko/sources` con
+   * `anilistId` + `episode` + `stream=0`. Self-hosteada en el mismo host
+   * (compose de `toko-sidecar/`); ausente o inalcanzable → resultados
+   * vacíos del provider, nunca crash.
+   */
+  TOKO_API_URL: process.env.TOKO_API_URL || 'http://127.0.0.1:8099',
 }

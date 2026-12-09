@@ -1,0 +1,507 @@
+import { describe, expect, test } from 'bun:test'
+import { ProviderRegistry } from '../src/libs/video-providers/registry.js'
+import { TatakaiProvider } from '../src/libs/video-providers/tatakai-provider.js'
+import type {
+  VideoProviderResult,
+  VideoSourceProvider,
+} from '../src/libs/video-providers/types.js'
+
+interface RecordedRequest {
+  readonly url: string
+  readonly headers: Headers
+}
+
+const createMockFetch = (
+  routes: Record<
+    string,
+    string | ((request: RecordedRequest) => Response | Promise<Response>)
+  >
+): { fetchImpl: typeof fetch; requests: RecordedRequest[] } => {
+  const requests: RecordedRequest[] = []
+  const fetchImpl = (async (
+    input: string | URL | Request,
+    init?: RequestInit
+  ): Promise<Response> => {
+    const url =
+      typeof input === 'string'
+        ? input
+        : input instanceof URL
+          ? input.toString()
+          : input.url
+    const headers = new Headers(init?.headers)
+    const recorded: RecordedRequest = { url, headers }
+    requests.push(recorded)
+
+    const handler = routes[url]
+    if (handler === undefined) {
+      return new Response('Not found', { status: 404 })
+    }
+    if (typeof handler === 'function') {
+      return handler(recorded)
+    }
+    return new Response(handler, {
+      status: 200,
+      headers: { 'content-type': 'application/json' },
+    })
+  }) as typeof fetch
+
+  return { fetchImpl, requests }
+}
+
+const jsonResponse = (body: unknown): Response =>
+  new Response(JSON.stringify(body), {
+    status: 200,
+    headers: { 'content-type': 'application/json' },
+  })
+
+/** Toko SourceResult row shape (verified against Snozxyx/Toko api/src/server.js). */
+const tokoSource = (
+  overrides: Record<string, unknown> = {}
+): Record<string, unknown> => ({
+  source: 'animepahe',
+  providerName: 'AnimePahe',
+  providerKey: 'animepahe',
+  server: 'AnimePahe',
+  url: 'https://eu-cdn.example.com/master.m3u8',
+  sourceType: 'hls',
+  type: 'hls',
+  quality: 'unknown',
+  headers: {},
+  audioLanguage: 'ja',
+  language: 'Japanese',
+  isDub: false,
+  subtitles: [],
+  refererCandidates: [],
+  providerPriority: 0,
+  ...overrides,
+})
+
+describe('TatakaiProvider', () => {
+  test('maps a full Toko envelope: filters non-hls/mp4, selects one row per audio, whitelists headers, dedupes subtitles', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+
+    const { fetchImpl, requests } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            // Best sub candidate: hls, ja, providerPriority 0, full headers.
+            tokoSource({
+              url: 'https://eu-cdn.example.com/master.m3u8',
+              sourceType: 'hls',
+              type: 'hls',
+              quality: '1080p',
+              headers: {
+                Referer: 'https://animepahe.ru/',
+                Origin: 'https://animepahe.ru',
+                'User-Agent': 'UA/1.0',
+                Cookie: 'session=secret',
+                'X-Custom': 'drop-me',
+              },
+              audioLanguage: 'ja',
+              subtitles: [
+                {
+                  url: 'https://cdn.example.com/en.vtt',
+                  label: 'English',
+                  language: 'en',
+                  default: true,
+                },
+                {
+                  url: 'https://cdn.example.com/es.vtt',
+                  label: 'Spanish',
+                  language: 'es',
+                },
+                // Exact duplicate (same language + src) must be deduped.
+                {
+                  url: 'https://cdn.example.com/en.vtt',
+                  label: 'English',
+                  language: 'en',
+                },
+              ],
+              refererCandidates: [
+                'https://animepahe.ru/',
+                'https://animepahe.ru/watch',
+              ],
+              providerPriority: 0,
+            }),
+            // Same audio (sub), worse providerPriority → must lose.
+            tokoSource({
+              source: 'zoro',
+              server: 'Zoro',
+              url: 'https://zoro-cdn.example.com/master.m3u8',
+              sourceType: 'hls',
+              type: 'hls',
+              quality: '720p',
+              audioLanguage: 'ja',
+              providerPriority: 3,
+            }),
+            // Best dub candidate: mp4, es (dub), providerPriority 5.
+            tokoSource({
+              source: 'animeya',
+              server: 'AnimeYa',
+              url: 'https://ya-cdn.example.com/dub-es.mp4',
+              sourceType: 'mp4',
+              type: 'mp4',
+              quality: '1080p',
+              headers: { 'User-Agent': 'UA/2.0' },
+              audioLanguage: 'es',
+              isDub: true,
+              providerPriority: 5,
+            }),
+            // Same dub audio but English → loses to es regardless of priority.
+            tokoSource({
+              source: 'another',
+              server: 'Another',
+              url: 'https://an-cdn.example.com/dub-en.mp4',
+              sourceType: 'mp4',
+              type: 'mp4',
+              quality: '1080p',
+              audioLanguage: 'en',
+              isDub: true,
+              providerPriority: 0,
+            }),
+            // Torrent → filtered out.
+            tokoSource({
+              source: 'nyaa',
+              server: 'Nyaa',
+              url: 'magnet:?xt=urn:btih:abc',
+              sourceType: 'torrent',
+              type: 'torrent',
+              providerPriority: 8,
+            }),
+            // Embed → filtered out.
+            tokoSource({
+              source: 'megaplay',
+              server: 'MegaPlay',
+              url: 'https://megaplay.example/embed/xyz',
+              sourceType: 'custom',
+              type: 'embed',
+              providerPriority: 2,
+            }),
+          ],
+          byLanguage: {},
+          byType: {},
+          providerStatus: [],
+          count: 6,
+          cached: false,
+          fetchedAt: '2026-12-09T00:00:00.000Z',
+        }),
+    })
+
+    const provider = new TatakaiProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+
+    expect(requests.map((r) => r.url)).toEqual([sourcesUrl])
+    expect(result).toEqual({
+      sources: [
+        {
+          provider: 'tatakai',
+          serverName: 'AnimePahe (JA)',
+          audio: 'sub',
+          format: 'hls',
+          quality: '1080p',
+          src: 'https://eu-cdn.example.com/master.m3u8',
+          headers: {
+            Referer: 'https://animepahe.ru/',
+            Origin: 'https://animepahe.ru',
+            'User-Agent': 'UA/1.0',
+          },
+          refererCandidates: [
+            'https://animepahe.ru/',
+            'https://animepahe.ru/watch',
+          ],
+          priority: 5,
+        },
+        {
+          provider: 'tatakai',
+          serverName: 'AnimeYa (ES)',
+          audio: 'dub',
+          format: 'mp4',
+          quality: '1080p',
+          src: 'https://ya-cdn.example.com/dub-es.mp4',
+          headers: { 'User-Agent': 'UA/2.0' },
+          priority: 5,
+        },
+      ],
+      subtitles: [
+        {
+          provider: 'tatakai',
+          language: 'en',
+          src: 'https://cdn.example.com/en.vtt',
+        },
+        {
+          provider: 'tatakai',
+          language: 'es',
+          src: 'https://cdn.example.com/es.vtt',
+        },
+      ],
+    })
+  })
+
+  test('prefers es over en inside the dub audio group and breaks ties by providerPriority then quality', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=21&episode=2&stream=0'
+
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            // en dub, best providerPriority → still loses to es on language.
+            tokoSource({
+              source: 'en-provider',
+              server: 'EnProvider',
+              url: 'https://en.example.com/dub.m3u8',
+              sourceType: 'hls',
+              type: 'hls',
+              quality: '1080p',
+              audioLanguage: 'en',
+              isDub: true,
+              providerPriority: 0,
+            }),
+            // es dub, worse priority but preferred language → wins the dub row.
+            tokoSource({
+              source: 'es-provider',
+              server: 'EsProvider',
+              url: 'https://es.example.com/dub.mp4',
+              sourceType: 'mp4',
+              type: 'mp4',
+              quality: '720p',
+              audioLanguage: 'es',
+              isDub: true,
+              providerPriority: 9,
+            }),
+          ],
+        }),
+    })
+
+    const provider = new TatakaiProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      anilistId: 21,
+      episodeNumber: 2,
+    })
+
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.src).toBe('https://es.example.com/dub.mp4')
+    expect(result.sources[0]?.serverName).toBe('EsProvider (ES)')
+    expect(result.sources[0]?.audio).toBe('dub')
+  })
+
+  test('breaks equal-language ties by providerPriority ASC then quality resolution', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=5&episode=1&stream=0'
+
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            // Same language, same providerPriority, lower resolution → loses.
+            tokoSource({
+              source: 'weak',
+              server: 'Weak',
+              url: 'https://weak.example.com/low.mp4',
+              sourceType: 'mp4',
+              type: 'mp4',
+              quality: '720p',
+              audioLanguage: 'ja',
+              providerPriority: 1,
+            }),
+            tokoSource({
+              source: 'strong',
+              server: 'Strong',
+              url: 'https://strong.example.com/high.mp4',
+              sourceType: 'mp4',
+              type: 'mp4',
+              quality: '1080p',
+              audioLanguage: 'ja',
+              providerPriority: 1,
+            }),
+          ],
+        }),
+    })
+
+    const provider = new TatakaiProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      anilistId: 5,
+      episodeNumber: 1,
+    })
+
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.src).toBe('https://strong.example.com/high.mp4')
+  })
+
+  test('returns EMPTY_RESULT without fetching when anilistId is missing (Toko keys by AniList id)', async () => {
+    const { fetchImpl, requests } = createMockFetch({})
+    const provider = new TatakaiProvider({ fetchImpl })
+
+    for (const anilistId of [undefined, null, 0, -3]) {
+      const result = await provider.resolveEpisode({
+        anilistId,
+        malId: 52991,
+        episodeNumber: 1,
+      })
+      expect(result).toEqual({ sources: [], subtitles: [] })
+    }
+    expect(requests).toHaveLength(0)
+  })
+
+  test('returns EMPTY_RESULT on network error, timeout abort, non-200 and malformed JSON without throwing', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+
+    const networkErrorFetch = (async () => {
+      throw new Error('ECONNRESET')
+    }) as unknown as typeof fetch
+    const timeoutFetch = (async () => {
+      throw new Error('The operation was aborted')
+    }) as unknown as typeof fetch
+    const { fetchImpl: serverErrorFetch } = createMockFetch({
+      [sourcesUrl]: () => new Response('boom', { status: 502 }),
+    })
+    const { fetchImpl: malformedFetch } = createMockFetch({
+      [sourcesUrl]: () =>
+        new Response('not-json{', {
+          status: 200,
+          headers: { 'content-type': 'application/json' },
+        }),
+    })
+
+    const cases: Array<typeof fetch> = [
+      networkErrorFetch,
+      timeoutFetch,
+      serverErrorFetch,
+      malformedFetch,
+    ]
+    for (const fetchImpl of cases) {
+      const provider = new TatakaiProvider({ fetchImpl })
+      const result = await provider.resolveEpisode({
+        anilistId: 154587,
+        episodeNumber: 1,
+      })
+      expect(result).toEqual({ sources: [], subtitles: [] })
+    }
+  })
+
+  test('returns EMPTY_RESULT when Toko reports no usable sources', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=7&stream=0'
+
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [],
+          byLanguage: {},
+          byType: {},
+          providerStatus: [],
+          count: 0,
+          cached: false,
+          fetchedAt: '2026-12-09T00:00:00.000Z',
+        }),
+    })
+
+    const provider = new TatakaiProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 7,
+    })
+    expect(result).toEqual({ sources: [], subtitles: [] })
+  })
+
+  test('drops subtitle tracks without a usable url or language from selected sources', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            tokoSource({
+              subtitles: [
+                { label: 'No url', language: 'en' },
+                { url: 'https://cdn.example.com/ok.vtt', language: 'en' },
+                { url: 'https://cdn.example.com/nolang.vtt' },
+              ],
+            }),
+          ],
+        }),
+    })
+
+    const provider = new TatakaiProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+
+    expect(result.subtitles).toEqual([
+      {
+        provider: 'tatakai',
+        language: 'en',
+        src: 'https://cdn.example.com/ok.vtt',
+      },
+    ])
+  })
+
+  test('registers in ProviderRegistry and its priority 5 beats a priority-30 sibling', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            tokoSource({
+              url: 'https://eu-cdn.example.com/master.m3u8',
+              sourceType: 'hls',
+              type: 'hls',
+              quality: '1080p',
+              audioLanguage: 'ja',
+              providerPriority: 0,
+            }),
+          ],
+        }),
+    })
+
+    const jkanimeLike: VideoSourceProvider = {
+      id: 'jkanime',
+      async resolveEpisode(): Promise<VideoProviderResult> {
+        return {
+          sources: [
+            {
+              provider: 'jkanime',
+              serverName: 'Desu (ES)',
+              audio: 'sub',
+              format: 'hls',
+              quality: null,
+              src: 'https://playmudos.example.com/hls/master.m3u8',
+              headers: null,
+              priority: 30,
+            },
+          ],
+          subtitles: [],
+        }
+      },
+    }
+
+    const registry = new ProviderRegistry([
+      jkanimeLike,
+      new TatakaiProvider({ fetchImpl }),
+    ])
+    const result = await registry.resolveAll({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+
+    expect(result.providers).toEqual(['jkanime', 'tatakai'])
+    // Distinct providers coexist under the (episode_id, provider, audio) key;
+    // priority 5 must place tatakai ahead of the priority-30 jkanime row.
+    expect(result.sources).toHaveLength(2)
+    const tatakaiRow = result.sources.find((s) => s.provider === 'tatakai')
+    const jkanimeRow = result.sources.find((s) => s.provider === 'jkanime')
+    expect(tatakaiRow?.priority).toBe(5)
+    expect(
+      (tatakaiRow?.priority ?? Infinity) < (jkanimeRow?.priority ?? 0)
+    ).toBe(true)
+  })
+})

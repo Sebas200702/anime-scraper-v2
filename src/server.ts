@@ -9,13 +9,14 @@
  * público sigue sirviendo para el HEALTHCHECK del contenedor.
  */
 import { sql } from 'drizzle-orm'
-import { db, closeDb, pool } from './libs/db.js'
-import { taskRepository } from './repositories/tasks.js'
 import { CONFIG } from './config/config.js'
+import { closeDb, db, pool } from './libs/db.js'
 import { JkAnimeProvider } from './libs/video-providers/jkanime-provider.js'
 import { MiruroProvider } from './libs/video-providers/miruro-provider.js'
 import { OpenSubtitlesProvider } from './libs/video-providers/opensubtitles-provider.js'
 import { ProviderRegistry } from './libs/video-providers/registry.js'
+import { TatakaiProvider } from './libs/video-providers/tatakai-provider.js'
+import { taskRepository } from './repositories/tasks.js'
 import { createProviderServerHandler } from './server/providerServer.js'
 import { discoveryWarnings } from './shared/discoveryWarnings.js'
 
@@ -143,6 +144,7 @@ const providerRegistry = new ProviderRegistry(
       miruroOrigin: CONFIG.MIRURO_ORIGINS[0],
     }),
     new JkAnimeProvider(),
+    new TatakaiProvider({ origin: CONFIG.TOKO_API_URL }),
   ],
   db,
   [new OpenSubtitlesProvider()]
