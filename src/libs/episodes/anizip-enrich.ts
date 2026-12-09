@@ -224,12 +224,26 @@ export const enrichAnimeEpisodesFromAniZip = async <
 
   let payload: unknown
   try {
-    const response = await fetchImpl(`${baseUrl}/mappings?mal_id=${malId}`, {
-      headers: { Accept: 'application/json' },
-      signal: AbortSignal.timeout(timeoutMs),
-    })
+    const url = `${baseUrl}/mappings?mal_id=${malId}`
+    let response: Response | undefined
+    for (let attempt = 0; attempt < 4; attempt += 1) {
+      response = await fetchImpl(url, {
+        headers: { Accept: 'application/json' },
+        signal: AbortSignal.timeout(timeoutMs),
+      })
+      if (response.status !== 429 || attempt === 3) break
+      const retryAfterSec = Number.parseInt(
+        response.headers.get('retry-after') ?? '',
+        10
+      )
+      const waitMs =
+        Number.isFinite(retryAfterSec) && retryAfterSec > 0
+          ? Math.min(retryAfterSec * 1000, 30_000)
+          : 2_000 * 2 ** attempt
+      await new Promise((resolve) => setTimeout(resolve, waitMs))
+    }
 
-    if (!response.ok) {
+    if (!response || !response.ok) {
       return {
         ok: false,
         malId,
@@ -237,7 +251,7 @@ export const enrichAnimeEpisodesFromAniZip = async <
         updatedEpisodes: 0,
         insertedEpisodes: 0,
         insertedThumbnails: 0,
-        error: `AniZip HTTP ${response.status}`,
+        error: `AniZip HTTP ${response?.status ?? 'unknown'}`,
       }
     }
 
