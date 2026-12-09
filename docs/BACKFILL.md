@@ -235,3 +235,47 @@ PROMOTE_TO_URL=postgres://anidev:anidev@127.0.0.1:5432/anidev bun run promote
   (`source`/`priority` en media). En local ya están.
 - **Embeddings D.3** (`pgvector` en `anime`): sin dueño todavía; change propio
   pendiente en anidev.
+
+## 9. Missing-field backfill (rellenar huecos del catálogo por la cola)
+
+Mecanismo reutilizable sobre `ingest.task`: dado un preset (`--target`) con un
+predicado SQL sobre el catálogo, encola **solo** las filas a las que les falta
+el campo, en orden de relevancia, sin recorrer el catálogo completo.
+
+```bash
+bun run backfill:missing -- --list                       # presets disponibles
+bun run backfill:missing -- --target mal-details-missing --dry   # solo cuenta
+bun run backfill:missing -- --target mal-details-missing --limit 500
+bun run backfill:missing -- --target mal-details-refresh # refresco score/rating
+bun run incremental                                       # drena la cola (como siempre)
+```
+
+- **Idempotente**: crea las tareas que faltan con `createManyTasks`
+  (`ON CONFLICT (source, task_type, entity_id) DO NOTHING`, mismo shape que los
+  initializers) y **re-arma** las existentes (`completed`/`failed`/`dead_letter`/
+  `skipped`/`pending` → `pending`, `attempts = 0`, sin `skip_reason`). Nunca toca
+  una tarea `in_progress` (lease vigente): la termina su worker. Una segunda
+  corrida no crea filas nuevas.
+- **Orden**: `ORDER BY` del preset (anime: `members DESC`); `--limit N` toma los N
+  más relevantes. `scheduled_at` se escalona 1 ms por posición para que el claim
+  (`priority DESC, scheduled_at`) respete ese orden.
+- **`--dry`**: imprime `matched/created/rearmed` sin escribir (solo lee el catálogo).
+- Apunta a `DATABASE_URL` (por defecto la DB local; en prod lo corre el mantenedor).
+- Código: `src/libs/missingTasks/` (presets, SQL puro, args),
+  `src/repositories/missingTasks.ts`, `src/scripts/initializeMissingTasks.ts`.
+
+| Target | Qué encola | Tarea |
+|---|---|---|
+| `mal-details-missing` | anime sin estudio, sin score, sin rating, o en emisión sin día de emisión | `mal` / `anime_mal_details_hydration` (`mal_details_<id>`, prioridad 15) |
+| `mal-details-refresh` | todos los anime (refresca score/rating desde MAL) | ídem |
+
+El processor de detalles MAL (`src/processors/mal.ts`) emite `score`, `rating`,
+`broadcastDay`, estudios etc. solo cuando MAL los devuelve no nulos y el patch
+(`src/repositories/mal.ts`, `patchFrom`) los escribe con `UPDATE ... SET`
+(sin "solo rellenar nulos"): un refresh **sobrescribe** score/rating con el valor
+de MAL y un null de MAL nunca borra el valor existente.
+
+Añadir un target: una entrada en `MISSING_TARGETS`
+(`src/libs/missingTasks/targets.ts`) con `fromSql`, `idSql`, `whereSql`,
+`orderBySql` y la identidad de tarea (`entityId`/`payload` idénticos a los del
+initializer existente de esa fuente).
