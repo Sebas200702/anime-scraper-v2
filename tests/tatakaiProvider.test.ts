@@ -621,4 +621,177 @@ describe('TatakaiProvider', () => {
 
     expect(result).toEqual({ sources: [], subtitles: [] })
   })
+
+  test('rejects non-http(s) URLs for sources and subtitles without shadowing valid https sources', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            // Higher-priority invalid schemes and malformed URLs must be rejected before selection.
+            tokoSource({
+              source: 'xss',
+              server: 'Xss',
+              url: 'javascript:alert(1)',
+              providerPriority: 0,
+            }),
+            tokoSource({
+              source: 'local',
+              server: 'Local',
+              url: 'file:///etc/passwd',
+              providerPriority: 0,
+            }),
+            tokoSource({
+              source: 'relative',
+              server: 'Relative',
+              url: '/relative/path.m3u8',
+              providerPriority: 0,
+            }),
+            tokoSource({
+              source: 'malformed',
+              server: 'Malformed',
+              url: 'not a valid url',
+              providerPriority: 0,
+            }),
+            // Lower-priority valid https source must be promoted instead.
+            tokoSource({
+              source: 'valid',
+              server: 'Valid',
+              url: 'https://cdn.example.com/valid.m3u8',
+              providerPriority: 5,
+              subtitles: [
+                { url: 'javascript:alert(1)', language: 'en' },
+                { url: 'file:///tmp/sub.vtt', language: 'fr' },
+                { url: 'not-a-url', language: 'de' },
+                { url: 'https://cdn.example.com/valid.vtt', language: 'es' },
+              ],
+            }),
+          ],
+        }),
+    })
+
+    const provider = new TatakaiProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.src).toBe('https://cdn.example.com/valid.m3u8')
+    expect(result.subtitles).toEqual([
+      {
+        provider: 'tatakai',
+        language: 'es',
+        src: 'https://cdn.example.com/valid.vtt',
+      },
+    ])
+  })
+
+  test('canonicalizes case-insensitive allowed headers and rejects CR/LF/NUL or whitespace-only values', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            tokoSource({
+              headers: {
+                referer: '  https://animepahe.ru/  ',
+                origin: 'https://animepahe.ru',
+                'user-agent': 'UA/3.0',
+              },
+            }),
+            tokoSource({
+              audioLanguage: 'es',
+              isDub: true,
+              headers: {
+                referer: 'https://evil.example/\r\nX-Injected: 1',
+                origin: 'https://evil.example/\n',
+                'user-agent': 'bad\0ua',
+              },
+            }),
+          ],
+        }),
+    })
+
+    const provider = new TatakaiProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+
+    expect(result.sources).toHaveLength(2)
+    expect(result.sources[0]?.headers).toEqual({
+      Referer: 'https://animepahe.ru/',
+      Origin: 'https://animepahe.ru',
+      'User-Agent': 'UA/3.0',
+    })
+    expect(result.sources[1]?.headers).toBeNull()
+
+    const { fetchImpl: wsFetch } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            tokoSource({
+              headers: {
+                referer: '   \t  ',
+                origin: '',
+              },
+            }),
+          ],
+        }),
+    })
+    const wsResult = await new TatakaiProvider({
+      fetchImpl: wsFetch,
+    }).resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+    expect(wsResult.sources).toHaveLength(1)
+    expect(wsResult.sources[0]?.headers).toBeNull()
+  })
+
+  test('falls back to DEFAULT_TOKO_TIMEOUT_MS when timeoutMs is NaN, <= 0, or Infinity', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+
+    for (const timeoutMs of [Number.NaN, 0, -1, Number.POSITIVE_INFINITY]) {
+      const { fetchImpl, requests } = createMockFetch({
+        [sourcesUrl]: () =>
+          jsonResponse({
+            sources: [
+              tokoSource({
+                url: 'https://cdn.example.com/ok.m3u8',
+              }),
+            ],
+          }),
+      })
+
+      const provider = new TatakaiProvider({ fetchImpl, timeoutMs })
+      const result = await provider.resolveEpisode({
+        anilistId: 154587,
+        episodeNumber: 1,
+      })
+
+      expect(result.sources).toHaveLength(1)
+      expect(requests[0]?.signal?.aborted).toBe(false)
+    }
+  })
+
+  test('returns EMPTY_RESULT without fetching when episodeNumber is invalid', async () => {
+    const { fetchImpl, requests } = createMockFetch({})
+    const provider = new TatakaiProvider({ fetchImpl })
+
+    for (const episodeNumber of [0, -1, 1.5]) {
+      const result = await provider.resolveEpisode({
+        anilistId: 154587,
+        episodeNumber,
+      })
+      expect(result).toEqual({ sources: [], subtitles: [] })
+    }
+    expect(requests).toHaveLength(0)
+  })
 })

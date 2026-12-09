@@ -14,6 +14,8 @@ const miruroOriginsFromEnv: string[] | undefined =
         .map((origin) => origin.trim())
         .filter(Boolean)
 
+const rawTokoTimeoutMs = Number(process.env.TOKO_TIMEOUT_MS)
+
 export const CONFIG = {
   JIKAN_BASE: process.env.JIKAN_BASE || 'https://api.jikan.moe/v4',
   MAL_BASE: 'https://myanimelist.net',
@@ -85,5 +87,8 @@ export const CONFIG = {
    * upstreams y puede tardar más de 2 minutos (~142 s medidos); 3 min lo
    * tolera. Las respuestas cacheadas responden en milisegundos.
    */
-  TOKO_TIMEOUT_MS: Number(process.env.TOKO_TIMEOUT_MS || 180_000),
+  TOKO_TIMEOUT_MS:
+    Number.isFinite(rawTokoTimeoutMs) && rawTokoTimeoutMs > 0
+      ? rawTokoTimeoutMs
+      : 180_000,
 }

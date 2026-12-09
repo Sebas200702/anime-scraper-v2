@@ -49,7 +49,13 @@ export const DEFAULT_TOKO_TIMEOUT_MS = 180_000
 const TATAKAI_PRIORITY = 5
 
 /** Headers forwarded to the player; everything else (Cookie, auth, …) is dropped. */
-const ALLOWED_HEADERS = new Set(['Referer', 'Origin', 'User-Agent'])
+const CANONICAL_HEADERS: Readonly<
+  Record<string, 'Referer' | 'Origin' | 'User-Agent'>
+> = {
+  referer: 'Referer',
+  origin: 'Origin',
+  'user-agent': 'User-Agent',
+}
 
 const EMPTY_RESULT: VideoProviderResult = { sources: [], subtitles: [] }
 
@@ -63,6 +69,15 @@ type TokoRow = Record<string, unknown>
 
 const asString = (value: unknown): string | null =>
   typeof value === 'string' && value.trim().length > 0 ? value.trim() : null
+
+const isHttpUrl = (value: string): boolean => {
+  try {
+    const { protocol } = new URL(value)
+    return protocol === 'http:' || protocol === 'https:'
+  } catch {
+    return false
+  }
+}
 
 const asRecord = (value: unknown): TokoRow | null =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -125,9 +140,12 @@ const whitelistHeaders = (row: TokoRow): Record<string, string> | null => {
   if (raw === null) return null
   const filtered: Record<string, string> = {}
   for (const [name, value] of Object.entries(raw)) {
-    if (ALLOWED_HEADERS.has(name) && typeof value === 'string' && value) {
-      filtered[name] = value
-    }
+    const canonical = CANONICAL_HEADERS[name.toLowerCase()]
+    if (canonical === undefined || typeof value !== 'string') continue
+    if (/[\r\n\0]/.test(value)) continue
+    const trimmed = value.trim()
+    if (trimmed.length === 0) continue
+    filtered[canonical] = trimmed
   }
   return Object.keys(filtered).length > 0 ? filtered : null
 }
@@ -155,7 +173,7 @@ const subtitleTracksOf = (row: TokoRow): NormalizedSubtitleTrack[] => {
     if (record === null) continue
     const src = asString(record.url) ?? asString(record.src)
     const language = asString(record.language) ?? asString(record.label)
-    if (src === null || language === null) continue
+    if (src === null || !isHttpUrl(src) || language === null) continue
     tracks.push({ provider: 'tatakai', language, src })
   }
   return tracks
@@ -171,7 +189,12 @@ export class TatakaiProvider implements VideoSourceProvider {
   constructor(options: TatakaiProviderOptions = {}) {
     this.origin = (options.origin ?? DEFAULT_TOKO_ORIGIN).replace(/\/+$/, '')
     this.fetchImpl = options.fetchImpl ?? createProviderFetch()
-    this.timeoutMs = options.timeoutMs ?? DEFAULT_TOKO_TIMEOUT_MS
+    this.timeoutMs =
+      typeof options.timeoutMs === 'number' &&
+      Number.isFinite(options.timeoutMs) &&
+      options.timeoutMs > 0
+        ? options.timeoutMs
+        : DEFAULT_TOKO_TIMEOUT_MS
   }
 
   async resolveEpisode(
@@ -183,7 +206,9 @@ export class TatakaiProvider implements VideoSourceProvider {
         anilistId === undefined ||
         anilistId === null ||
         !Number.isInteger(anilistId) ||
-        anilistId <= 0
+        anilistId <= 0 ||
+        !Number.isInteger(lookup.episodeNumber) ||
+        lookup.episodeNumber <= 0
       ) {
         return EMPTY_RESULT
       }
@@ -202,12 +227,11 @@ export class TatakaiProvider implements VideoSourceProvider {
 
       const playable = (rows as unknown[])
         .map((row) => asRecord(row))
-        .filter(
-          (row): row is TokoRow =>
-            row !== null &&
-            asString(row.url) !== null &&
-            playableFormat(row) !== null
-        )
+        .filter((row): row is TokoRow => {
+          if (row === null || playableFormat(row) === null) return false
+          const rowUrl = asString(row.url)
+          return rowUrl !== null && isHttpUrl(rowUrl)
+        })
 
       const bestPerAudio = new Map<VideoAudioTrack, TokoRow>()
       for (const row of playable) {
@@ -226,7 +250,7 @@ export class TatakaiProvider implements VideoSourceProvider {
         if (row === undefined) continue
         const src = asString(row.url)
         const format = playableFormat(row)
-        if (src === null || format === null) continue
+        if (src === null || !isHttpUrl(src) || format === null) continue
 
         const serverLabel =
           asString(row.server) ??
