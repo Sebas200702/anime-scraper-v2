@@ -7,6 +7,7 @@ import {
   episodeSource,
   episodeSubtitle,
 } from '../../schemas/episode.js'
+import { enrichAnimeEpisodesFromAniZip } from '../episodes/anizip-enrich.js'
 import type {
   NormalizedSubtitleTrack,
   NormalizedVideoSource,
@@ -38,6 +39,21 @@ export interface ResolveAndPromoteResult {
 }
 
 const MAX_SYNONYMS = 10
+const PLACEHOLDER_TITLE_RE = /^Episode \d+$/i
+
+const isEpisodeRowMissingMetadata = (row: {
+  title?: string | null
+  synopsis?: string | null
+}): boolean => {
+  const missingTitle =
+    typeof row.title === 'string' &&
+    (row.title.trim().length === 0 ||
+      PLACEHOLDER_TITLE_RE.test(row.title.trim()))
+  const missingSynopsis =
+    row.synopsis === null ||
+    (typeof row.synopsis === 'string' && row.synopsis.trim().length === 0)
+  return missingTitle || missingSynopsis
+}
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
   value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -56,6 +72,7 @@ export class ProviderRegistry {
   readonly providers: readonly VideoSourceProvider[]
   readonly subtitleProviders: readonly SubtitleProvider[]
   private readonly db: NodePgDatabase | null
+  private readonly enrichInFlight = new Set<number>()
 
   constructor(
     providers: readonly VideoSourceProvider[],
@@ -203,9 +220,14 @@ export class ProviderRegistry {
         }
       }
 
+      let episodeNeedsMetadata = false
       if (episodeId === undefined) {
         const episodeRows = await this.db
-          .select({ id: episode.id })
+          .select({
+            id: episode.id,
+            title: episode.title,
+            synopsis: episode.synopsis,
+          })
           .from(episode)
           .where(
             and(
@@ -214,7 +236,37 @@ export class ProviderRegistry {
             )
           )
           .limit(1)
-        episodeId = episodeRows[0]?.id
+        const episodeRow = episodeRows[0]
+        episodeId = episodeRow?.id
+        if (episodeRow !== undefined) {
+          episodeNeedsMetadata = isEpisodeRowMissingMetadata(episodeRow)
+        }
+      } else {
+        try {
+          const episodeRows = await this.db
+            .select({
+              title: episode.title,
+              synopsis: episode.synopsis,
+            })
+            .from(episode)
+            .where(eq(episode.id, episodeId))
+            .limit(1)
+          const episodeRow = episodeRows[0]
+          if (episodeRow !== undefined) {
+            episodeNeedsMetadata = isEpisodeRowMissingMetadata(episodeRow)
+          }
+        } catch {
+          // Best-effort metadata check must never block video resolution
+        }
+      }
+
+      if (episodeNeedsMetadata && !this.enrichInFlight.has(request.malId)) {
+        this.enrichInFlight.add(request.malId)
+        void enrichAnimeEpisodesFromAniZip(this.db, request.malId)
+          .catch(() => {})
+          .finally(() => {
+            this.enrichInFlight.delete(request.malId)
+          })
       }
     }
 
