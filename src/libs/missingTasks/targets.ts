@@ -1,3 +1,5 @@
+import { MUSIC_CONFLICT_TARGETS } from './targets-music.js'
+import { PEOPLE_ABOUT_TARGETS } from './targets-people.js'
 import type { MissingTarget } from './types.js'
 
 const MAL_DETAILS_PRIORITY = 15
@@ -38,6 +40,8 @@ export const MISSING_TARGETS: Record<string, MissingTarget> = {
     'Todos los anime: refresca score/rating (y el resto de la ficha) desde MAL',
     undefined
   ),
+  ...PEOPLE_ABOUT_TARGETS,
+  ...MUSIC_CONFLICT_TARGETS,
 }
 
 export const getMissingTarget = (name: string): MissingTarget => {

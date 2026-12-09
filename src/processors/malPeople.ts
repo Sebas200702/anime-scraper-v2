@@ -1,7 +1,8 @@
+import { parsePeopleAbout } from '../libs/mal/aboutText.js'
 import type { MalPeopleProcessorResult, ScrapingTask } from '../types/index.js'
 
 /**
- * Extrae el retrato de una persona desde el `og:image` de su ficha de MAL.
+ * Extrae el retrato (`og:image`) y la biografía (`about`) de una persona de MAL.
  *
  * Se usa `og:image` (y no la imagen del cuerpo) porque viene con la URL
  * completa: la del HTML lleva el prefijo de reescalado (`/r/225x350/`).
@@ -14,9 +15,13 @@ export const processMalPeople = (
 ): MalPeopleProcessorResult => {
   const match = raw.html.match(OG_IMAGE)
   const src = match?.[1]
-  if (!src || !src.startsWith('http')) return { staffMedia: [] }
+  const about = parsePeopleAbout(raw.html)
+  const staffMedia = src?.startsWith('http')
+    ? [{ entityId: raw.staffId, src, mediaType: 'poster' }]
+    : []
 
-  return {
-    staffMedia: [{ entityId: raw.staffId, src, mediaType: 'poster' }],
-  }
+  // `staffAbout` solo aparece cuando la ficha trae biografía.
+  return about
+    ? { staffMedia, staffAbout: [{ staffId: raw.staffId, about }] }
+    : { staffMedia }
 }

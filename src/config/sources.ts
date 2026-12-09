@@ -8,6 +8,22 @@ import type { SourceConfig } from 'types/index.js'
  * tarea, ver `core/taskDispatcher.ts`). `rateLimit` queda como presupuesto por
  * defecto de la fuente (fallback si la fuente no tiene host declarado).
  */
+/** Entero positivo de una variable de entorno, o `fallback`. */
+const envPositiveInt = (name: string, fallback: number): number => {
+  const value = Number(process.env[name])
+  return Number.isInteger(value) && value > 0 ? value : fallback
+}
+
+/**
+ * Fuentes de MAL HTML que se reparten entre todos los proxies sanos: la
+ * variable de entorno fija las tareas en vuelo (Modo B y backfill) y el lote
+ * (`*_TASK_BATCH_SIZE`). La cuota sigue siendo 40/min por IP (`SOURCE_HOSTS`).
+ */
+const MAL_HTML_FANOUT_ENV: Record<string, string> = {
+  malPeople: 'MAL_PEOPLE_MAX_WORKERS',
+  malCharacterPage: 'MAL_CHARACTER_PAGE_MAX_WORKERS',
+}
+
 export const SOURCES: SourceConfig[] = [
   {
     name: 'jikan',
@@ -316,13 +332,29 @@ export const SOURCES: SourceConfig[] = [
   },
   {
     name: 'malPeople',
-    // Fichas de persona (HTML): solo para las que no tienen retrato.
-    maxWorkers: 8,
+    // Fichas de persona (HTML): retrato y `about` del staff. Re-armar
+    // `staff_image_<id>` (preset `staff-about-missing`) las vuelve a bajar.
+    maxWorkers: envPositiveInt('MAL_PEOPLE_MAX_WORKERS', 8),
     pageBatch: 50,
-    taskBatchSize: 200,
-    rateLimit: { perSecond: 1, perMinute: 60 },
+    taskBatchSize: envPositiveInt('MAL_PEOPLE_TASK_BATCH_SIZE', 200),
+    rateLimit: { perSecond: 1, perMinute: 40 },
     tasks: {
       staff_image_hydration: { entity: 'malPeople', needsPayload: true },
+    },
+  },
+  {
+    name: 'malCharacterPage',
+    // Ficha HTML de personaje (`/character/{id}`): su biografía (`about`).
+    // Mismo camino, cuota y fan-out que `malPeople`.
+    maxWorkers: envPositiveInt('MAL_CHARACTER_PAGE_MAX_WORKERS', 8),
+    pageBatch: 50,
+    taskBatchSize: envPositiveInt('MAL_CHARACTER_PAGE_TASK_BATCH_SIZE', 200),
+    rateLimit: { perSecond: 1, perMinute: 40 },
+    tasks: {
+      character_about_hydration: {
+        entity: 'malCharacterPage',
+        needsPayload: true,
+      },
     },
   },
   {
@@ -332,7 +364,7 @@ export const SOURCES: SourceConfig[] = [
     maxWorkers: 8,
     pageBatch: 50,
     taskBatchSize: 200,
-    rateLimit: { perSecond: 1, perMinute: 60 },
+    rateLimit: { perSecond: 1, perMinute: 40 },
     tasks: {
       anime_mal_html_hydration: {
         entity: 'malCharacters',
@@ -380,7 +412,18 @@ const BACKFILL_PROFILES: Record<
   // 30 en vuelo: el presupuesto de conexiones por fuente es 30 y la
   // latencia (no el ancho de banda) es lo que manda en estas fichas.
   malHtml: { maxWorkers: 30, rateLimit: { perSecond: 1, perMinute: 40 } },
-  malPeople: { maxWorkers: 20, rateLimit: { perSecond: 1, perMinute: 40 } },
+  // Fan-out sobre ~100 proxies: 40/min por IP, 100 en vuelo (la ficha de
+  // persona pesa ~1 MB, así que la latencia manda, no la cuota).
+  malPeople: {
+    maxWorkers: 100,
+    rateLimit: { perSecond: 1, perMinute: 40 },
+    taskBatchSize: envPositiveInt('MAL_PEOPLE_TASK_BATCH_SIZE', 2_000),
+  },
+  malCharacterPage: {
+    maxWorkers: 100,
+    rateLimit: { perSecond: 1, perMinute: 40 },
+    taskBatchSize: envPositiveInt('MAL_CHARACTER_PAGE_TASK_BATCH_SIZE', 2_000),
+  },
   // Las fichas de MAL son pequeñas (~1 KB): 30 en vuelo por 100 IPs.
   malManga: { maxWorkers: 200, rateLimit: { perSecond: 2, perMinute: 120 } },
   malCharacters: {
@@ -487,6 +530,8 @@ export const REFRESH_POLICY: Record<string, RefreshPolicy> = {
   manga_page_hydration: { cold: null, hot: null },
   person_mal_details_hydration: { cold: null, hot: null },
   staff_image_hydration: { cold: 365 * 86400, hot: null },
+  // Biografía de personaje: se rellena una vez (preset `character-about-missing`).
+  character_about_hydration: { cold: null, hot: null },
   // Logo de estudio: inmutable; solo se rellena una vez.
   producer_logo_hydration: { cold: null, hot: null },
 }
@@ -563,10 +608,14 @@ export const SOURCE_HOSTS: Record<
     limits: { perSecond: 10, perMinute: 600 },
   },
   malPeople: {
-    // 1/s (60/min) con una sola IP. El tope de 40/min era para el backfill con
-    // 30 IPs; para el relleno secuencial de prod deja el backlog en ~9 h.
+    // 40/min por IP (1/s): el techo conservador del HTML de MAL. El fan-out se
+    // consigue con más IPs (proxies), no con más cuota por IP.
     host: 'myanimelist.net',
-    limits: { perSecond: 1, perMinute: 60 },
+    limits: { perSecond: 1, perMinute: 40 },
+  },
+  malCharacterPage: {
+    host: 'myanimelist.net',
+    limits: { perSecond: 1, perMinute: 40 },
   },
   malProducer: {
     host: 'myanimelist.net',
@@ -660,12 +709,16 @@ export function getSourceConfig(sourceName: string) {
     // Se lee en el momento (no al importar): así el modo también funciona si el
     // entorno se define después de cargar el módulo.
     const requested = MAX_WORKERS_ENV()
+    // El fan-out de MAL HTML se sube con su propia variable (p. ej. 150 con más
+    // de 100 proxies) sin tocar el tope del resto de fuentes.
+    const fanoutEnv = MAL_HTML_FANOUT_ENV[resolved.name]
+    const ceiling = fanoutEnv
+      ? envPositiveInt(fanoutEnv, profile.maxWorkers)
+      : profile.maxWorkers
     const cap =
-      Number.isInteger(requested) && requested > 0
-        ? requested
-        : profile.maxWorkers
+      Number.isInteger(requested) && requested > 0 ? requested : ceiling
 
-    resolved.maxWorkers = Math.min(cap, profile.maxWorkers)
+    resolved.maxWorkers = Math.min(cap, ceiling)
     resolved.rateLimit = { ...profile.rateLimit }
     // El perfil de backfill también fija el tamaño de lote: sin copiarlo, el
     // `taskBatchSize` del source (200) manda y el lote se queda corto (el

@@ -1,26 +1,26 @@
-import { InferSelectModel, InferInsertModel } from 'drizzle-orm'
+import { InferInsertModel, InferSelectModel } from 'drizzle-orm'
 import { anime, animeTitleSynonym } from '../schemas/anime.js'
-import { producer, producerTitle } from '../schemas/producer.js'
-import { character, characterNickname } from '../schemas/character.js'
-import { staff, staffAlternativeName } from '../schemas/staff.js'
+import { animeExternalIds } from '../schemas/animeExternal.js'
+import {
+  animeCharacter,
+  animeDemographic,
+  animeGenre,
+  animeMusic,
+  animeProducer,
+  animeRelatedAnime,
+  animeStaff,
+  animeTheme,
+} from '../schemas/animeRelations.js'
+import { demographic, genre, theme } from '../schemas/animeTaxonomy.js'
 import { artist } from '../schemas/artist.js'
-import { music, musicResolution, musicVersion } from '../schemas/music.js'
+import { character, characterNickname } from '../schemas/character.js'
+import { characterVoiceActor } from '../schemas/characterRelations.js'
 import { episode, episodeSource, episodeSubtitle } from '../schemas/episode.js'
 import { ingestTask } from '../schemas/ingest.js'
-import { genre, demographic, theme } from '../schemas/animeTaxonomy.js'
-import { characterVoiceActor } from '../schemas/characterRelations.js'
+import { music, musicResolution, musicVersion } from '../schemas/music.js'
 import { musicArtist } from '../schemas/musicRelations.js'
-import {
-  animeGenre,
-  animeDemographic,
-  animeTheme,
-  animeStaff,
-  animeMusic,
-  animeCharacter,
-  animeRelatedAnime,
-  animeProducer,
-} from '../schemas/animeRelations.js'
-import { animeExternalIds } from '../schemas/animeExternal.js'
+import { producer, producerTitle } from '../schemas/producer.js'
+import { staff, staffAlternativeName } from '../schemas/staff.js'
 
 export type Anime = InferSelectModel<typeof anime>
 export type NewAnime = InferInsertModel<typeof anime>
@@ -412,9 +412,11 @@ export interface AnnProcessorResult {
   mismatched: boolean
 }
 
-/** Resultado de la fuente `malPeople` (retrato de una persona de MAL). */
+/** Resultado de la fuente `malPeople` (retrato y biografía de una persona de MAL). */
 export interface MalPeopleProcessorResult {
   staffMedia: { entityId: number; src: string; mediaType: string }[]
+  /** Solo cuando la ficha trae biografía. */
+  staffAbout?: { staffId: number; about: string }[]
 }
 
 /** Resultado del catálogo en bulk (una página = 50 anime). */

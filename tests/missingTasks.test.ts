@@ -32,11 +32,19 @@ describe('missing-field target presets (S3)', () => {
   })
 
   test('both presets target the existing MAL details task identity', () => {
-    for (const target of Object.values(MISSING_TARGETS)) {
+    for (const name of ['mal-details-missing', 'mal-details-refresh']) {
+      const target = getMissingTarget(name)
       expect(target.source).toBe('mal')
       expect(target.taskType).toBe('anime_mal_details_hydration')
       expect(target.entityId(42)).toBe('mal_details_42')
       expect(target.payload(42)).toEqual({ animeId: 42 })
+    }
+  })
+
+  test('every preset declares a non-empty source and task type', () => {
+    for (const target of Object.values(MISSING_TARGETS)) {
+      expect(target.source.length).toBeGreaterThan(0)
+      expect(target.taskType.length).toBeGreaterThan(0)
     }
   })
 
