@@ -573,4 +573,52 @@ describe('TatakaiProvider', () => {
     release?.()
     await pending
   })
+
+  test('normalizes Toko placeholder quality "unknown" to null on promoted rows', async () => {
+    const sourcesUrl =
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+
+    // Toko stamps quality: 'unknown' (normalizeQuality fallback) when the
+    // upstream quality is undetectable; the contract wants null there.
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            tokoSource({
+              url: 'https://eu-cdn.example.com/master.m3u8',
+              sourceType: 'hls',
+              type: 'hls',
+              quality: 'unknown',
+              audioLanguage: 'ja',
+            }),
+          ],
+        }),
+    })
+
+    const provider = new TatakaiProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.quality).toBeNull()
+  })
+
+  test('returns EMPTY_RESULT (no throw) when the Toko sidecar is unreachable', async () => {
+    // Real fetch against a closed port (discard service, nothing listens);
+    // connection is refused immediately, well under the 1.5s ceiling.
+    const provider = new TatakaiProvider({
+      origin: 'http://127.0.0.1:9',
+      fetchImpl: fetch,
+      timeoutMs: 1500,
+    })
+
+    const result = await provider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+
+    expect(result).toEqual({ sources: [], subtitles: [] })
+  })
 })
