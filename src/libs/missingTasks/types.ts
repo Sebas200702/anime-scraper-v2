@@ -20,6 +20,13 @@ export interface MissingTarget {
   orderBySql?: string
   entityId: (id: number) => string
   payload: (id: number) => Record<string, unknown>
+  /**
+   * Paso previo (puede escribir): p. ej. resolver identidades que `entityId`
+   * necesita. Solo corre fuera de `--dry`.
+   */
+  prepare?: () => Promise<void>
+  /** Filas que cumplirían el predicado pero aún no se pueden encolar. */
+  countUnresolved?: () => Promise<number>
 }
 
 export interface MissingArgs {
@@ -32,4 +39,6 @@ export interface MissingResult {
   matched: number
   created: number
   rearmed: number
+  /** Filas del predicado sin identidad resoluble (solo si el preset la define). */
+  unresolved?: number
 }

@@ -21,12 +21,16 @@ export const enqueueMissing = async (
   target: MissingTarget,
   opts: { dry: boolean; limit?: number }
 ): Promise<MissingResult> => {
+  // Con `dry` nada escribe: `prepare` (que puede escribir) no corre y solo se
+  // cuentan las filas que ya son encolables.
+  if (!opts.dry) await target.prepare?.()
+  const unresolved = await target.countUnresolved?.()
   const found = await db.execute(candidatesSql(target, opts.limit))
   const ids = (found.rows as unknown as { id: number }[]).map((r) =>
     Number(r.id)
   )
   if (opts.dry || ids.length === 0) {
-    return { matched: ids.length, created: 0, rearmed: 0 }
+    return { matched: ids.length, created: 0, rearmed: 0, unresolved }
   }
 
   let created = 0
@@ -55,5 +59,10 @@ export const enqueueMissing = async (
     )
     armed += result.rowCount ?? 0
   }
-  return { matched: ids.length, created, rearmed: Math.max(0, armed - created) }
+  return {
+    matched: ids.length,
+    created,
+    rearmed: Math.max(0, armed - created),
+    unresolved,
+  }
 }
