@@ -51,9 +51,15 @@ ENV NODE_ENV=production
 ENV PORT=8099
 # Bundle resolution: api/src/server.js probes api/dist/bundle.js (copied in
 # the build stage) before falling back to the repo-root dist/.
-COPY --from=build /src/api/package.json /src/api/src /app/api/
-COPY --from=build /src/api/dist /app/api/dist/
-COPY --from=build /src/api/node_modules /app/api/node_modules/
+# One COPY per entry with explicit destinations: a multi-source COPY
+# (file + directory) flattens the directory's contents into <dest> instead of
+# keeping the src/ subpath — that is how server.js once landed at
+# /app/api/server.js and the container crash-looped on
+# "Cannot find module /app/api/src/server.js".
+COPY --from=build /src/api/package.json /app/api/package.json
+COPY --from=build /src/api/src/ /app/api/src/
+COPY --from=build /src/api/dist/ /app/api/dist/
+COPY --from=build /src/api/node_modules/ /app/api/node_modules/
 
 USER node
 
