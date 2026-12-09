@@ -252,7 +252,7 @@ describe.skipIf(!RUN)('pase profundo de AniList (Postgres local)', () => {
       await rows(sql`
         SELECT related_manga_id, relation_type FROM manga_relation WHERE manga_id = ${MANGA}
       `)
-    ).toEqual([{ related_manga_id: RELATED_MANGA, relation_type: 'SIDE_STORY' }])
+    ).toEqual([{ related_manga_id: RELATED_MANGA, relation_type: 'Side Story' }])
     expect(
       await rows(sql`SELECT character_id, role FROM manga_character WHERE manga_id = ${MANGA}`)
     ).toEqual([{ character_id: ANILIST_BASE + 995004, role: 'Main' }])

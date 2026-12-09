@@ -1,12 +1,13 @@
 import type {
+  AnimeThemesArtistNextData,
+  AnimeThemesNextData,
+} from 'types/animeThemesApi.js'
+import { normalizeMusicType } from '../shared/vocabulary/index.js'
+import type {
   AnimeArtistProcessorResult,
   AnimeMusicProcessorResult,
   ScrapingTask,
 } from '../types/index.js'
-import type {
-  AnimeThemesNextData,
-  AnimeThemesArtistNextData,
-} from 'types/animeThemesApi.js'
 export function extractMalId(
   resources: { site: string; link?: string }[]
 ): number | null {
@@ -98,7 +99,10 @@ export const processAnimeThemes = (
   rawData: AnimeThemesNextData,
   task: ScrapingTask
 ) => {
-  const themesData = rawData.pageProps.anime.themes
+  // Solo OP y ED (S5): otros tipos (p. ej. insert songs) no entran al catálogo.
+  const themesData = rawData.pageProps.anime.themes.filter((theme) =>
+    normalizeMusicType(theme.type)
+  )
   const anime_id = extractMalId(rawData.pageProps.anime.resources)
 
   const animeThemesResult: AnimeMusicProcessorResult = {
@@ -109,7 +113,7 @@ export const processAnimeThemes = (
         }))
       : [],
     musics: themesData.map((theme) => ({
-      type: theme.type ?? 'Unknown',
+      type: normalizeMusicType(theme.type) as string,
       title: theme.song?.title ?? 'Unknown Title',
       id: theme.id,
     })),

@@ -1,23 +1,24 @@
+import type { AniListMediaProcessorResult } from '../../processors/anilistMedia.js'
 import { animeCharacter } from '../../schemas/animeRelations.js'
-import { mangaCharacter } from '../../schemas/mangaRelations.js'
 import { characterVoiceActor } from '../../schemas/characterRelations.js'
+import { mangaCharacter } from '../../schemas/mangaRelations.js'
 import { batchUpsert } from '../../shared/batchUpsert.js'
-import { unique } from '../../utils/deduplicate.js'
 import {
-  ANILIST_ONLY_ID_BASE,
   matchCastCharacters,
   planCharacterExternal,
+  reconcileAnilistCharacter,
 } from '../../utils/anilistCast.js'
-import type { AniListMediaProcessorResult } from '../../processors/anilistMedia.js'
+import { unique } from '../../utils/deduplicate.js'
 import {
+  findCharactersByAnilistId,
   insertCharacterPosters,
   loadCasts,
   upsertCharacterExternal,
 } from './castSql.js'
 import {
+  type CharacterAttributes,
   fillCharacterAttributes,
   insertAnilistOnlyCharacters,
-  type CharacterAttributes,
 } from './characters.js'
 import { findStaffId } from './staffIndex.js'
 
@@ -47,18 +48,30 @@ export const saveCast = async (
   const voices: { characterId: number; staffId: number; language: string }[] =
     []
 
-  for (const r of results) {
+  const castMatches = results.map((r) =>
+    matchCastCharacters(r.characters, casts.get(r.mediaId) ?? [])
+  )
+  // Sin pareja en el reparto del medio: se busca por id externo en todo el
+  // catálogo antes de acuñar un id sintético (S6, gemelos AniList ↔ MAL).
+  const unmatchedIds = results.flatMap((r, i) =>
+    r.characters
+      .filter((c) => (castMatches[i]?.get(c.anilistId) ?? null) === null)
+      .map((c) => c.anilistId)
+  )
+  const existing = await findCharactersByAnilistId(unmatchedIds)
+
+  for (const [i, r] of results.entries()) {
     // Uno a uno dentro del reparto (S1): un existente que dos personajes de
     // AniList toman por nombre no lo toma ninguno.
-    const matches = matchCastCharacters(
-      r.characters,
-      casts.get(r.mediaId) ?? []
-    )
+    const matches = castMatches[i] as Map<number, number | null>
     for (const c of r.characters) {
       const hit = matches.get(c.anilistId) ?? null
-      const characterId = hit ?? ANILIST_ONLY_ID_BASE + c.anilistId
+      const reconciled =
+        hit === null ? reconcileAnilistCharacter(c.anilistId, existing) : null
+      const characterId =
+        hit ?? (reconciled as { characterId: number }).characterId
       const attrs = { ...c, characterId }
-      if (hit === null) anilistOnly.push(attrs)
+      if (reconciled?.synthetic) anilistOnly.push(attrs)
       else matched.push(attrs)
       external.push({ characterId, anilistId: c.anilistId })
       if (c.image) posters.push({ characterId, src: c.image })

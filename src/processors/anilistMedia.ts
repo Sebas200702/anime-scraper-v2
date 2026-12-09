@@ -84,7 +84,7 @@ export const processAnilistMedia = (
       .filter((edge) => edge.node.type === mediaType)
       .filter((edge) => edge.node.idMal !== (mediaId ?? media.idMal))
       .map((edge) => ({
-        relationType: mapRelationType(edge.relationType, mediaType),
+        relationType: mapRelationType(edge.relationType),
         relatedMalId: edge.node.idMal as number,
       })),
     externalLinks: media.externalLinks

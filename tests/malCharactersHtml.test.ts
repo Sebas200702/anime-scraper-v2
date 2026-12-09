@@ -60,7 +60,7 @@ describe('normalizeCastRole (S3)', () => {
     expect(normalizeCastRole('Background')).toBe('Background')
   })
 
-  test('un rol fuera del vocabulario se conserva recortado', () => {
-    expect(normalizeCastRole('  Unknown ')).toBe('Unknown')
+  test('un rol fuera del vocabulario cae en Supporting', () => {
+    expect(normalizeCastRole('  Unknown ')).toBe('Supporting')
   })
 })

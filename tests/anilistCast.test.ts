@@ -1,6 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
   ANILIST_ONLY_ID_BASE,
+  type CastMember,
   isRealAnilistImage,
   mapCastRole,
   mapRelationType,
@@ -8,7 +9,6 @@ import {
   matchCastCharacters,
   planCharacterExternal,
   resolveCastMediaId,
-  type CastMember,
 } from '../src/utils/anilistCast.js'
 
 const cast: CastMember[] = [
@@ -102,32 +102,19 @@ describe('mapCastRole (S3)', () => {
     expect(mapCastRole('main')).toBe('Main')
   })
 
-  test('desconocido → Title-case, nunca MAYÚSCULAS', () => {
-    expect(mapCastRole('GUEST_STAR')).toBe('Guest star')
+  test('desconocido → Supporting (vocabulario canónico)', () => {
+    expect(mapCastRole('GUEST_STAR')).toBe('Supporting')
     expect(mapCastRole('')).toBe('Supporting')
-  })
-})
-
-describe('mapRelationType para manga (S6)', () => {
-  test('usa el vocabulario de MAL manga (SNAKE_CASE en mayúsculas)', () => {
-    expect(mapRelationType('ALTERNATIVE', 'MANGA')).toBe('ALTERNATIVE_SETTING')
-    expect(mapRelationType('SIDE_STORY', 'MANGA')).toBe('SIDE_STORY')
-    expect(mapRelationType('PARENT', 'MANGA')).toBe('PARENT_STORY')
-    expect(mapRelationType('SPIN_OFF', 'MANGA')).toBe('SPIN_OFF')
-    expect(mapRelationType('SOURCE', 'MANGA')).toBe('OTHER')
-  })
-  test('anime sigue con la forma de MAL anime', () => {
-    expect(mapRelationType('SIDE_STORY', 'ANIME')).toBe('Side story')
   })
 })
 
 describe('mapRelationType (S6)', () => {
   test('vocabulario MAL guardado', () => {
-    expect(mapRelationType('ALTERNATIVE')).toBe('Alternative setting')
+    expect(mapRelationType('ALTERNATIVE')).toBe('Alternative Setting')
     expect(mapRelationType('SEQUEL')).toBe('Sequel')
     expect(mapRelationType('PREQUEL')).toBe('Prequel')
-    expect(mapRelationType('SIDE_STORY')).toBe('Side story')
-    expect(mapRelationType('PARENT')).toBe('Parent story')
+    expect(mapRelationType('SIDE_STORY')).toBe('Side Story')
+    expect(mapRelationType('PARENT')).toBe('Parent Story')
     expect(mapRelationType('SPIN_OFF')).toBe('Spin-off')
     expect(mapRelationType('SUMMARY')).toBe('Summary')
     expect(mapRelationType('CHARACTER')).toBe('Character')
