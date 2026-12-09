@@ -1,3 +1,4 @@
+import { createProviderFetch } from './provider-proxy.js'
 import type {
   VideoProviderLookup,
   VideoProviderResult,
@@ -130,7 +131,7 @@ export class JkAnimeProvider implements VideoSourceProvider {
 
   constructor(options: JkAnimeProviderOptions = {}) {
     this.origin = (options.origin ?? DEFAULT_JKANIME_ORIGIN).replace(/\/+$/, '')
-    this.fetchImpl = options.fetchImpl ?? globalThis.fetch
+    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   }
 

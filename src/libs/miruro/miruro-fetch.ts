@@ -5,6 +5,7 @@
  */
 import { Impit } from 'impit'
 import { classifyStatus } from '../httpError.js'
+import { getProviderProxyUrl } from '../video-providers/provider-proxy.js'
 
 export const DEFAULT_MIRURO_FETCH_TIMEOUT_MS = 30_000
 
@@ -23,7 +24,10 @@ export class MiruroFetchError extends Error {
 let client: Impit | null = null
 
 const getClient = (): Impit => {
-  if (client === null) client = new Impit({ browser: 'chrome' })
+  if (client === null) {
+    const proxyUrl = getProviderProxyUrl()
+    client = new Impit({ browser: 'chrome', ...(proxyUrl ? { proxyUrl } : {}) })
+  }
   return client
 }
 
