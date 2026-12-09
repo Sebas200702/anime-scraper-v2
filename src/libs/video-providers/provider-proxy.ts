@@ -1,0 +1,47 @@
+/**
+ * Optional outbound proxy for the video providers (Miruro, JKAnime).
+ *
+ * @remarks
+ * Their sites sit behind Cloudflare, which challenges datacenter IPs with a
+ * 403. `PROVIDER_PROXY_URL` routes only provider traffic through another egress
+ * (the container entrypoint starts a WARP `wireproxy` on 127.0.0.1:1081 when
+ * `WARP_WIREGUARD_CONF_B64` is set). Only HTTP(S) proxies are accepted: Bun's
+ * `fetch` would silently ignore a `socks5://` URL and go out directly.
+ */
+
+const HTTP_PROXY = /^https?:\/\/[^\s/]+/i
+const SOCKS_PROXY = /^socks/i
+
+/** Returns the validated proxy URL from the environment, or `undefined`. */
+export const getProviderProxyUrl = (
+  env: Record<string, string | undefined> = process.env
+): string | undefined => {
+  const raw = env.PROVIDER_PROXY_URL?.trim()
+  if (!raw) return undefined
+  if (SOCKS_PROXY.test(raw)) {
+    throw new Error(
+      'PROVIDER_PROXY_URL must be an http(s):// proxy; socks is not supported by the provider fetchers'
+    )
+  }
+  if (!HTTP_PROXY.test(raw)) {
+    throw new Error(
+      `PROVIDER_PROXY_URL is not a valid http(s):// URL: ${raw.replace(/\/\/[^@/]*@/, '//***@')}`
+    )
+  }
+  return raw
+}
+
+/**
+ * `fetch` that sends every request through the provider proxy (Bun's `proxy`
+ * option), or the plain global `fetch` when no proxy is configured.
+ */
+export const createProviderFetch = (
+  proxyUrl: string | undefined = getProviderProxyUrl()
+): typeof fetch => {
+  if (!proxyUrl) return globalThis.fetch
+  return ((input, init) =>
+    globalThis.fetch(input, {
+      ...init,
+      proxy: proxyUrl,
+    } as unknown as RequestInit)) as typeof fetch
+}

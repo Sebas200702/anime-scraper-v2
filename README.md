@@ -166,6 +166,24 @@ usa Kitsu si tu red no alcanza `api.jikan.moe`); `--stage1-only` omite la etapa
 los límites de `SOURCE_HOSTS`, y cada tarea usa una IP distinta del pool. TVDB es
 la excepción (cuota por API key): va sin proxy y con una sola tarea en vuelo.
 
+## Proxy de proveedores de video (WARP)
+
+Miruro y JKAnime están detrás de Cloudflare, que devuelve `403` a las IPs de
+datacenter (el VPS). Para sacar solo el tráfico de esos proveedores por otra IP
+sin añadir servicios en Dokploy, el contenedor puede levantar `wireproxy`
+(WireGuard en espacio de usuario, sin privilegios) con Cloudflare WARP:
+
+1. Genera las credenciales una vez: `wgcf register --accept-tos && wgcf generate`.
+2. En Dokploy → aplicación del scraper → Environment:
+   `WARP_WIREGUARD_CONF_B64=<base64 -w0 wgcf-profile.conf>` (es un secreto).
+3. Redespliega. El entrypoint arranca `wireproxy` en `127.0.0.1:1081` y exporta
+   `PROVIDER_PROXY_URL=http://127.0.0.1:1081` para el servidor.
+
+También puedes definir `PROVIDER_PROXY_URL` a mano con cualquier proxy
+`http(s)://` (no se aceptan `socks`: el `fetch` de Bun los ignoraría en
+silencio). Sin ninguna de las dos variables el scraper sale directo. Los
+schedules por `docker exec` no usan proveedores, así que no heredan el proxy.
+
 ## Actualizaciones incrementales (Modo B)
 
 En prod **no se re-barre el catálogo**. El listado y los datos terminados quedan
