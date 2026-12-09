@@ -78,6 +78,20 @@
       "when": 1795371795585,
       "tag": "0010_character-external",
       "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1796738611999,
+      "tag": "0011_jazzy_forge",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1796760478095,
+      "tag": "0012_familiar_mattie_franklin",
+      "breakpoints": true
     }
   ]
 }

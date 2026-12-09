@@ -22,7 +22,10 @@ export const mangaGenre = pgTable(
       .notNull()
       .references(() => genre.malId, { onDelete: 'cascade' }),
   },
-  (t) => [primaryKey({ columns: [t.mangaId, t.genreId] })]
+  (t) => [
+    primaryKey({ columns: [t.mangaId, t.genreId] }),
+    index('manga_genre_genre_id_idx').on(t.genreId),
+  ]
 )
 export const mangaTheme = pgTable(
   'manga_theme',
@@ -34,7 +37,10 @@ export const mangaTheme = pgTable(
       .notNull()
       .references(() => theme.malId, { onDelete: 'cascade' }),
   },
-  (t) => [primaryKey({ columns: [t.mangaId, t.themeId] })]
+  (t) => [
+    primaryKey({ columns: [t.mangaId, t.themeId] }),
+    index('manga_theme_theme_id_idx').on(t.themeId),
+  ]
 )
 export const mangaDemographic = pgTable(
   'manga_demographic',
@@ -46,7 +52,10 @@ export const mangaDemographic = pgTable(
       .notNull()
       .references(() => demographic.malId, { onDelete: 'cascade' }),
   },
-  (t) => [primaryKey({ columns: [t.mangaId, t.demographicId] })]
+  (t) => [
+    primaryKey({ columns: [t.mangaId, t.demographicId] }),
+    index('manga_demographic_demographic_id_idx').on(t.demographicId),
+  ]
 )
 export const mangaStaff = pgTable(
   'manga_staff',
@@ -94,6 +103,7 @@ export const mangaProducer = pgTable(
   (t) => [
     primaryKey({ columns: [t.mangaId, t.producerId, t.role] }),
     index('manga_producer_role_idx').on(t.role, t.producerId),
+    index('manga_producer_producer_id_idx').on(t.producerId, t.role),
   ]
 )
 export const mangaRelation = pgTable(

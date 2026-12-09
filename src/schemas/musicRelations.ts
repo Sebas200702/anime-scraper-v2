@@ -7,7 +7,7 @@
 
 import { music } from './music.js'
 import { artist } from './artist.js'
-import { integer, pgTable, primaryKey } from 'drizzle-orm/pg-core'
+import { index, integer, pgTable, primaryKey } from 'drizzle-orm/pg-core'
 
 export const musicArtist = pgTable(
   'music_artist',
@@ -19,5 +19,8 @@ export const musicArtist = pgTable(
       .references(() => artist.id, { onDelete: 'cascade' })
       .notNull(),
   },
-  (t) => [primaryKey({ columns: [t.musicId, t.artistId] })]
+  (t) => [
+    primaryKey({ columns: [t.musicId, t.artistId] }),
+    index('music_artist_artist_id_idx').on(t.artistId),
+  ]
 )

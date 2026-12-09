@@ -5,22 +5,32 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { integer, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { index, integer, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
-export const character = pgTable('character', {
-  malId: integer('mal_id').primaryKey(),
-  name: text('name').notNull(),
-  nameKanji: text('name_kanji'),
-  about: text('about'),
-  anilistId: integer('anilist_id'),
-  gender: text('gender'),
-  dateOfBirth: timestamp('date_of_birth', { withTimezone: true }),
-  bloodType: text('blood_type'),
-  height: integer('height'),
-  weight: integer('weight'),
-  age: text('age'),
-  favorites: integer('favorites'),
-})
+export const character = pgTable(
+  'character',
+  {
+    malId: integer('mal_id').primaryKey(),
+    name: text('name').notNull(),
+    nameKanji: text('name_kanji'),
+    about: text('about'),
+    anilistId: integer('anilist_id'),
+    gender: text('gender'),
+    dateOfBirth: timestamp('date_of_birth', { withTimezone: true }),
+    bloodType: text('blood_type'),
+    height: integer('height'),
+    weight: integer('weight'),
+    age: text('age'),
+    favorites: integer('favorites'),
+  },
+  (t) => [
+    index('character_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+    index('character_name_kanji_trgm_idx').using(
+      'gin',
+      t.nameKanji.op('gin_trgm_ops')
+    ),
+  ]
+)
 export const characterNickname = pgTable(
   'character_nickname',
   {

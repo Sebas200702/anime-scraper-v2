@@ -1,0 +1,29 @@
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "miruro-sidecar"
+version = "0.1.0"
+description = "FastAPI sidecar wrapping Scrapling fetchers for the Miruro source pipeline."
+requires-python = ">=3.11"
+dependencies = [
+    # Fetchers extra: pulls patchright (StealthyFetcher) + curl_cffi
+    # (TLS impersonation for Fetcher). The bare "scrapling" wheel only
+    # ships the parser engine.
+    "scrapling[fetchers]",
+    "fastapi",
+    "uvicorn",
+    "httpx",
+]
+
+[project.optional-dependencies]
+dev = [
+    "pytest",
+]
+
+[tool.setuptools]
+packages = ["app"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

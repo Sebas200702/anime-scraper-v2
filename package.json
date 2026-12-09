@@ -13,6 +13,7 @@
     "start": "bun dist/src/index.js",
     "dev": "bun src/index.ts",
     "serve": "bun src/server.ts",
+    "start:provider-service": "bun src/server/providerServer.ts",
     "incremental": "bun src/scripts/incremental.ts",
     "incremental:hot": "bun src/scripts/incremental.ts --drain --group=hot",
     "incremental:slow": "bun src/scripts/incremental.ts --drain --group=slow",
@@ -53,6 +54,7 @@
     "anilistMedia:seed-tasks": "bun src/scripts/initializeAnilistMediaTasks.ts",
     "musicMeta:seed-tasks": "bun src/scripts/initializeMusicMetaTasks.ts",
     "episodes:fill-from-mal": "bun src/scripts/fillEpisodesFromMal.ts",
+    "enrich:episodes:anizip": "bun src/scripts/enrichEpisodesAniZip.ts",
     "music:fix-urls": "bun src/scripts/fixAnimeThemesUrls.ts",
     "mappings:repair": "bun src/scripts/repairAnimeMappings.ts"
   },

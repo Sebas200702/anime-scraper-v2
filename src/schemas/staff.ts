@@ -5,21 +5,25 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { integer, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { index, integer, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
-export const staff = pgTable('staff', {
-  malId: integer('mal_id').primaryKey(),
-  name: text('name').notNull(),
-  givenName: text('given_name'),
-  familyName: text('family_name'),
-  birthday: text('birthday'),
-  about: text('about'),
-  anilistId: integer('anilist_id'),
-  gender: text('gender'),
-  dateOfBirth: timestamp('date_of_birth', { withTimezone: true }),
-  favorites: integer('favorites'),
-  voiceActorMalId: integer('voice_actor_mal_id'),
-})
+export const staff = pgTable(
+  'staff',
+  {
+    malId: integer('mal_id').primaryKey(),
+    name: text('name').notNull(),
+    givenName: text('given_name'),
+    familyName: text('family_name'),
+    birthday: text('birthday'),
+    about: text('about'),
+    anilistId: integer('anilist_id'),
+    gender: text('gender'),
+    dateOfBirth: timestamp('date_of_birth', { withTimezone: true }),
+    favorites: integer('favorites'),
+    voiceActorMalId: integer('voice_actor_mal_id'),
+  },
+  (t) => [index('staff_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops'))]
+)
 export const staffAlternativeName = pgTable(
   'staff_alternative_name',
   {
