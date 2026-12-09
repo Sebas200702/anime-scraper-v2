@@ -1,4 +1,5 @@
 import { createProviderFetch } from './provider-proxy.js'
+import { normalizeTitle } from './spanish-slug-match.js'
 import type {
   VideoProviderLookup,
   VideoProviderResult,
@@ -39,21 +40,6 @@ export interface JkAnimeProviderOptions {
 
 const escapeRegExp = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-const decodeHtmlEntities = (text: string): string =>
-  text
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0*39;|&apos;/gi, "'")
-
-const normalizeTitle = (raw: string): string =>
-  decodeHtmlEntities(raw.replace(/<[^>]+>/g, ' '))
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
 
 const extractSearchCandidates = (
   html: string,
