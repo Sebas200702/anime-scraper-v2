@@ -3,7 +3,7 @@
  * (T11, S3/S5).
  *
  * Flow: watch URLs minted as `/watch/{token}/{slug}?ep={n}&audio={sub|dub}`
- * via the sidecar `POST /fetch` → `parseMiruroWatch` →
+ * via direct impit fetch → `parseMiruroWatch` →
  * `buildMiruroEpisodeRows` → idempotent upserts into the staging tables.
  * Episode numbers come from `miruro_title` counts (S3 rule: sub while
  * `n <= subCount`, dub while `n <= dubCount`) bounded by `--max-episodes`,
@@ -24,10 +24,12 @@
  *
  * Usage: bun src/scripts/miruroEpisodeSeed.ts [--limit 30] [--max-episodes 20]
  *                     [--token T --slug S --ep N] [--audio sub|dub]
- *                     [--dry] [--sidecar-url http://127.0.0.1:8099]
  */
 import { db } from '../libs/db.js'
-import { FetchError, fetcher } from '../libs/fetcher.js'
+import {
+  fetchMiruroHtml,
+  MiruroFetchError,
+} from '../libs/miruro/miruro-fetch.js'
 import {
   upsertMiruroEpisode,
   upsertMiruroEpisodeSubtitle,
@@ -48,8 +50,6 @@ import type { MiruroTitle } from '../schemas/miruro.js'
 const MIRURO_ORIGIN = 'https://miruro.tv'
 /** Pacing between watch fetches (be respectful with the upstream, S7). */
 const PACE_MS = 2000
-/** Watch pages are large (~900 KB) through the sidecar. */
-const FETCH_TIMEOUT_MS = 30_000
 /** Safety valve: episodes fetched per title and audio in targets mode. */
 const DEFAULT_MAX_EPISODES = 20
 
@@ -73,7 +73,6 @@ export interface SeedArgs {
   readonly limit: number
   readonly maxEpisodes: number
   readonly dry: boolean
-  readonly sidecarUrl: string
   readonly token?: string
   readonly slug?: string
   readonly ep?: number
@@ -141,10 +140,6 @@ export const parseEpisodeSeedArgs = (argv: readonly string[]): SeedArgs => {
       limit,
       maxEpisodes,
       dry: hasFlag('--dry'),
-      sidecarUrl:
-        flagValue('--sidecar-url') ??
-        process.env.MIRURO_SIDECAR_URL ??
-        'http://127.0.0.1:8099',
       token,
       slug,
       ep,
@@ -156,10 +151,6 @@ export const parseEpisodeSeedArgs = (argv: readonly string[]): SeedArgs => {
     limit,
     maxEpisodes,
     dry: hasFlag('--dry'),
-    sidecarUrl:
-      flagValue('--sidecar-url') ??
-      process.env.MIRURO_SIDECAR_URL ??
-      'http://127.0.0.1:8099',
     audio: audioArg as MiruroWatchAudio,
   }
 }
@@ -192,42 +183,13 @@ export const enumerateEpisodeTargets = (
   return targets
 }
 
-/**
- * The typed sidecar envelope travels inside the FetchError snippet (upstream
- * errors arrive as HTTP 502 + `{"error":{code,message}}`); same shape as
- * `miruroSeed.ts` (kept in sync until the shared helper gets a testable home).
- */
-const sidecarEnvelope = (
-  snippet: string | undefined
-): { code: string; message: string } | null => {
-  if (snippet === undefined) return null
-  try {
-    const parsed = JSON.parse(snippet) as {
-      error?: { code?: string; message?: string }
-    }
-    if (parsed.error?.code === undefined) return null
-    return { code: parsed.error.code, message: parsed.error.message ?? '' }
-  } catch {
-    return null
-  }
-}
-
 export const asSeedFailure = (
   stage: SeedStage,
   label: string,
   error: unknown
 ): SeedFailure => {
-  if (error instanceof FetchError) {
-    const envelope = sidecarEnvelope(error.snippet)
-    return {
-      stage,
-      label,
-      code: envelope?.code ?? error.kind,
-      message:
-        envelope === null
-          ? error.message
-          : `${envelope.message} (${error.message})`,
-    }
+  if (error instanceof MiruroFetchError) {
+    return { stage, label, code: error.code, message: error.message }
   }
   if (error instanceof MiruroParseError) {
     return { stage, label, code: 'parse_error', message: error.message }
@@ -244,26 +206,6 @@ export const formatSeedFailure = (failure: SeedFailure): string =>
   `  · [${failure.stage}/${failure.code}] ${failure.label}: ${failure.message}`
 
 const sleep = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
-
-interface SidecarFetch {
-  readonly status: number
-  readonly url: string
-  readonly html: string
-}
-
-const fetchWatchPage = async (
-  sidecarUrl: string,
-  url: string
-): Promise<string> => {
-  const response = await fetcher<SidecarFetch>({
-    url: `${sidecarUrl}/fetch`,
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ url }),
-    timeoutMs: FETCH_TIMEOUT_MS,
-  })
-  return response.html
-}
 
 interface SeedAccumulator {
   readonly rows: MiruroEpisodeInsert[]
@@ -282,7 +224,7 @@ const processTarget = async (
   const label = `${slug} · ep ${target.ep} ${target.audio}`
   const url = buildWatchUrl(token, slug, target.ep, target.audio)
   try {
-    const html = await fetchWatchPage(args.sidecarUrl, url)
+    const html = await fetchMiruroHtml(url)
     let watch
     try {
       watch = parseMiruroWatch(html, target.audio)

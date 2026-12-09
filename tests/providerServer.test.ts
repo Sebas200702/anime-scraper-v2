@@ -1,4 +1,8 @@
 import { describe, expect, test } from 'bun:test'
+import {
+  MiruroFetchError,
+  type MiruroFetchText,
+} from '../src/libs/miruro/miruro-fetch.js'
 import { MiruroProvider } from '../src/libs/video-providers/miruro-provider.js'
 import { ProviderRegistry } from '../src/libs/video-providers/registry.js'
 import type {
@@ -75,44 +79,26 @@ const buildInfoHtml = (options: {
     },
   })
 
-const createMockSidecarFetch = (
+const createMockFetchText = (
   routes: Record<string, string | (() => Response | Promise<Response>)>
-): { fetchImpl: typeof fetch; requestedUrls: string[] } => {
+): { fetchText: MiruroFetchText; requestedUrls: string[] } => {
   const requestedUrls: string[] = []
-  const fetchImpl = (async (
-    input: string | URL | Request,
-    init?: RequestInit
-  ): Promise<Response> => {
-    const endpoint =
-      typeof input === 'string'
-        ? input
-        : input instanceof URL
-          ? input.toString()
-          : input.url
-    if (!endpoint.endsWith('/fetch')) {
-      return new Response('Not found', { status: 404 })
-    }
-    const body = JSON.parse(String(init?.body ?? '{}')) as { url?: string }
-    const targetUrl = body.url ?? ''
-    requestedUrls.push(targetUrl)
-
-    const handler = routes[targetUrl]
+  const fetchText: MiruroFetchText = async (url) => {
+    requestedUrls.push(url)
+    const handler = routes[url]
     if (handler === undefined) {
-      return new Response(JSON.stringify({ error: 'not mocked' }), {
-        status: 404,
-        headers: { 'content-type': 'application/json' },
-      })
+      throw new MiruroFetchError('not_found', `not mocked: ${url}`)
     }
     if (typeof handler === 'function') {
-      return handler()
+      const response = await handler()
+      if (!response.ok) {
+        throw new MiruroFetchError('transient', `HTTP ${response.status}`)
+      }
+      return await response.text()
     }
-    return new Response(JSON.stringify({ html: handler }), {
-      status: 200,
-      headers: { 'content-type': 'application/json' },
-    })
-  }) as typeof fetch
-
-  return { fetchImpl, requestedUrls }
+    return handler
+  }
+  return { fetchText, requestedUrls }
 }
 
 describe('MiruroProvider', () => {
@@ -236,16 +222,15 @@ describe('MiruroProvider', () => {
       ],
     })
 
-    const { fetchImpl, requestedUrls } = createMockSidecarFetch({
+    const { fetchText, requestedUrls } = createMockFetchText({
       [searchUrl]: searchHtml,
       [watchSubUrl]: subHtml,
       [watchDubUrl]: dubHtml,
     })
 
     const provider = new MiruroProvider({
-      sidecarUrl: 'http://127.0.0.1:8099',
       miruroOrigin: 'https://miruro.tv',
-      fetchImpl,
+      fetchText,
     })
 
     const result = await provider.resolveEpisode({
@@ -299,7 +284,7 @@ describe('MiruroProvider', () => {
       ],
     })
 
-    const { fetchImpl, requestedUrls } = createMockSidecarFetch({
+    const { fetchText, requestedUrls } = createMockFetchText({
       [searchUrl]: searchHtml,
       [infoWrongUrl]: buildInfoHtml({
         token: 'tok-1',
@@ -337,8 +322,7 @@ describe('MiruroProvider', () => {
     })
 
     const provider = new MiruroProvider({
-      sidecarUrl: 'http://127.0.0.1:8099',
-      fetchImpl,
+      fetchText,
     })
 
     const result = await provider.resolveEpisode({
@@ -373,7 +357,7 @@ describe('MiruroProvider', () => {
       ],
     })
 
-    const { fetchImpl, requestedUrls } = createMockSidecarFetch({
+    const { fetchText, requestedUrls } = createMockFetchText({
       [searchUrl]: searchHtml,
       [infoUrl]: buildInfoHtml({
         token: 'tok-other',
@@ -385,8 +369,7 @@ describe('MiruroProvider', () => {
     })
 
     const provider = new MiruroProvider({
-      sidecarUrl: 'http://127.0.0.1:8099',
-      fetchImpl,
+      fetchText,
     })
 
     const result = await provider.resolveEpisode({
@@ -421,7 +404,7 @@ describe('MiruroProvider', () => {
       ],
     })
 
-    const { fetchImpl } = createMockSidecarFetch({
+    const { fetchText } = createMockFetchText({
       [searchUrl]: searchHtml,
       [watchSubUrl]: buildWatchHtml({
         episodeNumber: 3,
@@ -457,8 +440,7 @@ describe('MiruroProvider', () => {
     })
 
     const provider = new MiruroProvider({
-      sidecarUrl: 'http://127.0.0.1:8099',
-      fetchImpl,
+      fetchText,
     })
 
     const result = await provider.resolveEpisode({
@@ -489,7 +471,7 @@ describe('MiruroProvider', () => {
       ],
     })
 
-    const { fetchImpl } = createMockSidecarFetch({
+    const { fetchText } = createMockFetchText({
       [searchUrl]: searchHtml,
       [watchSubUrl]: buildWatchHtml({
         episodeNumber: 1,
@@ -538,8 +520,7 @@ describe('MiruroProvider', () => {
     }
 
     const provider = new MiruroProvider({
-      sidecarUrl: 'http://127.0.0.1:8099',
-      fetchImpl,
+      fetchText,
       db: mockDb as never,
     })
 
@@ -616,7 +597,7 @@ describe('MiruroProvider', () => {
       },
     }
 
-    const { fetchImpl, requestedUrls } = createMockSidecarFetch({
+    const { fetchText, requestedUrls } = createMockFetchText({
       [searchUrl]: searchHtml,
       [infoWrongUrl]: buildInfoHtml({
         token: 'tok-other',
@@ -670,8 +651,7 @@ describe('MiruroProvider', () => {
     })
 
     const provider = new MiruroProvider({
-      sidecarUrl: 'http://127.0.0.1:8099',
-      fetchImpl,
+      fetchText,
       db: mockDb as never,
     })
 
@@ -733,7 +713,7 @@ describe('MiruroProvider', () => {
       ],
     })
 
-    const { fetchImpl, requestedUrls } = createMockSidecarFetch({
+    const { fetchText, requestedUrls } = createMockFetchText({
       [primarySearchUrl]: emptySearchHtml,
       [synonymSearchUrl]: synonymSearchHtml,
       [watchSubUrl]: buildWatchHtml({
@@ -760,8 +740,7 @@ describe('MiruroProvider', () => {
     })
 
     const provider = new MiruroProvider({
-      sidecarUrl: 'http://127.0.0.1:8099',
-      fetchImpl,
+      fetchText,
     })
 
     const result = await provider.resolveEpisode({
@@ -894,9 +873,8 @@ describe('ProviderRegistry', () => {
 })
 
 describe('createProviderServerHandler', () => {
-  test('GET /health returns 200 with ok, providers, and sidecarUrl', async () => {
+  test('GET /health returns 200 with ok and providers', async () => {
     const handler = createProviderServerHandler({
-      sidecarUrl: 'http://127.0.0.1:8099',
       providerIds: ['miruro'],
       resolve: async () => ({
         resolved: false,
@@ -911,13 +889,11 @@ describe('createProviderServerHandler', () => {
     expect(await response.json()).toEqual({
       ok: true,
       providers: ['miruro'],
-      sidecarUrl: 'http://127.0.0.1:8099',
     })
   })
 
   test('POST /v1/resolve enforces Bearer secret (401 on missing or wrong token)', async () => {
     const handler = createProviderServerHandler({
-      sidecarUrl: 'http://127.0.0.1:8099',
       providerIds: ['miruro'],
       secret: 'super-secret-token',
       resolve: async () => ({
@@ -972,7 +948,6 @@ describe('createProviderServerHandler', () => {
 
   test('POST /v1/resolve returns 400 on invalid JSON or invalid payload fields', async () => {
     const handler = createProviderServerHandler({
-      sidecarUrl: 'http://127.0.0.1:8099',
       providerIds: ['miruro'],
       resolve: async () => ({
         resolved: true,
@@ -1013,7 +988,6 @@ describe('createProviderServerHandler', () => {
     })
 
     const handler = createProviderServerHandler({
-      sidecarUrl: 'http://127.0.0.1:8099',
       providerIds: ['miruro'],
       resolve: async () => {
         resolveCalls += 1
@@ -1063,7 +1037,6 @@ describe('createProviderServerHandler', () => {
     let resolveCalls = 0
 
     const handler = createProviderServerHandler({
-      sidecarUrl: 'http://127.0.0.1:8099',
       providerIds: ['miruro'],
       negativeCacheTtlMs: 300_000,
       now: () => nowMs,

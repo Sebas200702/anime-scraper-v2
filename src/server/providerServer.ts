@@ -8,7 +8,6 @@ const DEFAULT_NEGATIVE_CACHE_TTL_MS = 5 * 60 * 1000
 const DEFAULT_PORT = 8098
 
 export interface ProviderServerDeps {
-  readonly sidecarUrl: string
   readonly providerIds: readonly string[]
   readonly subtitleProviderIds?: readonly string[]
   readonly secret?: string
@@ -110,7 +109,6 @@ export const createProviderServerHandler = (
         ...(deps.subtitleProviderIds !== undefined
           ? { subtitleProviders: [...deps.subtitleProviderIds] }
           : {}),
-        sidecarUrl: deps.sidecarUrl,
       })
     }
 
@@ -188,59 +186,4 @@ export const createProviderServerHandler = (
 
     return jsonResponse({ error: 'Not found' }, 404)
   }
-}
-
-const startProviderServer = async (): Promise<void> => {
-  const [
-    { CONFIG },
-    { db },
-    { JkAnimeProvider },
-    { MiruroProvider },
-    { OpenSubtitlesProvider },
-    { ProviderRegistry },
-  ] = await Promise.all([
-    import('../config/config.js'),
-    import('../libs/db.js'),
-    import('../libs/video-providers/jkanime-provider.js'),
-    import('../libs/video-providers/miruro-provider.js'),
-    import('../libs/video-providers/opensubtitles-provider.js'),
-    import('../libs/video-providers/registry.js'),
-  ])
-
-  const port = Number(process.env.PROVIDER_SERVICE_PORT || DEFAULT_PORT)
-  const secret = process.env.PROVIDER_SERVICE_SECRET || undefined
-  const sidecarUrl = process.env.SIDECAR_URL || CONFIG.MIRURO_SIDECAR_URL
-  const miruroOrigin = CONFIG.MIRURO_ORIGINS[0] ?? 'https://miruro.tv'
-
-  const miruroProvider = new MiruroProvider({
-    sidecarUrl,
-    miruroOrigin,
-    db,
-  })
-  const jkAnimeProvider = new JkAnimeProvider()
-  const openSubtitlesProvider = new OpenSubtitlesProvider()
-  const registry = new ProviderRegistry([miruroProvider, jkAnimeProvider], db, [
-    openSubtitlesProvider,
-  ])
-
-  const handler = createProviderServerHandler({
-    sidecarUrl,
-    providerIds: registry.providerIds,
-    subtitleProviderIds: registry.subtitleProviderIds,
-    secret,
-    resolve: (req) => registry.resolveAndPromote(req),
-  })
-
-  const server = Bun.serve({
-    port,
-    fetch: handler,
-  })
-
-  console.log(
-    `[provider-service] listening on http://0.0.0.0:${server.port} (providers=${registry.providerIds.join(',')}, subtitleProviders=${registry.subtitleProviderIds.join(',')}, sidecar=${sidecarUrl})`
-  )
-}
-
-if (import.meta.main) {
-  await startProviderServer()
 }

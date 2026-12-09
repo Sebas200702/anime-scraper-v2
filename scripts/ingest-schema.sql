@@ -60,3 +60,55 @@ CREATE TABLE IF NOT EXISTS "ingest"."run" (
   "tasks_dead_lettered" integer DEFAULT 0 NOT NULL,
   "notes" text
 );
+
+-- Staging de Miruro (propiedad del scraper, no del catálogo de anidev). Espeja
+-- drizzle/0011 y drizzle/0012 de forma idempotente para que el contenedor cree
+-- las tablas en la Postgres de anidev sin correr drizzle-kit.
+CREATE TABLE IF NOT EXISTS "miruro_title" (
+  "id" serial PRIMARY KEY NOT NULL,
+  "token" text NOT NULL,
+  "slug" text NOT NULL,
+  "anilist_id" integer NOT NULL,
+  "mal_id" integer,
+  "sub_count" integer NOT NULL,
+  "dub_count" integer NOT NULL,
+  "domain" text NOT NULL,
+  "fetched_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "miruro_title_token_unique"
+  ON "miruro_title" USING btree ("token");
+
+CREATE UNIQUE INDEX IF NOT EXISTS "miruro_title_anilist_id_unique"
+  ON "miruro_title" USING btree ("anilist_id");
+
+CREATE TABLE IF NOT EXISTS "miruro_episode" (
+  "id" serial PRIMARY KEY NOT NULL,
+  "token" text NOT NULL,
+  "episode_number" integer NOT NULL,
+  "audio" text NOT NULL,
+  "provider" text NOT NULL,
+  "server_name" text,
+  "format" text NOT NULL,
+  "quality" text,
+  "headers" jsonb,
+  "sealed_src" text NOT NULL,
+  "priority" integer DEFAULT 100 NOT NULL,
+  "fetched_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE TABLE IF NOT EXISTS "miruro_episode_subtitle" (
+  "id" serial PRIMARY KEY NOT NULL,
+  "token" text NOT NULL,
+  "episode_number" integer NOT NULL,
+  "provider" text NOT NULL,
+  "language" text NOT NULL,
+  "src" text NOT NULL,
+  "fetched_at" timestamp with time zone DEFAULT now() NOT NULL
+);
+
+CREATE UNIQUE INDEX IF NOT EXISTS "miruro_episode_row_unique"
+  ON "miruro_episode" USING btree ("token", "episode_number", "audio", "provider", "server_name");
+
+CREATE UNIQUE INDEX IF NOT EXISTS "miruro_episode_subtitle_unique"
+  ON "miruro_episode_subtitle" USING btree ("token", "episode_number", "provider", "language", "src");

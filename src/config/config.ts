@@ -57,7 +57,6 @@ export const CONFIG = {
    * fallback silencioso: el canary reporta `config_invalid`.
    */
   MIRURO_ORIGINS: miruroOriginsFromEnv ?? ['https://miruro.tv'],
-  MIRURO_SIDECAR_URL: process.env.MIRURO_SIDECAR_URL || 'http://127.0.0.1:8099',
 
   /**
    * Baseline del canary diario (S7): identidad de `/health` (64 hex), nombre
