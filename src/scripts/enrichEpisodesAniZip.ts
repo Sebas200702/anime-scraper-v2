@@ -16,6 +16,7 @@ interface CliArgs {
   malIds: number[]
   limit: number
   delayMs: number
+  concurrency: number
   createMissing: boolean
   force: boolean
   dry: boolean
@@ -48,6 +49,7 @@ const parseArgs = (argv: readonly string[]): CliArgs => {
   const malIdSet = new Set<number>()
   let limit = 20
   let delayMs = 300
+  let concurrency = 1
   let createMissing = false
   let force = false
   let dry = false
@@ -94,6 +96,18 @@ const parseArgs = (argv: readonly string[]): CliArgs => {
         arg.slice('--delay-ms='.length),
         '--delay-ms'
       )
+    } else if (arg === '--concurrency') {
+      const next = argv[i + 1]
+      if (next === undefined) {
+        throw new Error('Missing value after --concurrency')
+      }
+      concurrency = parsePositiveInt(next, '--concurrency')
+      i += 1
+    } else if (arg.startsWith('--concurrency=')) {
+      concurrency = parsePositiveInt(
+        arg.slice('--concurrency='.length),
+        '--concurrency'
+      )
     } else if (arg === '--help' || arg === '-h') {
       console.log(
         [
@@ -102,7 +116,8 @@ const parseArgs = (argv: readonly string[]): CliArgs => {
           'Options:',
           '  --mal-id <N[,N...]>   Target MAL ID(s), repeatable or comma-separated',
           '  --limit <N>           Max animes to pick when --mal-id is omitted (default: 20)',
-          '  --delay-ms <N>        Delay between AniZip requests in ms (default: 300)',
+          '  --concurrency <N>     Parallel worker count (default: 1)',
+          '  --delay-ms <N>        Delay per worker between AniZip requests in ms (default: 300)',
           '  --create-missing      Insert missing episodes from AniZip',
           '  --force               Overwrite existing non-empty title/synopsis/duration',
           '  --dry                 Preview changes without writing to DB',
@@ -118,6 +133,7 @@ const parseArgs = (argv: readonly string[]): CliArgs => {
     malIds: Array.from(malIdSet),
     limit,
     delayMs,
+    concurrency,
     createMissing,
     force,
     dry,
@@ -167,53 +183,73 @@ const main = async (): Promise<void> => {
   const args = parseArgs(process.argv.slice(2))
   const targets = await selectTargetAnimes(args)
 
+  const workerCount = Math.min(args.concurrency, Math.max(1, targets.length))
   console.log(
-    `[anizip-enrich] targets=${targets.length} createMissing=${args.createMissing} force=${args.force} dry=${args.dry} delayMs=${args.delayMs}`
+    `[anizip-enrich] targets=${targets.length} concurrency=${workerCount} createMissing=${args.createMissing} force=${args.force} dry=${args.dry} delayMs=${args.delayMs}`
   )
 
+  const startedAt = Date.now()
+  let cursor = 0
+  let completed = 0
   let okCount = 0
   let failCount = 0
   let totalUpdated = 0
   let totalInserted = 0
   let totalThumbnails = 0
 
-  for (let i = 0; i < targets.length; i += 1) {
-    const target = targets[i]
-    if (target === undefined) continue
+  const runWorker = async (): Promise<void> => {
+    while (cursor < targets.length) {
+      const idx = cursor
+      cursor += 1
+      const target = targets[idx]
+      if (target === undefined) break
 
-    const result = await enrichAnimeEpisodesFromAniZip(db, target.malId, {
-      createMissingEpisodes: args.createMissing,
-      forceOverwrite: args.force,
-      dryRun: args.dry,
-    })
+      const result = await enrichAnimeEpisodesFromAniZip(db, target.malId, {
+        createMissingEpisodes: args.createMissing,
+        forceOverwrite: args.force,
+        dryRun: args.dry,
+      })
 
-    const label =
-      target.title !== null
-        ? `mal_id=${target.malId} (${target.title})`
-        : `mal_id=${target.malId}`
+      completed += 1
+      const label =
+        target.title !== null
+          ? `mal_id=${target.malId} (${target.title})`
+          : `mal_id=${target.malId}`
 
-    if (result.ok) {
-      okCount += 1
-      totalUpdated += result.updatedEpisodes
-      totalInserted += result.insertedEpisodes
-      totalThumbnails += result.insertedThumbnails
-      console.log(
-        `[${i + 1}/${targets.length}] ${label}: parsed=${result.totalParsed} updated=${result.updatedEpisodes} inserted=${result.insertedEpisodes} thumbnails=${result.insertedThumbnails}`
-      )
-    } else {
-      failCount += 1
-      console.log(
-        `[${i + 1}/${targets.length}] ${label}: FAILED (${result.error ?? 'unknown error'})`
-      )
-    }
+      if (result.ok) {
+        okCount += 1
+        totalUpdated += result.updatedEpisodes
+        totalInserted += result.insertedEpisodes
+        totalThumbnails += result.insertedThumbnails
+        console.log(
+          `[${completed}/${targets.length}] ${label}: parsed=${result.totalParsed} updated=${result.updatedEpisodes} inserted=${result.insertedEpisodes} thumbnails=${result.insertedThumbnails}`
+        )
+      } else {
+        failCount += 1
+        console.log(
+          `[${completed}/${targets.length}] ${label}: FAILED (${result.error ?? 'unknown error'})`
+        )
+      }
 
-    if (i < targets.length - 1 && args.delayMs > 0) {
-      await sleep(args.delayMs)
+      if (completed % 100 === 0) {
+        const elapsedSec = Math.max(1, (Date.now() - startedAt) / 1000)
+        const rate = (completed / elapsedSec).toFixed(1)
+        console.log(
+          `[anizip-enrich] progress=${completed}/${targets.length} rate=${rate}/s ok=${okCount} failed=${failCount} updatedEps=${totalUpdated} thumbs=${totalThumbnails}`
+        )
+      }
+
+      if (args.delayMs > 0) {
+        await sleep(args.delayMs)
+      }
     }
   }
 
+  await Promise.all(Array.from({ length: workerCount }, () => runWorker()))
+
+  const totalSec = Math.max(1, (Date.now() - startedAt) / 1000)
   console.log(
-    `[anizip-enrich] summary: ok=${okCount} failed=${failCount} updatedEpisodes=${totalUpdated} insertedEpisodes=${totalInserted} insertedThumbnails=${totalThumbnails}${args.dry ? ' (dry-run)' : ''}`
+    `[anizip-enrich] summary: ok=${okCount} failed=${failCount} updatedEpisodes=${totalUpdated} insertedEpisodes=${totalInserted} insertedThumbnails=${totalThumbnails} elapsed=${totalSec.toFixed(1)}s rate=${(completed / totalSec).toFixed(1)}/s${args.dry ? ' (dry-run)' : ''}`
   )
 }
 
