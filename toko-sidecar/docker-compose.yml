@@ -1,0 +1,30 @@
+# Toko API sidecar — headless source resolver for the `tatakai` video
+# provider. Build args mirror the pins inside the Dockerfile so a
+# `docker compose build` reproduces the exact release.
+
+services:
+  toko-api:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      args:
+        TOKO_TAG: toko-v4.5.11
+        TOKO_COMMIT: bc99281f5d1ef50fc212e51c1d91fe463b434e47
+    image: toko-api:toko-v4.5.11
+    container_name: toko-api
+    environment:
+      # server.js: PORT = Number(process.env.PORT || TOKO_API_PORT || 8099)
+      PORT: "8099"
+    ports:
+      - "8099:8099"
+    restart: unless-stopped
+    healthcheck:
+      test:
+        - CMD
+        - node
+        - -e
+        - "fetch('http://127.0.0.1:'+(process.env.PORT||8099)+'/api/v3/health').then(r=>process.exit(r.ok?0:1)).catch(()=>process.exit(1))"
+      interval: 30s
+      timeout: 10s
+      start_period: 30s
+      retries: 3
