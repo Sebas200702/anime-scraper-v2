@@ -53,6 +53,7 @@
     "anilistMedia:seed-tasks": "bun src/scripts/initializeAnilistMediaTasks.ts",
     "musicMeta:seed-tasks": "bun src/scripts/initializeMusicMetaTasks.ts",
     "episodes:fill-from-mal": "bun src/scripts/fillEpisodesFromMal.ts",
+    "episodes:titles-anilist": "bun src/scripts/fillEpisodeTitlesAnilist.ts",
     "enrich:episodes:anizip": "bun src/scripts/enrichEpisodesAniZip.ts",
     "music:fix-urls": "bun src/scripts/fixAnimeThemesUrls.ts",
     "backfill:missing": "bun src/scripts/initializeMissingTasks.ts",

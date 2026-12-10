@@ -1,3 +1,4 @@
+import { EPISODE_TITLES_TARGETS } from './targets-episode-titles.js'
 import { MUSIC_CONFLICT_TARGETS } from './targets-music.js'
 import { PEOPLE_ABOUT_TARGETS } from './targets-people.js'
 import type { MissingTarget } from './types.js'
@@ -41,6 +42,7 @@ export const MISSING_TARGETS: Record<string, MissingTarget> = {
     undefined
   ),
   ...PEOPLE_ABOUT_TARGETS,
+  ...EPISODE_TITLES_TARGETS,
   ...MUSIC_CONFLICT_TARGETS,
 }
 

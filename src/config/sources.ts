@@ -22,6 +22,7 @@ const envPositiveInt = (name: string, fallback: number): number => {
 const MAL_HTML_FANOUT_ENV: Record<string, string> = {
   malPeople: 'MAL_PEOPLE_MAX_WORKERS',
   malCharacterPage: 'MAL_CHARACTER_PAGE_MAX_WORKERS',
+  malEpisodeTitles: 'MAL_EPISODE_TITLES_MAX_WORKERS',
   // MAL API v2 anime details: the default profile (20) is sized for a single
   // client id; a proxied backfill can raise it.
   mal: 'MAL_API_MAX_WORKERS',
@@ -361,6 +362,21 @@ export const SOURCES: SourceConfig[] = [
     },
   },
   {
+    name: 'malEpisodeTitles',
+    // Lista de episodios de MAL (`/anime/{id}/_/episode`, 100 por página):
+    // títulos reales (EN > romaji > JP). Preset `episode-titles-mal`.
+    maxWorkers: envPositiveInt('MAL_EPISODE_TITLES_MAX_WORKERS', 8),
+    pageBatch: 50,
+    taskBatchSize: envPositiveInt('MAL_EPISODE_TITLES_TASK_BATCH_SIZE', 200),
+    rateLimit: { perSecond: 1, perMinute: 40 },
+    tasks: {
+      episode_titles_hydration: {
+        entity: 'malEpisodeTitles',
+        needsPayload: true,
+      },
+    },
+  },
+  {
     name: 'malCharacterBios',
     // Biografías de todos los personajes de un anime en un request de la API
     // v2 (`/anime/{id}/characters?fields=biography`): ~100x menos requests que
@@ -447,6 +463,11 @@ const BACKFILL_PROFILES: Record<
     maxWorkers: 100,
     rateLimit: { perSecond: 1, perMinute: 40 },
     taskBatchSize: envPositiveInt('MAL_CHARACTER_PAGE_TASK_BATCH_SIZE', 2_000),
+  },
+  malEpisodeTitles: {
+    maxWorkers: 100,
+    rateLimit: { perSecond: 1, perMinute: 40 },
+    taskBatchSize: envPositiveInt('MAL_EPISODE_TITLES_TASK_BATCH_SIZE', 2_000),
   },
   // Las fichas de MAL son pequeñas (~1 KB): 30 en vuelo por 100 IPs.
   malManga: { maxWorkers: 200, rateLimit: { perSecond: 2, perMinute: 120 } },
@@ -642,6 +663,10 @@ export const SOURCE_HOSTS: Record<
     limits: { perSecond: 1, perMinute: 60 },
   },
   malCharacterPage: {
+    host: 'myanimelist.net',
+    limits: { perSecond: 1, perMinute: 40 },
+  },
+  malEpisodeTitles: {
     host: 'myanimelist.net',
     limits: { perSecond: 1, perMinute: 40 },
   },
