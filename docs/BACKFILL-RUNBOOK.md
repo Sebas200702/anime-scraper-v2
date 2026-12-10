@@ -93,6 +93,13 @@ bun run enrich:episodes:anizip -- --limit 30000 --concurrency 3 --delay-ms 400
 Picks anime with `Episode N` placeholder titles or empty synopsis, most popular
 first. Where ani.zip has no title the placeholder stays.
 
+Without `--force` the run is fill-only: real titles are never overwritten
+(only empty or `Episode N` ones), and `aired` is set only when NULL/blank or
+when the stored date is more than 31 days outside the anime's
+`aired_from`..`aired_to` range (a Jan 1 `aired_to` counts as the end of that
+year; NULL `aired_to` has no upper bound). `--force` overwrites any differing
+value.
+
 ## 8. Audit after
 
 Re-run step 2 into `audit-after.csv` and diff the two.

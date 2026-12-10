@@ -276,3 +276,39 @@ describe('preset episode-titles-mal', () => {
     expect(text).toMatch(/ORDER BY a\.members DESC NULLS LAST/)
   })
 })
+
+describe('preset episode-titles-mal-all', () => {
+  const target = MISSING_TARGETS['episode-titles-mal-all']!
+
+  test('is registered with the same task identity as episode-titles-mal', () => {
+    const base = MISSING_TARGETS['episode-titles-mal']!
+    expect(target).toBeDefined()
+    expect(target.source).toBe(base.source)
+    expect(target.taskType).toBe(base.taskType)
+    expect(target.entityId(21)).toBe('episode_titles_21')
+    expect(target.payload(21)).toEqual({ animeId: 21 })
+  })
+
+  test('SQL: no members filter, excludes 404 types and done/skipped tasks', () => {
+    const { sql: text } = dialect.sqlToQuery(candidatesSql(target, undefined))
+    expect(text).not.toMatch(/members >=/)
+    expect(text).toMatch(
+      /a\.type IS NULL OR a\.type NOT IN \('Movie', 'OVA', 'Special', 'Music', 'PV', 'CM'\)/
+    )
+    expect(text).toMatch(/btrim\(e\.title\) ~\* /)
+    expect(text).toMatch(
+      /NOT EXISTS \(SELECT 1 FROM ingest\.task t WHERE t\.source = 'malEpisodeTitles'.*t\.status IN \('completed', 'skipped'\)\)/
+    )
+    expect(text).toMatch(/ORDER BY a\.members DESC NULLS LAST/)
+  })
+
+  test('--list prints the preset', async () => {
+    const proc = Bun.spawn(
+      ['bun', 'src/scripts/initializeMissingTasks.ts', '--list'],
+      { stdout: 'pipe', stderr: 'pipe', env: { ...process.env } }
+    )
+    const out = await new Response(proc.stdout).text()
+    expect(out).toMatch(/^episode-titles-mal-all: /m)
+    expect(out).toMatch(/^episode-titles-mal: /m)
+  })
+})

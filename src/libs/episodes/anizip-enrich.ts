@@ -1,5 +1,6 @@
 import { eq } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
+import { anime } from '../../schemas/anime.js'
 import { episode } from '../../schemas/episode.js'
 import { episodeMedia } from '../../schemas/media.js'
 
@@ -33,9 +34,21 @@ export interface EpisodeMetadataUpdate {
   duration?: string
 }
 
+/** Anime airing range (ISO `YYYY-MM-DD...` strings or Dates), either end nullable. */
+export interface AnimeAiredRange {
+  readonly from: string | Date | null
+  readonly to: string | Date | null
+}
+
 export interface MetadataFixOptions {
   readonly forceOverwrite?: boolean
+  /** Used by non-force mode to judge whether a stored `aired` is implausible. */
+  readonly animeAired?: AnimeAiredRange
 }
+
+/** A stored episode date this far outside the anime range counts as wrong. */
+const AIRED_TOLERANCE_DAYS = 31
+const DAY_MS = 86_400_000
 
 export interface EnrichAniZipOptions {
   readonly fetchImpl?: typeof fetch
@@ -152,6 +165,49 @@ const isMissingOrPlaceholderTitle = (title: string | null): boolean => {
   return trimmed.length === 0 || PLACEHOLDER_TITLE_RE.test(trimmed)
 }
 
+const toDayMs = (value: string | Date | null | undefined): number | null => {
+  if (value === null || value === undefined) return null
+  if (value instanceof Date) {
+    return Number.isNaN(value.getTime())
+      ? null
+      : Date.UTC(
+          value.getUTCFullYear(),
+          value.getUTCMonth(),
+          value.getUTCDate()
+        )
+  }
+  if (!ISO_DATE_PREFIX_RE.test(value.trim())) return null
+  const ms = Date.parse(`${value.trim().slice(0, 10)}T00:00:00Z`)
+  return Number.isNaN(ms) ? null : ms
+}
+
+/** `aired_to` of Jan 1 means "that year" (AniList-style year-only dates). */
+const toRangeEndMs = (
+  value: string | Date | null | undefined
+): number | null => {
+  const ms = toDayMs(value)
+  if (ms === null) return null
+  const date = new Date(ms)
+  return date.getUTCMonth() === 0 && date.getUTCDate() === 1
+    ? Date.UTC(date.getUTCFullYear(), 11, 31)
+    : ms
+}
+
+const isAiredOutsideRange = (
+  stored: string,
+  range: AnimeAiredRange | undefined
+): boolean => {
+  const storedMs = toDayMs(stored)
+  if (storedMs === null) return true
+  if (range === undefined) return false
+  const fromMs = toDayMs(range.from)
+  const toMs = toRangeEndMs(range.to)
+  const tolerance = AIRED_TOLERANCE_DAYS * DAY_MS
+  if (fromMs !== null && storedMs < fromMs - tolerance) return true
+  if (toMs !== null && storedMs > toMs + tolerance) return true
+  return false
+}
+
 const isBlank = (value: string | null): boolean =>
   value === null || value.trim().length === 0
 
@@ -182,7 +238,10 @@ export const computeEpisodeUpdate = (
   if (
     incoming.aired !== null &&
     ISO_DATE_PREFIX_RE.test(incoming.aired) &&
-    (isBlank(existing.aired) || existing.aired?.trim() !== incoming.aired)
+    existing.aired?.trim() !== incoming.aired &&
+    (forceOverwrite ||
+      isBlank(existing.aired) ||
+      isAiredOutsideRange(existing.aired?.trim() ?? '', options?.animeAired))
   ) {
     patch.aired = incoming.aired
   }
@@ -293,6 +352,15 @@ export const enrichAnimeEpisodesFromAniZip = async <
     .from(episode)
     .where(eq(episode.animeId, malId))
 
+  const [animeRow] = await database
+    .select({ from: anime.airedFrom, to: anime.airedTo })
+    .from(anime)
+    .where(eq(anime.malId, malId))
+  const animeAired: AnimeAiredRange | undefined =
+    animeRow === undefined
+      ? undefined
+      : { from: animeRow.from ?? null, to: animeRow.to ?? null }
+
   const existingByNumber = new Map(existingRows.map((row) => [row.number, row]))
 
   let updatedEpisodes = 0
@@ -309,7 +377,10 @@ export const enrichAnimeEpisodesFromAniZip = async <
     const existing = existingByNumber.get(meta.number)
 
     if (existing !== undefined) {
-      const patch = computeEpisodeUpdate(existing, meta, { forceOverwrite })
+      const patch = computeEpisodeUpdate(existing, meta, {
+        forceOverwrite,
+        animeAired,
+      })
       if (Object.keys(patch).length > 0) {
         if (!dryRun) {
           await database
