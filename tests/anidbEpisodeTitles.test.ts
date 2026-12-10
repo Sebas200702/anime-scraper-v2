@@ -202,3 +202,24 @@ describe('sql, dump, args, env', () => {
     })
   })
 })
+
+describe('applyEpisodeFills', () => {
+  test('reports the UPDATE rowCount, not the number of candidate fills', async () => {
+    const { applyEpisodeFills } = await import('../src/libs/anidb/apply.js')
+    const fills = [1, 2, 3].map((number) => ({
+      animeId: 7,
+      number,
+      title: `T${number}`,
+      aired: null,
+    }))
+    let calls = 0
+    const written = await applyEpisodeFills(async () => {
+      calls++
+      return { rowCount: 1 }
+    }, fills)
+    expect(written).toBe(1)
+    expect(calls).toBe(1)
+    expect(await applyEpisodeFills(async () => ({}), fills)).toBe(0)
+    expect(await applyEpisodeFills(async () => ({ rowCount: 9 }), [])).toBe(0)
+  })
+})

@@ -1,6 +1,7 @@
 import { existsSync } from 'node:fs'
 import { readFile } from 'node:fs/promises'
 import { type SQL, sql } from 'drizzle-orm'
+import { applyEpisodeFills } from '../libs/anidb/apply.js'
 import { createAnidbCache } from '../libs/anidb/cache.js'
 import { buildMalToAnidbMap } from '../libs/anidb/dump.js'
 import { parseAnidbEpisodes } from '../libs/anidb/parse.js'
@@ -9,7 +10,6 @@ import {
   defaultFetchResponse,
 } from '../libs/anidb/source.js'
 import { PLACEHOLDER_TITLE_PATTERN } from '../libs/mal/episodeList.js'
-import { buildFillEpisodeTitlesSql } from '../repositories/malEpisodeTitles.js'
 
 /**
  * Episode titles from the AniDB HTTP API (see docs/ANIDB-EPISODE-TITLES.md).
@@ -106,7 +106,8 @@ const main = async () => {
       fromCacheOnly: args.fromCacheOnly,
     })
     let animeWithTitles = 0
-    let titles = 0
+    let parsed = 0
+    let written = 0
     for (const malId of targets) {
       const xml = await source.get(malToAnidb.get(malId) as number)
       if (source.stopReason) break
@@ -119,12 +120,13 @@ const main = async () => {
       }))
       if (fills.length === 0) continue
       animeWithTitles++
-      titles += fills.length
-      if (!args.dry) await db.execute(buildFillEpisodeTitlesSql(fills))
+      parsed += fills.length
+      if (!args.dry)
+        written += await applyEpisodeFills((q) => db.execute(q), fills)
     }
     if (source.stopReason) console.error(`STOPPED: ${source.stopReason}`)
     console.log(
-      `done: requested ${source.stats.requested}, cached ${source.stats.cached}, anime with titles ${animeWithTitles}, titles ${args.dry ? 'found' : 'written'} ${titles}${args.dry ? ' (not written)' : ''}`
+      `done: requested ${source.stats.requested}, cached ${source.stats.cached}, anime with titles ${animeWithTitles}, titles parsed ${parsed}, rows written ${written}${args.dry ? ' (dry: not written)' : ''}`
     )
   } finally {
     await closeDb()
