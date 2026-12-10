@@ -91,8 +91,16 @@ export const parseEpisodeListPage = (
       .not('.icon-episode-type-bg')
       .first()
     const japaneseNode = names.find('span.ml4').first()
-    const japanese = clean(japaneseNode.text().replace(/^\(|\)$/g, ''))
-    const romaji = clean(names.clone().children().remove().end().text())
+    let japanese = clean(japaneseNode.text().replace(/^\(|\)$/g, ''))
+    let romaji = clean(names.clone().children().remove().end().text())
+    // Live markup: no `span.ml4`, the line is `Romaji (日本語)` in one text node.
+    if (!japanese && romaji) {
+      const split = /^(.*?)\s*\(([^()]*)\)$/u.exec(romaji)
+      if (split) {
+        romaji = clean(split[1])
+        japanese = clean(split[2])
+      }
+    }
 
     rows.push({
       number,

@@ -43,6 +43,23 @@ describe('parseEpisodeListPage', () => {
     expect(rows[2]?.aired).toBeNull()
   })
 
+  test('live markup: "Romaji&nbsp;(日本語)" in one text node, no span.ml4', () => {
+    const { rows } = parseEpisodeListPage(fixture('episodes-real.html'))
+    expect(rows).toHaveLength(3)
+    expect(rows[0]).toEqual({
+      number: 1,
+      english: 'Fullmetal Alchemist',
+      romaji: 'Hagane no Renkinjutsushi',
+      japanese: '鋼の錬金術師',
+      aired: '2009-04-05',
+    })
+    expect(rows[1]).toMatchObject({
+      english: 'The First Day',
+      romaji: 'Hajimari no Hi',
+      japanese: 'はじまりの日',
+    })
+  })
+
   test('missing English: romaji and Japanese survive', () => {
     const { rows } = parseEpisodeListPage(fixture('episodes-page-2.html'))
     expect(rows[0]).toEqual({
