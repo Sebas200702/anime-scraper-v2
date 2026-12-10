@@ -3,11 +3,7 @@
   "module": "index.ts",
   "type": "module",
   "private": true,
-  "keywords": [
-    "anime",
-    "scraper",
-    "jikan"
-  ],
+  "keywords": ["anime", "scraper", "jikan"],
   "scripts": {
     "build": "tsc --project tsconfig.json && tsc-alias --project tsconfig.json ",
     "start": "bun dist/src/index.js",
@@ -54,6 +50,7 @@
     "musicMeta:seed-tasks": "bun src/scripts/initializeMusicMetaTasks.ts",
     "episodes:fill-from-mal": "bun src/scripts/fillEpisodesFromMal.ts",
     "episodes:titles-anilist": "bun src/scripts/fillEpisodeTitlesAnilist.ts",
+    "episodes:titles-anidb": "bun src/scripts/fillEpisodeTitlesAnidb.ts",
     "enrich:episodes:anizip": "bun src/scripts/enrichEpisodesAniZip.ts",
     "music:fix-urls": "bun src/scripts/fixAnimeThemesUrls.ts",
     "backfill:missing": "bun src/scripts/initializeMissingTasks.ts",
