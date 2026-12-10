@@ -1,0 +1,76 @@
+{
+ "data": [
+  {
+   "attributes": {
+    "number": 1,
+    "titles": {
+     "en_us": "Ep 1"
+    },
+    "canonicalTitle": "Ep 1",
+    "synopsis": "",
+    "length": 24,
+    "airdate": "2019-01-10"
+   }
+  },
+  {
+   "attributes": {
+    "number": 2,
+    "titles": {
+     "en_us": "Ep 2"
+    },
+    "canonicalTitle": "Ep 2",
+    "synopsis": "",
+    "length": 24,
+    "airdate": "2019-02-11"
+   }
+  },
+  {
+   "attributes": {
+    "number": 3,
+    "titles": {
+     "en_us": "Ep 3"
+    },
+    "canonicalTitle": "Ep 3",
+    "synopsis": "",
+    "length": 24,
+    "airdate": "2019-03-12"
+   }
+  },
+  {
+   "attributes": {
+    "number": 4,
+    "titles": {
+     "en_us": "Ep 4"
+    },
+    "canonicalTitle": "Ep 4",
+    "synopsis": "",
+    "length": 24,
+    "airdate": "2019-04-13"
+   }
+  },
+  {
+   "attributes": {
+    "number": 5,
+    "titles": {
+     "en_us": "Ep 5"
+    },
+    "canonicalTitle": "Ep 5",
+    "synopsis": "",
+    "length": 24,
+    "airdate": "2019-05-14"
+   }
+  },
+  {
+   "attributes": {
+    "number": 6,
+    "titles": {
+     "en_us": "Ep 6"
+    },
+    "canonicalTitle": "Ep 6",
+    "synopsis": "",
+    "length": 24,
+    "airdate": "2019-06-15"
+   }
+  }
+ ]
+}

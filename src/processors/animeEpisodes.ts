@@ -40,3 +40,41 @@ export const processAnimeEpisodes = (
   }
   return episodesResult
 }
+
+/** Margen alrededor del rango emitido del anime (días). */
+export const EPISODE_RANGE_MARGIN_DAYS = 31
+/** Mínimo de episodios con fecha para poder juzgar la lista. */
+export const MIN_DATED_EPISODES = 2
+
+const DAY_MS = 86_400_000
+
+export interface AiredRange {
+  airedFrom: Date | null
+  airedTo: Date | null
+}
+
+/**
+ * Kitsu devuelve la lista de la **temporada padre** para muchas secuelas: sus
+ * episodios traen fechas de años anteriores. Si la mayoría de los episodios con
+ * fecha cae fuera del rango emitido del anime (±31 días) la lista no es de este
+ * anime y no debe escribirse (ani.zip rellena). Devuelve la razón o `undefined`.
+ * Sin `airedFrom` no hay contra qué comparar: la lista se acepta.
+ */
+export const parentSeasonListReason = (
+  episodes: { aired?: string | null }[],
+  range: AiredRange | undefined
+): string | undefined => {
+  if (!range?.airedFrom) return undefined
+  const margin = EPISODE_RANGE_MARGIN_DAYS * DAY_MS
+  const min = range.airedFrom.getTime() - margin
+  const max = range.airedTo ? range.airedTo.getTime() + margin : Infinity
+
+  const dated = episodes
+    .map((e) => (e.aired ? Date.parse(e.aired) : Number.NaN))
+    .filter((t) => !Number.isNaN(t))
+  if (dated.length < MIN_DATED_EPISODES) return undefined
+
+  const outside = dated.filter((t) => t < min || t > max).length
+  if (outside * 2 <= dated.length) return undefined
+  return `kitsu:parent_season_list (${outside}/${dated.length} dated episodes outside the aired range ±${EPISODE_RANGE_MARGIN_DAYS}d)`
+}

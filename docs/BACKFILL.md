@@ -103,6 +103,19 @@ SCRAPER_MODE=backfill SCRAPER_MAX_WORKERS=10 bun run dev tvdbSeriesArtworks
 # anilist ya drena en oleada 1 (solo necesita mal_id del seed offline)
 ```
 
+### Marcadores de episodios desde MAL (`fillEpisodesFromMal`)
+
+```bash
+bun run episodes:fill-from-mal                                  # todos los animes con lista incompleta
+bun run episodes:fill-from-mal --mal-id 1,5,20                  # solo esos ids MAL
+bun run episodes:fill-from-mal --from-table backfill.my_ids     # solo los `anime_id` de esa tabla
+```
+
+Sin filtro conserva el comportamiento global. Con `--mal-id` y/o `--from-table`
+(se combinan con AND) tanto los marcadores `Episode N` como la normalización de
+títulos vacíos/`Episode %` se limitan a esos animes; los demás no se reescriben.
+Un valor inválido aborta con el texto de uso.
+
 ## 5b. Qué sale sin Jikan y qué queda bloqueado de verdad
 
 - **Fluye sin Jikan**: seed offline → AniList **en bulk** (1 request = 50 anime, ~500 en total) → mapping Kitsu/TVDB (1 request/anime vía `kitsu_id` del dump) → episodios → **MAL API oficial en bulk** (1 request = 500 anime, ~60 en total) → artworks TVDB → themes/música.
