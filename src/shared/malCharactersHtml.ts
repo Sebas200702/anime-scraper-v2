@@ -34,6 +34,7 @@
  * ```
  */
 import * as cheerio from 'cheerio'
+import { normalizeCastRole } from './vocabulary/index.js'
 
 export interface ParsedCharacterRow {
   /** Id de MAL del personaje (espacio de personajes, no de personas). */
@@ -59,19 +60,7 @@ export interface ParsedCharacterRow {
 /** Medio de la página de personajes: decide el prefijo de las clases. */
 export type MalCharactersMedia = 'anime' | 'manga'
 
-const CAST_ROLES = ['Main', 'Supporting', 'Background'] as const
-
-/**
- * Rol del reparto en el vocabulario de MAL (Main / Supporting / Background)
- * sin importar la capitalización; cualquier otro valor se conserva recortado.
- */
-export const normalizeCastRole = (role: string): string => {
-  const trimmed = role.trim()
-  return (
-    CAST_ROLES.find((r) => r.toLowerCase() === trimmed.toLowerCase()) ??
-    trimmed
-  )
-}
+export { normalizeCastRole }
 
 const idFromHref = (href: string | undefined, kind: string): number | null => {
   const m = href?.match(new RegExp(`/${kind}/(\\d+)`))
@@ -192,6 +181,5 @@ export const parseMalCharactersPage = (
 }
 
 /** MAL usa un GIF de interrogante para los personajes sin ficha: no es un retrato. */
-export const isRealMalImage = (
-  src: string | null | undefined
-): src is string => Boolean(src) && !/questionmark/i.test(src as string)
+export const isRealMalImage = (src: string | null | undefined): src is string =>
+  Boolean(src) && !/questionmark/i.test(src as string)

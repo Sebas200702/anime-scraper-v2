@@ -1,3 +1,4 @@
+import fs from 'node:fs'
 /**
  * Enumeración completa del catálogo de AniList (anime + manga + novelas).
  *
@@ -18,14 +19,14 @@
  * Uso: bun run anilist:enumerate [-- --from=1 --to=218700 --block=50]
  */
 import { sql } from 'drizzle-orm'
-import fs from 'node:fs'
 import { db } from '../libs/db.js'
 import { anime } from '../schemas/anime.js'
-import { animeExternalIds } from '../schemas/animeExternal.js'
 import { animeTitleSynonym } from '../schemas/anime.js'
+import { animeExternalIds } from '../schemas/animeExternal.js'
 import { manga } from '../schemas/manga.js'
-import { mangaExternalIds } from '../schemas/mangaExternal.js'
 import { mangaTitleSynonym } from '../schemas/manga.js'
+import { mangaExternalIds } from '../schemas/mangaExternal.js'
+import { normalizeMangaStatus } from '../shared/vocabulary/index.js'
 
 const CONFIG = {
   from: 1,
@@ -483,7 +484,7 @@ const main = async () => {
             title,
             titleEnglish: m.title.english,
             titleJapanese: m.title.native,
-            status: m.status,
+            status: normalizeMangaStatus(m.status),
             chapters: m.chapters,
             volumes: m.volumes,
             score: m.averageScore ? m.averageScore / 10 : null,

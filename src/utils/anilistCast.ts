@@ -1,3 +1,7 @@
+import {
+  normalizeCastRole,
+  normalizeRelationType,
+} from '../shared/vocabulary/index.js'
 import { characterNameKeys, normalizeCharacterName } from './characterName.js'
 
 /**
@@ -104,6 +108,33 @@ export function matchCastCharacters(
   return result
 }
 
+/** Fila existente que lleva un id de AniList (character_external / character). */
+export interface ExistingAnilistCharacter {
+  anilistId: number
+  characterId: number
+}
+
+/**
+ * Reconciliación antes de insertar (S6): un personaje de AniList sin pareja en
+ * el reparto del medio se busca por id externo en todo el catálogo. Gana la
+ * fila real de MAL (id menor a 1e9) sobre una sintética; sin ninguna fila se
+ * acuña el id sintético `1e9 + id de AniList`.
+ */
+export function reconcileAnilistCharacter(
+  anilistId: number,
+  existing: readonly ExistingAnilistCharacter[]
+): { characterId: number; synthetic: boolean } {
+  const real = existing
+    .filter(
+      (e) => e.anilistId === anilistId && e.characterId < ANILIST_ONLY_ID_BASE
+    )
+    .map((e) => e.characterId)
+  if (real.length > 0) {
+    return { characterId: Math.min(...real), synthetic: false }
+  }
+  return { characterId: ANILIST_ONLY_ID_BASE + anilistId, synthetic: true }
+}
+
 /**
  * Filas de `character_external` a escribir: una por personaje y cada
  * anilist_id una sola vez por lote (el índice parcial es único; un repetido va
@@ -128,51 +159,12 @@ export function planCharacterExternal(
   return out
 }
 
-const titleCase = (value: string): string => {
-  const words = value.trim().replaceAll('_', ' ').toLowerCase()
-  return words.charAt(0).toUpperCase() + words.slice(1)
-}
+/** Rol de AniList → vocabulario canónico (Main / Supporting / Background). */
+export const mapCastRole = normalizeCastRole
 
-const ROLES: Record<string, string> = {
-  MAIN: 'Main',
-  SUPPORTING: 'Supporting',
-  BACKGROUND: 'Background',
-}
-
-/** Rol de AniList → forma MAL (Main / Supporting / Background). */
-export function mapCastRole(role: string | null | undefined): string {
-  const value = (role ?? '').trim()
-  if (!value) return 'Supporting'
-  return ROLES[value.toUpperCase()] ?? titleCase(value)
-}
-
-/** Igual que `processors/anilist.ts` (strings de Jikan/MAL guardados). */
-const RELATIONS: Record<string, string> = {
-  SEQUEL: 'Sequel',
-  PREQUEL: 'Prequel',
-  PARENT: 'Parent story',
-  SIDE_STORY: 'Side story',
-  CHARACTER: 'Character',
-  SUMMARY: 'Summary',
-  ALTERNATIVE: 'Alternative setting',
-  SPIN_OFF: 'Spin-off',
-  ADAPTATION: 'Adaptation',
-  COMPILATION: 'Summary',
-  CONTAINS: 'Other',
-  OTHER: 'Other',
-  SOURCE: 'Other',
-}
-
-export function mapRelationType(
-  type: string | null | undefined,
-  mediaType: 'ANIME' | 'MANGA' = 'ANIME'
-): string {
-  const label = RELATIONS[(type ?? '').toUpperCase()] ?? 'Other'
-  // manga_relation guarda el vocabulario de MAL manga: "Side story" → "SIDE_STORY".
-  return mediaType === 'MANGA'
-    ? label.toUpperCase().replace(/[\s-]+/g, '_')
-    : label
-}
+/** Tipo de relación de AniList/MAL → vocabulario canónico (estilo MAL). */
+export const mapRelationType = (type: string | null | undefined): string =>
+  normalizeRelationType(type)
 
 /** Retrato real (no el placeholder `/default.jpg|png` de AniList). */
 export function isRealAnilistImage(

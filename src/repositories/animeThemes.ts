@@ -1,28 +1,29 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
-import { music, musicResolution, musicVersion } from '../schemas/music.js'
-import { artist } from '../schemas/artist.js'
 import { anime } from '../schemas/anime.js'
 import { animeMusic } from '../schemas/animeRelations.js'
+import { artist } from '../schemas/artist.js'
+import { music, musicResolution, musicVersion } from '../schemas/music.js'
 import { musicArtist } from '../schemas/musicRelations.js'
-import { mediaRepository } from './media.js'
+import { batchUpsert } from '../shared/batchUpsert.js'
+import { filterByExistingFk } from '../shared/fkFilter.js'
+import { chunk } from '../utils/chunk.js'
 import { unique } from '../utils/deduplicate.js'
 import { normalizeText } from '../utils/normalize.js'
-import { batchUpsert } from '../shared/batchUpsert.js'
-import { chunk } from '../utils/chunk.js'
-import { filterByExistingFk } from '../shared/fkFilter.js'
+import { mediaRepository } from './media.js'
+import { reconcileMusicTwins } from './musicTwins.js'
 
 import { resolveArtistIds } from '../shared/artistResolver.js'
 import type {
-  AnimeMusicProcessorResult,
   AnimeArtistProcessorResult,
-  NewMusic,
-  NewMusicVersion,
-  NewMusicResolution,
-  NewMusicArtist,
+  AnimeMusicProcessorResult,
   NewAnimeMusic,
   NewArtist,
   NewMedia,
+  NewMusic,
+  NewMusicArtist,
+  NewMusicResolution,
+  NewMusicVersion,
 } from '../types/index.js'
 
 export const animeThemesRepository = {
@@ -106,6 +107,26 @@ export const animeThemesRepository = {
           })
       }
       await batchUpsert(musicArtist, uMusicArtists, 2, 'music-artists', tx)
+
+      // S6: si MAL/ANN ya habían creado la canción con id reservado, se enlaza
+      // esa gemela a la fila real en vez de dejar dos filas del mismo tema.
+      const musicById = new Map(uMusics.map((m) => [m.id, m]))
+      await reconcileMusicTwins(
+        tx,
+        validAnimeMusics.flatMap((am) => {
+          const m = musicById.get(am.musicId)
+          return m
+            ? [
+                {
+                  animeId: am.animeId,
+                  id: m.id,
+                  type: m.type,
+                  title: m.title ?? null,
+                },
+              ]
+            : []
+        })
+      )
     })
 
     return uMusics.length

@@ -1,3 +1,6 @@
+import type { AniListBannerResponse, FuzzyDate } from 'types/anilistApi.js'
+import type { AniListMedia } from '../services/anilist.js'
+import { parseRelationType } from '../shared/vocabulary/index.js'
 import type {
   AnimeBannersProcessorResult,
   AnimeCatalogProcessorResult,
@@ -5,8 +8,6 @@ import type {
   NewAnimeRelatedAnime,
   NewMedia,
 } from '../types/index.js'
-import type { AniListBannerResponse, FuzzyDate } from 'types/anilistApi.js'
-import type { AniListMedia } from '../services/anilist.js'
 import type { ScrapingTask } from '../types/index.js'
 
 /** AniList → vocabulario de `anime.source` (el de Jikan, para un diff limpio). */
@@ -20,27 +21,6 @@ const SOURCE_MAP: Record<string, string> = {
   DOUJINSHI: 'Doujinshi',
   ANIME: 'Anime',
   OTHER: 'Other',
-}
-
-/**
- * AniList → `relation_type` de Jikan (el processor de jikanRelations escribe
- * los strings de Jikan tal cual). Solo relations entre anime; el resto
- * (manga fuente, personajes) no cabe en `anime_relation`.
- */
-const RELATION_MAP: Record<string, string> = {
-  SEQUEL: 'Sequel',
-  PREQUEL: 'Prequel',
-  PARENT: 'Parent story',
-  SIDE_STORY: 'Side story',
-  CHARACTER: 'Character',
-  SUMMARY: 'Summary',
-  ALTERNATIVE: 'Alternative setting',
-  SPIN_OFF: 'Spin-off',
-  ADAPTATION: 'Adaptation',
-  COMPILATION: 'Summary',
-  CONTAINS: 'Other',
-  OTHER: 'Other',
-  SOURCE: 'Other',
 }
 
 const WEEKDAYS = [
@@ -161,8 +141,7 @@ export const processAnimeBanners = (
   const animeRelations: NewAnimeRelatedAnime[] = []
   for (const edge of media.relations?.edges ?? []) {
     const node = edge?.node
-    const relationType =
-      (edge?.relationType && RELATION_MAP[edge.relationType]) ?? null
+    const relationType = parseRelationType(edge?.relationType)
     if (node?.type !== 'ANIME' || !node.idMal || !relationType) continue
     if (node.idMal === animeId) continue
     animeRelations.push({

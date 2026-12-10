@@ -1,15 +1,20 @@
 import type {
-  NewMedia,
+  JikanAnimeCharactersResponse,
+  JikanAnimeFullResponse,
+  JikanAnimeStaffResponse,
+} from 'types/jikanDetailsApi.js'
+import {
+  isSelfRelation,
+  normalizeCastRole,
+  normalizeRelationType,
+} from '../shared/vocabulary/index.js'
+import type {
   AnimeCharactersProcessorResult,
   AnimeRelationsProcessorResult,
   AnimeStaffProcessorResult,
+  NewMedia,
   ScrapingTask,
 } from '../types/index.js'
-import type {
-  JikanAnimeFullResponse,
-  JikanAnimeCharactersResponse,
-  JikanAnimeStaffResponse,
-} from 'types/jikanDetailsApi.js'
 import { mapAnime } from './jikan/animeMapper.js'
 export const processAnimeDetails = (
   rawData: JikanAnimeFullResponse,
@@ -41,11 +46,13 @@ export const processAnimeDetails = (
       producerId: producer.mal_id,
     })),
     animeRelatedAnime: animeData.relations.flatMap((relatedAnime) =>
-      relatedAnime.entry.map((entry) => ({
-        animeId: animeId,
-        relatedAnimeId: entry.mal_id,
-        relationType: relatedAnime.relation ?? 'Other',
-      }))
+      relatedAnime.entry
+        .filter((entry) => !isSelfRelation(animeId, entry.mal_id))
+        .map((entry) => ({
+          animeId: animeId,
+          relatedAnimeId: entry.mal_id,
+          relationType: normalizeRelationType(relatedAnime.relation),
+        }))
     ),
   }
   return animeRelationResult
@@ -61,7 +68,7 @@ export const processAnimeCharacters = (
     animeCharacters: data.map((item) => ({
       animeId: animeId,
       characterId: item.character.mal_id,
-      role: item.role || 'Unknown',
+      role: normalizeCastRole(item.role),
     })),
     characterVoiceActors: data.flatMap((item) =>
       (item.voice_actors || []).map((va) => ({

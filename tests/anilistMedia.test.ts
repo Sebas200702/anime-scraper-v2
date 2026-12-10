@@ -59,7 +59,7 @@ describe('processAnilistMedia', () => {
     // Solo relaciones del mismo tipo de medio, con vocabulario MAL; sin tipo
     // de nodo nulo ni auto-relación.
     expect(r.relations).toEqual([
-      { relationType: 'Alternative setting', relatedMalId: 9 },
+      { relationType: 'Alternative Setting', relatedMalId: 9 },
     ])
   })
 

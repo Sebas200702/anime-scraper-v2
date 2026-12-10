@@ -1,4 +1,9 @@
 import type { MalMangaPayload } from '../services/malManga.js'
+import {
+  isSelfRelation,
+  normalizeMangaStatus,
+  normalizeRelationType,
+} from '../shared/vocabulary/index.js'
 import type { ScrapingTask } from '../types/index.js'
 
 /**
@@ -67,7 +72,7 @@ export const processMalManga = (raw: MalMangaPayload, _task: ScrapingTask) => {
       title: node.title ?? `MAL ${mangaId}`,
       titleEnglish: node.alternative_titles?.en ?? null,
       titleJapanese: node.alternative_titles?.ja ?? null,
-      status: node.status ?? null,
+      status: normalizeMangaStatus(node.status),
       chapters: node.num_chapters ?? null,
       volumes: node.num_volumes ?? null,
       score: node.mean ?? null,
@@ -99,11 +104,13 @@ export const processMalManga = (raw: MalMangaPayload, _task: ScrapingTask) => {
       .filter((t) => t.category === 'Demographic')
       .map((t) => ({ mangaId, demographicId: t.id, name: t.name })),
     producers,
-    relations: (node.related_manga ?? []).map((rel) => ({
-      mangaId,
-      relatedMangaId: rel.node?.id ?? rel.id,
-      relationType: (rel.relation_type ?? 'OTHER').toUpperCase(),
-    })),
+    relations: (node.related_manga ?? [])
+      .map((rel) => ({
+        mangaId,
+        relatedMangaId: rel.node?.id ?? rel.id,
+        relationType: normalizeRelationType(rel.relation_type),
+      }))
+      .filter((rel) => !isSelfRelation(mangaId, rel.relatedMangaId)),
     externalLinks: (node.external_links ?? [])
       .filter((l) => Boolean(l.url))
       .map((l) => ({

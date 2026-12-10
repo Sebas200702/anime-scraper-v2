@@ -11,6 +11,10 @@ import {
   parseMalTaxonomy,
 } from '../shared/malAnimeHtml.js'
 import type { ParsedTheme } from '../shared/malAnimeHtml.js'
+import {
+  isSelfRelation,
+  normalizeRelationType,
+} from '../shared/vocabulary/index.js'
 
 /**
  * Id de pista dentro de una URL de tienda.
@@ -92,11 +96,13 @@ export const processMalCharacters = (
     })(),
     // Relaciones y compañías: solo en el HTML (la API da studios sin rol y
     // AniList no cubre todo el catálogo).
-    animeRelations: parseMalRelations(raw.html).map((r) => ({
-      animeId,
-      relationType: r.type,
-      relatedAnimeId: r.relatedMalId,
-    })),
+    animeRelations: parseMalRelations(raw.html)
+      .filter((r) => !isSelfRelation(animeId, r.relatedMalId))
+      .map((r) => ({
+        animeId,
+        relationType: normalizeRelationType(r.type),
+        relatedAnimeId: r.relatedMalId,
+      })),
     animeCompanies: parseMalCompanies(raw.html).map((c) => ({
       animeId,
       producerId: c.malId,

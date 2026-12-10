@@ -1,7 +1,11 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../../libs/db.js'
+import {
+  ANILIST_ONLY_ID_BASE,
+  type CastMember,
+  type ExistingAnilistCharacter,
+} from '../../utils/anilistCast.js'
 import { chunk } from '../../utils/chunk.js'
-import { ANILIST_ONLY_ID_BASE, type CastMember } from '../../utils/anilistCast.js'
 
 /** SQL del reparto de AniList: lectura del reparto por medio y escrituras. */
 
@@ -51,6 +55,43 @@ export const loadCasts = async (
     }
   }
   return casts
+}
+
+/**
+ * Personajes que ya llevan alguno de estos ids de AniList en cualquier parte
+ * del catálogo (`character_external.anilist_id` y el `character.anilist_id`
+ * heredado). Sirve para enlazar la fila real de MAL en vez de acuñar un
+ * gemelo sintético.
+ */
+export const findCharactersByAnilistId = async (
+  anilistIds: number[]
+): Promise<ExistingAnilistCharacter[]> => {
+  const found: ExistingAnilistCharacter[] = []
+  for (const batch of chunk([...new Set(anilistIds)], 1_000)) {
+    const ids = sql.join(
+      batch.map((id) => sql`${id}::int`),
+      sql`, `
+    )
+    const rows = (
+      await db.execute(sql`
+        SELECT ce.anilist_id, ce.character_id
+        FROM character_external ce
+        JOIN character c ON c.mal_id = ce.character_id
+        WHERE ce.anilist_id IN (${ids})
+        UNION
+        SELECT c.anilist_id, c.mal_id AS character_id
+        FROM character c
+        WHERE c.anilist_id IN (${ids})
+      `)
+    ).rows as unknown as { anilist_id: number; character_id: number }[]
+    for (const row of rows) {
+      found.push({
+        anilistId: Number(row.anilist_id),
+        characterId: Number(row.character_id),
+      })
+    }
+  }
+  return found
 }
 
 /**
