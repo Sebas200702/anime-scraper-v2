@@ -1,10 +1,11 @@
 import { CONFIG } from '../config/config.js'
 
-import { kisutTypeMapping, tvDbTypeMapping } from '../utils/typeMapping.js'
 import { fetcher } from '../libs/fetcher.js'
-import type { KitsuMappingsResponse } from '../shared/kitsuMappings.js'
+import type { MappingsPage } from '../libs/mappingReference/kitsu.js'
 import type { ProxyTarget } from '../libs/transport.js'
 import { authenticate } from '../libs/tvdb.js'
+import type { KitsuMappingsResponse } from '../shared/kitsuMappings.js'
+import { kisutTypeMapping, tvDbTypeMapping } from '../utils/typeMapping.js'
 
 export const kitsuMapping = async (
   query?: {
@@ -56,10 +57,6 @@ export const kitsuMappingsByAnimeId = async (
   kitsuId: number,
   agent?: ProxyTarget
 ) => {
-  if (!agent) {
-    throw new Error('Missing agent')
-  }
-
   const response = await fetcher<KitsuMappingsResponse>({
     url: `${CONFIG.KITSU_BASE}/anime/${kitsuId}/mappings`,
     method: 'GET',
@@ -72,6 +69,43 @@ export const kitsuMappingsByAnimeId = async (
   })
   return response
 }
+
+const KITSU_HEADERS = {
+  Accept: 'application/vnd.api+json',
+  'User-Agent': 'anime-scraper/1.0',
+}
+
+/**
+ * Cruce inverso exacto de Kitsu: MAL ids → items Kitsu (`include=item`). Hasta
+ * 20 MAL ids por request. `agent` es opcional (Kitsu no exige proxy).
+ */
+export const kitsuReverseMappings = async (
+  malIds: number[],
+  agent?: ProxyTarget
+) =>
+  fetcher<MappingsPage>({
+    url:
+      `${CONFIG.KITSU_BASE}/mappings?filter[externalSite]=myanimelist/anime` +
+      `&filter[externalId]=${malIds.join(',')}&include=item&page[limit]=20`,
+    method: 'GET',
+    headers: KITSU_HEADERS,
+    agent,
+    timeoutMs: 20_000,
+    retry: { maxAttempts: 5 },
+  })
+
+/** Una página del barrido de mappings `thetvdb/series` (con su item Kitsu). */
+export const kitsuTvdbSweepPage = async (offset: number, agent?: ProxyTarget) =>
+  fetcher<MappingsPage>({
+    url:
+      `${CONFIG.KITSU_BASE}/mappings?filter[externalSite]=thetvdb/series` +
+      `&include=item&page[limit]=20&page[offset]=${offset}`,
+    method: 'GET',
+    headers: KITSU_HEADERS,
+    agent,
+    timeoutMs: 20_000,
+    retry: { maxAttempts: 5 },
+  })
 
 export const tvdbMapping = async (
   query?: { title: string; year?: number; type?: keyof typeof tvDbTypeMapping },

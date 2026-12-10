@@ -56,7 +56,8 @@
     "enrich:episodes:anizip": "bun src/scripts/enrichEpisodesAniZip.ts",
     "music:fix-urls": "bun src/scripts/fixAnimeThemesUrls.ts",
     "backfill:missing": "bun src/scripts/initializeMissingTasks.ts",
-    "mappings:repair": "bun src/scripts/repairAnimeMappings.ts"
+    "mappings:repair": "bun src/scripts/repairAnimeMappings.ts",
+    "mapping:load-reference": "bun src/scripts/loadAnimeMappingReference.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.15.15",

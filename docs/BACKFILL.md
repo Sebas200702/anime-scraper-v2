@@ -324,3 +324,33 @@ volver a pedirlo rinde casi nada) y un legado de MAL donde 28.942 de 71.519
 tienen `anilist_id = mal_id`, un mapeo no confiable. Un lote AniList exigiría
 además un guard de coincidencia por nombre antes de escribir. Se reconsidera si
 se puebla un mapeo fiable id MAL ↔ id AniList.
+
+## 10. Referencia de mappings MAL → Kitsu/TVDB (`ingest.anime_mapping_reference`)
+
+El mapping por título guardaba el primer hit de `filter[text]` sin verificarlo
+(miles de `kitsu_id`/`tvdb_id` ajenos). La fuente de verdad ahora es una tabla
+de referencia keyed por MAL id, cargada **sin búsqueda de título** y sin
+proxies (Kitsu no es MAL):
+
+```bash
+bun run mapping:load-reference -- --dry        # cuenta, no crea ni escribe
+bun run mapping:load-reference                 # carga (upsert idempotente)
+# opciones: --limit N (tope de MAL ids al cruce inverso), --skip-tvdb,
+#           --file ruta.json (dump local), --refresh (re-descarga el dump)
+```
+
+Fuentes, en orden: (1) dump `anime-offline-database-minified.json` (manami,
+cacheado en `.cache/`); (2) cruce inverso de Kitsu
+(`/mappings?filter[externalSite]=myanimelist/anime&filter[externalId]=…`, 20 MAL
+ids por request, ≤ 3 req/s) para los MAL ids propios sin kitsu en el dump;
+(3) `tvdb_id` solo desde los mappings `thetvdb/series` de Kitsu del kitsu id
+verificado. Imprime filas del dump / de la API / con kitsu / con tvdb / con
+anilist.
+
+**Regla de verificación** (`src/libs/mappingReference/resolve.ts`): el
+mapping resuelve en orden referencia → `kitsu_id` del payload solo si sus
+mappings de Kitsu apuntan al mismo MAL id → cruce inverso por MAL id → búsqueda
+por título donde **cada hit se acepta solo si sus mappings de Kitsu vuelven al
+mismo MAL id**. El fallback TVDB exige que el candidato declare ese MAL id en
+sus `remote_ids`. Sin confirmación, `null`. `tvdb:seed-ids` solo rellena
+huecos (`COALESCE`): nunca pisa un `tvdb_id` ya guardado con un match por título.
