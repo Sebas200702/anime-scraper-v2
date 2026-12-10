@@ -11,11 +11,25 @@
 import { sql } from 'drizzle-orm'
 import { CONFIG } from './config/config.js'
 import { closeDb, db, pool } from './libs/db.js'
+import { AnimeAv1Provider } from './libs/video-providers/animeav1-provider.js'
+import {
+  AnimeGratisEsProvider,
+  AnimeGratisProvider,
+} from './libs/video-providers/animegratis-provider.js'
+import {
+  HenaojaraEsProvider,
+  HenaojaraSubLatProvider,
+} from './libs/video-providers/henaojara-provider.js'
 import { JkAnimeProvider } from './libs/video-providers/jkanime-provider.js'
+import {
+  LatanimeEsProvider,
+  LatanimeProvider,
+} from './libs/video-providers/latanime-provider.js'
 import { MiruroProvider } from './libs/video-providers/miruro-provider.js'
 import { OpenSubtitlesProvider } from './libs/video-providers/opensubtitles-provider.js'
 import { ProviderRegistry } from './libs/video-providers/registry.js'
 import { TatakaiProvider } from './libs/video-providers/tatakai-provider.js'
+import { TioAnimeProvider } from './libs/video-providers/tioanime-provider.js'
 import { taskRepository } from './repositories/tasks.js'
 import { createProviderServerHandler } from './server/providerServer.js'
 import { discoveryWarnings } from './shared/discoveryWarnings.js'
@@ -148,6 +162,14 @@ const providerRegistry = new ProviderRegistry(
       origin: CONFIG.TOKO_API_URL,
       timeoutMs: CONFIG.TOKO_TIMEOUT_MS,
     }),
+    new AnimeAv1Provider(),
+    new TioAnimeProvider(),
+    new LatanimeProvider(),
+    new LatanimeEsProvider(),
+    new HenaojaraSubLatProvider(),
+    new HenaojaraEsProvider(),
+    new AnimeGratisProvider(),
+    new AnimeGratisEsProvider(),
   ],
   db,
   [new OpenSubtitlesProvider()]
