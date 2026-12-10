@@ -238,9 +238,21 @@ export class GenericManager {
     await this.getModules()
 
     const source = this.sourceConfig?.name ?? this.source
-    const hostLimits = SOURCE_HOSTS[source] ?? {
+    const baseHostLimits = SOURCE_HOSTS[source] ?? {
       host: source,
       limits: this.sourceConfig?.rateLimit ?? { perSecond: 1, perMinute: 60 },
+    }
+    // Operator override for a one-off run (e.g. a key-scoped API called from a
+    // single IP without proxies): SCRAPER_HOST_PER_SECOND / _PER_MINUTE.
+    const perSecondOverride = Number(process.env.SCRAPER_HOST_PER_SECOND)
+    const perMinuteOverride = Number(process.env.SCRAPER_HOST_PER_MINUTE)
+    const hostLimits = {
+      ...baseHostLimits,
+      limits: {
+        ...baseHostLimits.limits,
+        ...(perSecondOverride > 0 ? { perSecond: perSecondOverride } : {}),
+        ...(perMinuteOverride > 0 ? { perMinute: perMinuteOverride } : {}),
+      },
     }
 
     const resetCount = await taskRepository.resetStaleTasks(source)
@@ -292,7 +304,12 @@ export class GenericManager {
       deadline: this.incremental.deadline,
       gate: rateGate,
       // Una fuente caída no quema el presupuesto de las demás.
-      maxConsecutiveFailures: 10,
+      // `SCRAPER_MAX_CONSECUTIVE_FAILURES` raises it for proxied backfills,
+      // where 10 transient timeouts in a row across 100 IPs are normal noise.
+      maxConsecutiveFailures:
+        Number(process.env.SCRAPER_MAX_CONSECUTIVE_FAILURES) > 0
+          ? Number(process.env.SCRAPER_MAX_CONSECUTIVE_FAILURES)
+          : 10,
       // T11: N tareas por request; el gate y el breaker cuentan el request.
       fetchBatchSize: this.sourceConfig?.fetchBatchSize,
       // Un tipo de medio por request (L21): ANIME y MANGA no se mezclan.

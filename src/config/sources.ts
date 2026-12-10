@@ -22,6 +22,9 @@ const envPositiveInt = (name: string, fallback: number): number => {
 const MAL_HTML_FANOUT_ENV: Record<string, string> = {
   malPeople: 'MAL_PEOPLE_MAX_WORKERS',
   malCharacterPage: 'MAL_CHARACTER_PAGE_MAX_WORKERS',
+  // MAL API v2 anime details: the default profile (20) is sized for a single
+  // client id; a proxied backfill can raise it.
+  mal: 'MAL_API_MAX_WORKERS',
 }
 
 export const SOURCES: SourceConfig[] = [
