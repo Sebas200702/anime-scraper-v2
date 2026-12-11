@@ -56,6 +56,17 @@
     "backfill:missing": "bun src/scripts/initializeMissingTasks.ts",
     "mappings:repair": "bun src/scripts/repairAnimeMappings.ts",
     "media:cleanup-placeholders": "bun src/scripts/cleanupPlaceholderMedia.ts",
+    "images:anilist": "bun src/scripts/images/anilist.ts",
+    "images:anidb": "bun src/scripts/images/anidb.ts",
+    "images:kitsu": "bun src/scripts/images/kitsu.ts",
+    "images:mal-galleries": "bun src/scripts/images/malGalleries.ts",
+    "images:wikidata": "bun src/scripts/images/wikidata.ts",
+    "images:anizip": "bun src/scripts/images/anizip.ts",
+    "images:mangadex": "bun src/scripts/images/mangadex.ts",
+    "images:music": "bun src/scripts/images/music.ts",
+    "images:deezer": "bun src/scripts/images/deezer.ts",
+    "music:dedupe": "bun src/scripts/music/dedupeTracks.ts",
+    "music:animethemes": "bun src/scripts/music/animethemesBackfill.ts",
     "mapping:load-reference": "bun src/scripts/loadAnimeMappingReference.ts"
   },
   "dependencies": {
