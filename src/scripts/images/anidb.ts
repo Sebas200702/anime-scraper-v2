@@ -4,6 +4,7 @@ import { createAnidbCache } from '../../libs/anidb/cache.js'
 import { buildMalToAnidbMap } from '../../libs/anidb/dump.js'
 import { defaultFetchResponse } from '../../libs/anidb/source.js'
 import { createCharacterSource } from '../../libs/images/anidb/client.js'
+import { assertWritableTarget } from '../../libs/images/anidb/db-guard.js'
 import { matchCast } from '../../libs/images/anidb/match.js'
 import { parseAnidbCharacters } from '../../libs/images/anidb/parse.js'
 
@@ -13,6 +14,11 @@ import { parseAnidbCharacters } from '../../libs/images/anidb/parse.js'
  *
  *   bun src/scripts/images/anidb.ts [--dry] [--limit N] [--from-cache-only]
  *     [--max-requests N]
+ *     [--allow-remote]
+ *
+ * Writes are refused unless DATABASE_URL points at localhost; `--allow-remote`
+ * opts in to a remote DB (e.g. production via a Tailscale forward to
+ * `anidev-db:5432`) and prints the target host (never the password).
  */
 
 const DUMP_FILE = '.cache/anime-offline-database-minified.json'
@@ -27,9 +33,6 @@ const numberFlag = (argv: string[], name: string): number | undefined => {
   return value
 }
 
-const isLocal = (url: string | undefined) =>
-  !!url && /@(127\.0\.0\.1|localhost|\[::1\])[:/]/.test(url)
-
 const main = async () => {
   const argv = process.argv.slice(2)
   const dry = argv.includes('--dry')
@@ -40,8 +43,13 @@ const main = async () => {
   const clientver = process.env.ANIDB_CLIENTVER?.trim()
   if (!fromCacheOnly && (!client || !clientver))
     throw new Error('ANIDB_CLIENT and ANIDB_CLIENTVER are required')
-  if (!dry && !isLocal(process.env.DATABASE_URL))
-    throw new Error('DATABASE_URL is not local: refusing to write')
+  if (!dry) {
+    const remoteHost = assertWritableTarget(
+      process.env.DATABASE_URL,
+      argv.includes('--allow-remote')
+    )
+    if (remoteHost) console.log(`REMOTE target: ${remoteHost}`)
+  }
   if (!existsSync(DUMP_FILE)) throw new Error(`${DUMP_FILE} is missing`)
 
   const malToAnidb = buildMalToAnidbMap(
