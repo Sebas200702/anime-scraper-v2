@@ -1,0 +1,18 @@
+<anime id="1" restricted="false">
+  <titles><title xml:lang="x-jat" type="main">Test</title></titles>
+  <characters>
+    <character id="101" type="main character in" update="2013-11-29">
+      <name>Shichijou Aria</name>
+      <picture>47813.jpg</picture>
+      <seiyuu id="162" picture="11116.jpeg">Satou Satomi</seiyuu>
+    </character>
+    <character id="102" type="secondary cast in" update="2013-11-29">
+      <name>Tom &amp; Jerry</name>
+      <picture>47817.jpg</picture>
+    </character>
+    <character id="103" type="secondary cast in" update="2013-11-29">
+      <name>No Picture</name>
+    </character>
+  </characters>
+  <episodes><episode id="1"><epno type="1">1</epno></episode></episodes>
+</anime>
