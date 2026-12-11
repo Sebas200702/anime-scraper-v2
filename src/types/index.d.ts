@@ -109,6 +109,8 @@ export interface Media {
   source: string | null
   /** Menor = se prefiere al elegir una variante del mismo `mediaType`. */
   priority: number
+  /** ISO 639-2 del arte (`eng`, `jpn`…); solo `anime_media` la guarda. */
+  language?: string | null
 }
 export type NewMedia = Omit<Media, 'id' | 'source' | 'priority'> & {
   id?: number
