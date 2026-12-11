@@ -859,6 +859,46 @@ describe('TatakaiProvider priority and broken hosts', () => {
     ])
   })
 
+  test('drops suffixed nebula-animegg-sub/-dub rows but keeps nebula-megaplay-*', async () => {
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            tokoSource({
+              source: 'nebula-animegg-sub',
+              providerKey: 'nebula-animegg-sub',
+              server: 'nebula-animegg-sub',
+              url: 'https://www.animegg.org/play/a/video.mp4',
+              sourceType: 'mp4',
+              type: 'mp4',
+            }),
+            tokoSource({
+              source: 'nebula-animegg-dub',
+              providerKey: 'nebula-animegg-dub',
+              server: 'nebula-animegg-dub',
+              url: 'https://www.animegg.org/play/b/video.mp4',
+              sourceType: 'mp4',
+              type: 'mp4',
+              isDub: true,
+            }),
+            tokoSource({
+              source: 'nebula-megaplay-sub',
+              providerKey: 'nebula-megaplay-sub',
+              server: 'nebula-megaplay-sub',
+              url: 'https://eu-cdn.example.com/megaplay.m3u8',
+            }),
+          ],
+        }),
+    })
+    const result = await new TatakaiProvider({ fetchImpl }).resolveEpisode({
+      anilistId: 7,
+      episodeNumber: 1,
+    })
+    expect(result.sources.map((source) => source.src)).toEqual([
+      'https://eu-cdn.example.com/megaplay.m3u8',
+    ])
+  })
+
   test('returns no source when nebula-animegg is the only candidate', async () => {
     const { fetchImpl } = createMockFetch({
       [sourcesUrl]: () =>

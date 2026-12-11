@@ -55,7 +55,11 @@ export const DEFAULT_TOKO_TIMEOUT_MS = 180_000
  */
 export const TATAKAI_PRIORITY = 70
 
-/** Toko upstreams whose mp4 links never play; rows from them are discarded. */
+/**
+ * Toko upstreams whose mp4 links never play; rows from them are discarded.
+ * Matched as a slug prefix on a `-` boundary because Toko appends the audio
+ * track (`nebula-animegg-sub`, `nebula-animegg-dub`).
+ */
 const BROKEN_TOKO_SOURCES: ReadonlySet<string> = new Set(['nebula-animegg'])
 
 /** Headers forwarded to the player; everything else (Cookie, auth, …) is dropped. */
@@ -177,9 +181,16 @@ const refererCandidatesOf = (row: TokoRow): readonly string[] | undefined => {
 const slugOf = (value: string | null): string =>
   (value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
 
+const isBrokenSlug = (slug: string): boolean => {
+  for (const broken of BROKEN_TOKO_SOURCES) {
+    if (slug === broken || slug.startsWith(`${broken}-`)) return true
+  }
+  return false
+}
+
 const isBrokenSource = (row: TokoRow): boolean =>
   [row.source, row.providerKey, row.providerName, row.server].some((value) =>
-    BROKEN_TOKO_SOURCES.has(slugOf(asString(value)))
+    isBrokenSlug(slugOf(asString(value)))
   )
 
 const subtitleTracksOf = (row: TokoRow): NormalizedSubtitleTrack[] => {
