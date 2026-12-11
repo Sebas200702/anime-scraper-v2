@@ -4,7 +4,9 @@ import {
   processAnimeEpisodes,
 } from '../src/processors/animeEpisodes.js'
 import type { ScrapingTask } from '../src/types/index.js'
-import parentList from './fixtures/kitsu-episodes-guard/parent-season-list.json'
+import parentList from './fixtures/kitsu-episodes-guard/parent-season-list.json' with {
+  type: 'json',
+}
 
 const range = {
   airedFrom: new Date('2020-10-05'),

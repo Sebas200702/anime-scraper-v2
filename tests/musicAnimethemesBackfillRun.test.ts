@@ -8,8 +8,12 @@ import type {
   StoredState,
   TrackRow,
 } from '../src/libs/music/animethemesBackfill/types.js'
-import batch from './fixtures/music/animethemes/batch.json'
-import gql from './fixtures/music/animethemes/graphql.json'
+import batch from './fixtures/music/animethemes/batch.json' with {
+  type: 'json',
+}
+import gql from './fixtures/music/animethemes/graphql.json' with {
+  type: 'json',
+}
 
 const memoryStore = () => {
   const data = new Map<string, unknown>()
@@ -165,7 +169,7 @@ describe('runBackfill', () => {
   }
   const processed = {
     has: () => false,
-    add: () => {},
+    add: () => undefined,
     size: () => 0,
     save: async () => {},
   }

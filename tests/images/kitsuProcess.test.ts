@@ -10,10 +10,18 @@ import {
 import type { KitsuSink } from '../../src/libs/images/kitsu/sink.js'
 import { emptyStats } from '../../src/libs/images/kitsu/types.js'
 import type { NewMedia } from '../../src/types/index.js'
-import anime from '../fixtures/images/kitsu/anime-batch.json'
-import characters from '../fixtures/images/kitsu/characters-page.json'
-import manga from '../fixtures/images/kitsu/manga-mappings.json'
-import people from '../fixtures/images/kitsu/people-mappings.json'
+import anime from '../fixtures/images/kitsu/anime-batch.json' with {
+  type: 'json',
+}
+import characters from '../fixtures/images/kitsu/characters-page.json' with {
+  type: 'json',
+}
+import manga from '../fixtures/images/kitsu/manga-mappings.json' with {
+  type: 'json',
+}
+import people from '../fixtures/images/kitsu/people-mappings.json' with {
+  type: 'json',
+}
 
 const PLACEHOLDER_SIZE = 30_953
 

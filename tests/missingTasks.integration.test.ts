@@ -37,6 +37,7 @@ const entity = (id: number) => `mal_details_${id}`
 
 const target = (name: keyof typeof MISSING_TARGETS) => {
   const base = MISSING_TARGETS[name]
+  if (!base) throw new Error(`unknown missing target: ${name}`)
   const scope = `a.mal_id BETWEEN 990901 AND 990989`
   return {
     ...base,

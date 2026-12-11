@@ -6,9 +6,15 @@ import {
 } from '../src/libs/mappingReference/kitsu.js'
 import { type LoadDeps, runLoad } from '../src/libs/mappingReference/load.js'
 import type { ReferenceRow } from '../src/libs/mappingReference/types.js'
-import dump from './fixtures/mapping-reference/dump-small.json'
-import reverse from './fixtures/mapping-reference/kitsu-reverse.json'
-import sweep from './fixtures/mapping-reference/kitsu-tvdb-sweep.json'
+import dump from './fixtures/mapping-reference/dump-small.json' with {
+  type: 'json',
+}
+import reverse from './fixtures/mapping-reference/kitsu-reverse.json' with {
+  type: 'json',
+}
+import sweep from './fixtures/mapping-reference/kitsu-tvdb-sweep.json' with {
+  type: 'json',
+}
 
 describe('parseDumpReference', () => {
   const { rows, duplicates, skipped } = parseDumpReference(dump)

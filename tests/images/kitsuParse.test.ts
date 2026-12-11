@@ -5,10 +5,18 @@ import {
   parseMangaMappings,
   parsePeopleMappings,
 } from '../../src/libs/images/kitsu/parse.js'
-import anime from '../fixtures/images/kitsu/anime-batch.json'
-import characters from '../fixtures/images/kitsu/characters-page.json'
-import manga from '../fixtures/images/kitsu/manga-mappings.json'
-import people from '../fixtures/images/kitsu/people-mappings.json'
+import anime from '../fixtures/images/kitsu/anime-batch.json' with {
+  type: 'json',
+}
+import characters from '../fixtures/images/kitsu/characters-page.json' with {
+  type: 'json',
+}
+import manga from '../fixtures/images/kitsu/manga-mappings.json' with {
+  type: 'json',
+}
+import people from '../fixtures/images/kitsu/people-mappings.json' with {
+  type: 'json',
+}
 
 describe('kitsu parsing', () => {
   test('anime batch: poster original + banner large per kitsu id', () => {

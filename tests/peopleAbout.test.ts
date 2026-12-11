@@ -54,8 +54,8 @@ describe('processMalCharacterPage: about del personaje (S5)', () => {
       { html: fixture('character.html'), characterId: 5 },
       task
     )
-    expect(result.characterId).toBe(5)
-    expect(result.about).toBe(
+    expect(result?.characterId).toBe(5)
+    expect(result?.about).toBe(
       `Birthdate: June 26, 2044\nHeight: 185 cm (6' 1")\n\nExample Hero is a tall bounty hunter born on Mars.\n\nHe often says "whatever happens, happens".`
     )
   })
@@ -65,7 +65,7 @@ describe('processMalCharacterPage: about del personaje (S5)', () => {
       { html: fixture('character-empty.html'), characterId: 5 },
       task
     )
-    expect(result.about).toBeNull()
+    expect(result?.about).toBeNull()
   })
 })
 

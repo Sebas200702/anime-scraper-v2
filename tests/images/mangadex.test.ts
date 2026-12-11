@@ -184,7 +184,8 @@ describe('mangadex transient failures', () => {
     } satisfies MangaMediaWriter,
     processed: {
       has: () => false,
-      add: () => {},
+      add: () => undefined,
+      size: () => 0,
       save: async () => {},
     },
     dry: true,

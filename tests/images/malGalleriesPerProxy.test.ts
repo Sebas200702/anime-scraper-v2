@@ -84,8 +84,9 @@ describe('ProxyPacer: N in flight per proxy', () => {
       await pacer.acquire()
       starts.push(clock.now())
     }
-    expect(starts[1] - starts[0]).toBeGreaterThanOrEqual(1000)
-    expect(starts[2] - starts[1]).toBeGreaterThanOrEqual(1000)
+    const [s0, s1, s2] = starts as [number, number, number]
+    expect(s1 - s0).toBeGreaterThanOrEqual(1000)
+    expect(s2 - s1).toBeGreaterThanOrEqual(1000)
   })
 
   test('a retired proxy hands out nothing, and an empty pool returns null (never direct)', async () => {

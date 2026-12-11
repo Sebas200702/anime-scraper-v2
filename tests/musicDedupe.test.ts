@@ -60,14 +60,14 @@ describe('buildGroups', () => {
       track({ id: 2, title: 'Xx', animeIds: [20] }),
     ])
     expect(groups).toHaveLength(1)
-    expect(groups[0].kind).toBe('cross-anime')
+    expect(groups[0]?.kind).toBe('cross-anime')
   })
   test('same anime is classified same-anime', () => {
     const { groups } = buildGroups([
       track({ id: 1, animeIds: [10] }),
       track({ id: 2, animeIds: [10] }),
     ])
-    expect(groups[0].kind).toBe('same-anime')
+    expect(groups[0]?.kind).toBe('same-anime')
   })
   test('never groups OP with ED', () => {
     const { groups } = buildGroups([
@@ -82,7 +82,7 @@ describe('buildGroups', () => {
     const c = track({ id: 3, artists: ['Zed'] })
     const { groups } = buildGroups([a, b, c])
     expect(groups).toHaveLength(1)
-    expect(groups[0].tracks.map((t) => t.id)).toEqual([1, 2])
+    expect(groups[0]?.tracks.map((t) => t.id)).toEqual([1, 2])
   })
   test('skips short keys and tracks without artist', () => {
     const { groups } = buildGroups([
@@ -100,7 +100,7 @@ describe('buildGroups', () => {
     const { groups, suspicious } = buildGroups(many)
     expect(groups).toHaveLength(0)
     expect(suspicious).toHaveLength(1)
-    expect(suspicious[0].tracks).toHaveLength(MAX_GROUP_SIZE + 1)
+    expect(suspicious[0]?.tracks).toHaveLength(MAX_GROUP_SIZE + 1)
   })
 })
 

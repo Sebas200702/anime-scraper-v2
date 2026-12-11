@@ -99,9 +99,11 @@ describe.skipIf(!RUN)('about de staff y personajes: fill-only', () => {
     await db.execute(
       sql`UPDATE character SET about = NULL WHERE mal_id = ${C_NULL}`
     )
+    const base = MISSING_TARGETS['character-about-missing']
+    if (!base) throw new Error('missing preset: character-about-missing')
     const target = {
-      ...MISSING_TARGETS['character-about-missing'],
-      whereSql: `c.mal_id BETWEEN 990921 AND 1000990923 AND (${MISSING_TARGETS['character-about-missing'].whereSql})`,
+      ...base,
+      whereSql: `c.mal_id BETWEEN 990921 AND 1000990923 AND (${base.whereSql})`,
     }
     const result = await enqueueMissing(target, { dry: true })
     expect(result.matched).toBe(1)
@@ -109,6 +111,7 @@ describe.skipIf(!RUN)('about de staff y personajes: fill-only', () => {
 
   test('preset de staff: más popular primero y encola con la identidad de malPeople', async () => {
     const base = MISSING_TARGETS['staff-about-missing']
+    if (!base) throw new Error('missing preset: staff-about-missing')
     const target = {
       ...base,
       whereSql: `s.mal_id BETWEEN 990914 AND 990915 AND (${base.whereSql})`,

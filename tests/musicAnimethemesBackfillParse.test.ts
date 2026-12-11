@@ -1,6 +1,8 @@
 import { describe, expect, test } from 'bun:test'
 import { parseAnimeThemesResponse } from '../src/libs/music/animethemesBackfill/parse.js'
-import batch from './fixtures/music/animethemes/batch.json'
+import batch from './fixtures/music/animethemes/batch.json' with {
+  type: 'json',
+}
 
 describe('parseAnimeThemesResponse', () => {
   const parsed = parseAnimeThemesResponse(batch)

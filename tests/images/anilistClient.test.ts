@@ -91,7 +91,6 @@ describe('AnilistClient', () => {
     const clock = fakeClock()
     const calls: string[] = []
     const pool = new PacedProxyPool(['p1', 'p2', 'p3'], {
-      minIntervalMs: 0,
       ...clock,
     })
     const client = new AnilistClient({
