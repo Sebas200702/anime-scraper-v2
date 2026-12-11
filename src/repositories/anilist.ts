@@ -1,13 +1,10 @@
 import { eq, inArray } from 'drizzle-orm'
 import { db } from '../libs/db.js'
+import type { AnimeBannersResult } from '../processors/anilist.js'
 import { anime } from '../schemas/anime.js'
 import { animeRelatedAnime } from '../schemas/animeRelations.js'
 import { batchUpsert } from '../shared/batchUpsert.js'
 import { filterByExistingFk } from '../shared/fkFilter.js'
-import { mediaRepository } from './media.js'
-import { unique } from '../utils/deduplicate.js'
-import { fillOnlySet } from '../utils/fillOnly.js'
-import { chunk, MAX_PARAMS_PER_STATEMENT } from '../utils/chunk.js'
 import type {
   AnimeBannersProcessorResult,
   AnimeCatalogProcessorResult,
@@ -15,6 +12,11 @@ import type {
   NewAnimeRelatedAnime,
   NewMedia,
 } from '../types/index.js'
+import { MAX_PARAMS_PER_STATEMENT, chunk } from '../utils/chunk.js'
+import { unique } from '../utils/deduplicate.js'
+import { fillOnlySet } from '../utils/fillOnly.js'
+import { type AnilistLink, applyAnilistLinks } from './anilistIdLink.js'
+import { mediaRepository } from './media.js'
 
 const patchColumns = (patch: AnimePatch): Record<string, unknown> => {
   const cols: Record<string, unknown> = {}
@@ -73,15 +75,15 @@ export const anilistRepository = {
     return await this.saveAnimeBanners(filtered)
   },
 
-  async saveAnimeBanners(
-    results: AnimeBannersProcessorResult[]
-  ): Promise<number> {
+  async saveAnimeBanners(results: AnimeBannersResult[]): Promise<number> {
+    const links: AnilistLink[] = []
     const banners: NewMedia[] = []
     const relations: NewAnimeRelatedAnime[] = []
     let patched = 0
     for (const result of results) {
       if (result?.animeMedias) banners.push(...result.animeMedias)
       if (result?.animeRelations) relations.push(...result.animeRelations)
+      if (result?.anilistLink) links.push(result.anilistLink)
       // Parche disperso y solo-relleno: columnas presentes (nunca nulls) y
       // solo donde el anime aún está vacío (MAL manda sobre AniList).
       if (result?.animePatch) {
@@ -115,10 +117,12 @@ export const anilistRepository = {
       false
     )
 
+    const linked = await applyAnilistLinks(links)
+
     const [saved, relSaved] = await Promise.all([
       mediaRepository.saveMedia(uniqueBanners, 'anilist'),
       batchUpsert(animeRelatedAnime, validRelations, 3, 'anime-relations'),
     ])
-    return saved + patched + relSaved
+    return saved + patched + relSaved + linked
   },
 }

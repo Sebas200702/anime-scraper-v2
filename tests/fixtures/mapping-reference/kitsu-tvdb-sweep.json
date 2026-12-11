@@ -1,0 +1,8 @@
+{
+  "data": [
+    { "id": "10", "type": "mappings", "attributes": { "externalSite": "thetvdb/series", "externalId": "78857" }, "relationships": { "item": { "data": { "type": "anime", "id": "11" } } } },
+    { "id": "11", "type": "mappings", "attributes": { "externalSite": "thetvdb/series", "externalId": "bad" }, "relationships": { "item": { "data": { "type": "anime", "id": "12" } } } },
+    { "id": "12", "type": "mappings", "attributes": { "externalSite": "thetvdb/series", "externalId": "5" }, "relationships": { "item": { "data": { "type": "manga", "id": "13" } } } }
+  ],
+  "meta": { "count": 3 }
+}

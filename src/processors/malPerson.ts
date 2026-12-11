@@ -1,4 +1,5 @@
-import { fullSizeImage, type MalPersonPayload } from '../services/malPerson.js'
+import { type MalPersonPayload, fullSizeImage } from '../services/malPerson.js'
+import { isRealImageUrl } from '../shared/imagePlaceholders.js'
 import type { ScrapingTask } from '../types/index.js'
 
 /**
@@ -24,7 +25,9 @@ export const processMalPerson = (
     nativeName: person.nativeName,
     about: person.about,
     birthday: person.birthday,
-    imageUrl: fullSizeImage(person.imageUrl),
+    imageUrl: ((url) => (isRealImageUrl(url) ? url : null))(
+      fullSizeImage(person.imageUrl)
+    ),
     alternativeNames: person.alternativeNames.filter(
       (n) => typeof n === 'string' && n.trim().length > 0 && n !== name
     ),

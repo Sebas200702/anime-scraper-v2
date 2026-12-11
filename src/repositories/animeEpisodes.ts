@@ -1,15 +1,21 @@
 import { sql } from 'drizzle-orm'
-import { episode } from './../schemas/episode.js'
+import { inArray } from 'drizzle-orm'
+import { db } from '../libs/db.js'
+import {
+  type AiredRange,
+  parentSeasonListReason,
+} from '../processors/animeEpisodes.js'
+import { anime } from '../schemas/anime.js'
+import { batchUpsert } from '../shared/batchUpsert.js'
 import type {
   EpisodeProcessorResult,
   NewEpisode,
   NewMedia,
 } from '../types/index.js'
-import { db } from '../libs/db.js'
-import { mediaRepository } from './media.js'
-import { chunk, MAX_PARAMS_PER_STATEMENT } from '../utils/chunk.js'
+import { MAX_PARAMS_PER_STATEMENT, chunk } from '../utils/chunk.js'
 import { unique } from '../utils/deduplicate.js'
-import { batchUpsert } from '../shared/batchUpsert.js'
+import { episode } from './../schemas/episode.js'
+import { mediaRepository } from './media.js'
 
 /** Par (anime, número) → id surrogate del episodio en la DB. */
 const resolveEpisodeIds = async (
@@ -35,6 +41,47 @@ const resolveEpisodeIds = async (
     }
   }
   return ids
+}
+
+/** Rango emitido por `anime.mal_id` (el `anime_id` de `episode`). */
+const loadAiredRanges = async (
+  animeIds: number[]
+): Promise<Map<number, AiredRange>> => {
+  const ranges = new Map<number, AiredRange>()
+  for (const batch of chunk(animeIds, MAX_PARAMS_PER_STATEMENT)) {
+    const rows = await db
+      .select({
+        malId: anime.malId,
+        airedFrom: anime.airedFrom,
+        airedTo: anime.airedTo,
+      })
+      .from(anime)
+      .where(inArray(anime.malId, batch))
+    for (const row of rows) ranges.set(row.malId, row)
+  }
+  return ranges
+}
+
+/**
+ * Descarta las listas de la temporada padre (ver `parentSeasonListReason`). La
+ * tarea termina `completed` sin escribir: ani.zip rellena esos episodios.
+ */
+const dropParentSeasonLists = async (
+  results: EpisodeProcessorResult[]
+): Promise<EpisodeProcessorResult[]> => {
+  const animeIds = [
+    ...new Set(results.flatMap((r) => r.episodes.map((e) => e.animeId))),
+  ]
+  if (animeIds.length === 0) return results
+  const ranges = await loadAiredRanges(animeIds)
+  return results.filter((result) => {
+    const animeId = result.episodes[0]?.animeId
+    if (animeId === undefined) return true
+    const reason = parentSeasonListReason(result.episodes, ranges.get(animeId))
+    if (reason)
+      console.warn(`anime ${animeId}: lista Kitsu rechazada, ${reason}`)
+    return !reason
+  })
 }
 
 export const animeEpisodesRepository = {
@@ -103,7 +150,8 @@ export const animeEpisodesRepository = {
   ): Promise<number> {
     const episodes: NewEpisode[] = []
     const episodeMedia: { animeId: number; number: number; src: string }[] = []
-    for (const result of animeEpisodeResults) {
+    const accepted = await dropParentSeasonLists(animeEpisodeResults)
+    for (const result of accepted) {
       episodes.push(...result.episodes)
       if (result.episodeMedia) episodeMedia.push(...result.episodeMedia)
     }

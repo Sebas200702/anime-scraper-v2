@@ -1,9 +1,9 @@
+import { normalizeMediaType } from '../shared/mediaType.js'
 import type {
   ArtworksProcessorResult,
   NewMedia,
   ScrapingTask,
 } from '../types/index.js'
-import { normalizeMediaType } from '../shared/mediaType.js'
 import { artworksTypes } from '../types/tvdbArtworks.js'
 import type { TvdbMovieResponse } from '../types/tvdbMoviesApi.js'
 import type { TvdbSeriesResponse } from '../types/tvdbSeriesApi.js'
@@ -39,6 +39,7 @@ export function processTvdbSeriesArtworks(
       mediaType,
       src: artwork.image,
       size: 'default',
+      language: artwork.language || null,
     })
   }
 

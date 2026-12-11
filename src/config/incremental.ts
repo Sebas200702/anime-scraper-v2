@@ -37,6 +37,8 @@ export const INCREMENTAL_GROUPS: Record<'hot' | 'slow', string[]> = {
     'musicMeta',
     'ann',
     'malPeople',
+    'malCharacterPage', // biografía de personajes (MAL HTML, preset character-about-missing)
+    'malEpisodeTitles',
     'malProducer',
     'animeMapping',
   ],

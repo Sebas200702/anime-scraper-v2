@@ -1,10 +1,11 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
-import { music } from '../schemas/music.js'
+import type { MusicMetaProcessorResult } from '../processors/musicMeta.js'
 import { musicMedia } from '../schemas/media.js'
+import { music } from '../schemas/music.js'
+import { isRealImageUrl } from '../shared/imagePlaceholders.js'
 import { chunk } from '../utils/chunk.js'
 import { unique } from '../utils/deduplicate.js'
-import type { MusicMetaProcessorResult } from '../processors/musicMeta.js'
 
 /**
  * Guarda los metadatos de las canciones (álbum, duración, fecha y portada).
@@ -38,11 +39,13 @@ export const musicMetaRepository = {
     // La portada de la canción.
     const covers = unique(
       results.flatMap((r) =>
-        r.covers.map((c) => ({
-          musicId: r.musicId,
-          src: c.src,
-          size: c.size,
-        }))
+        r.covers
+          .filter((c) => isRealImageUrl(c.src))
+          .map((c) => ({
+            musicId: r.musicId,
+            src: c.src,
+            size: c.size,
+          }))
       ),
       (c) => `${c.musicId}:${c.src}`
     )

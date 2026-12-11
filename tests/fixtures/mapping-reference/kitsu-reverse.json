@@ -1,0 +1,10 @@
+{
+  "data": [
+    { "id": "1", "type": "mappings", "attributes": { "externalSite": "myanimelist/anime", "externalId": "21" }, "relationships": { "item": { "data": { "type": "anime", "id": "12" } } } },
+    { "id": "2", "type": "mappings", "attributes": { "externalSite": "myanimelist/anime", "externalId": "20" }, "relationships": { "item": { "data": { "type": "anime", "id": "11" } } } },
+    { "id": "3", "type": "mappings", "attributes": { "externalSite": "myanimelist/anime", "externalId": "99" }, "relationships": { "item": { "data": { "type": "manga", "id": "500" } } } },
+    { "id": "4", "type": "mappings", "attributes": { "externalSite": "myanimelist/anime", "externalId": "50" }, "relationships": { "item": { "data": { "type": "anime", "id": "60" } } } },
+    { "id": "5", "type": "mappings", "attributes": { "externalSite": "myanimelist/anime", "externalId": "50" }, "relationships": { "item": { "data": { "type": "anime", "id": "61" } } } }
+  ],
+  "meta": { "count": 5 }
+}

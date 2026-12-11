@@ -155,11 +155,11 @@ describe('computeEpisodeUpdate and needsMetadataFix', () => {
     image: 'https://image.tmdb.org/t/p/original/1179.jpg',
   }
 
-  test('fills empty or generic placeholder titles, null synopsis, duration, and fixes drifted aired date', () => {
+  test('fills empty or generic placeholder titles, null synopsis, duration and aired', () => {
     const existingEmpty = {
       title: '   ',
       synopsis: null,
-      aired: '2013-06-09',
+      aired: null,
       duration: null,
     }
     expect(needsMetadataFix(existingEmpty, incoming)).toBe(true)
@@ -190,10 +190,8 @@ describe('computeEpisodeUpdate and needsMetadataFix', () => {
       duration: '23 min',
     }
 
-    // Without forceOverwrite: only drifted aired date is fixed
-    expect(computeEpisodeUpdate(existingValid, incoming)).toEqual({
-      aired: '2026-09-20',
-    })
+    // Without forceOverwrite: nothing is touched (aired is fill-only)
+    expect(computeEpisodeUpdate(existingValid, incoming)).toEqual({})
 
     // With forceOverwrite: all non-null incoming fields overwrite
     expect(
@@ -215,6 +213,138 @@ describe('computeEpisodeUpdate and needsMetadataFix', () => {
     }
     expect(needsMetadataFix(upToDate, incoming)).toBe(false)
     expect(computeEpisodeUpdate(upToDate, incoming)).toEqual({})
+  })
+})
+
+describe('computeEpisodeUpdate aired (fill-only)', () => {
+  const incoming: AniZipEpisodeMeta = {
+    number: 1,
+    title: null,
+    synopsis: null,
+    aired: '2026-09-20',
+    duration: null,
+    image: null,
+  }
+  const existing = (aired: string | null) => ({
+    title: 'Real Title',
+    synopsis: 'x',
+    aired,
+    duration: '24 min',
+  })
+  const range = (from: string | null, to: string | null) => ({
+    animeAired: { from, to },
+  })
+
+  test('fills NULL or blank aired', () => {
+    expect(computeEpisodeUpdate(existing(null), incoming)).toEqual({
+      aired: '2026-09-20',
+    })
+    expect(computeEpisodeUpdate(existing('  '), incoming)).toEqual({
+      aired: '2026-09-20',
+    })
+  })
+
+  test('keeps a stored date that differs but is inside the range', () => {
+    expect(
+      computeEpisodeUpdate(
+        existing('2026-09-13'),
+        incoming,
+        range('2026-07-01', '2026-12-25')
+      )
+    ).toEqual({})
+  })
+
+  test('keeps a stored date within 31 days outside the range', () => {
+    expect(
+      computeEpisodeUpdate(
+        existing('2026-06-01'),
+        incoming,
+        range('2026-07-01', '2026-12-25')
+      )
+    ).toEqual({})
+    expect(
+      computeEpisodeUpdate(
+        existing('2027-01-25'),
+        incoming,
+        range('2026-07-01', '2026-12-25')
+      )
+    ).toEqual({})
+  })
+
+  test('replaces a stored date more than 31 days before aired_from', () => {
+    expect(
+      computeEpisodeUpdate(
+        existing('2026-05-29'),
+        incoming,
+        range('2026-07-01', '2026-12-25')
+      )
+    ).toEqual({ aired: '2026-09-20' })
+  })
+
+  test('replaces a stored date more than 31 days after aired_to', () => {
+    expect(
+      computeEpisodeUpdate(
+        existing('2027-01-27'),
+        incoming,
+        range('2026-07-01', '2026-12-25')
+      )
+    ).toEqual({ aired: '2026-09-20' })
+  })
+
+  test('Jan 1 aired_to counts as the end of that year', () => {
+    // 2026-12-31 is inside; 2027-01-31 is exactly 31 days after -> kept
+    expect(
+      computeEpisodeUpdate(
+        existing('2027-01-30'),
+        incoming,
+        range('2026-01-01', '2026-01-01')
+      )
+    ).toEqual({})
+    expect(
+      computeEpisodeUpdate(
+        existing('2027-02-05'),
+        incoming,
+        range('2026-01-01', '2026-01-01')
+      )
+    ).toEqual({ aired: '2026-09-20' })
+  })
+
+  test('NULL aired_to has no upper bound', () => {
+    expect(
+      computeEpisodeUpdate(
+        existing('2031-01-01'),
+        incoming,
+        range('2026-07-01', null)
+      )
+    ).toEqual({})
+  })
+
+  test('no range info keeps a stored date', () => {
+    expect(computeEpisodeUpdate(existing('2013-06-09'), incoming)).toEqual({})
+  })
+
+  test('forceOverwrite still overwrites any differing date', () => {
+    expect(
+      computeEpisodeUpdate(existing('2026-09-13'), incoming, {
+        forceOverwrite: true,
+        ...range('2026-07-01', '2026-12-25'),
+      })
+    ).toEqual({ aired: '2026-09-20' })
+  })
+
+  test('non-force never overwrites a real title; placeholder/empty is filled', () => {
+    const withTitle = { ...incoming, title: 'New' }
+    expect(
+      computeEpisodeUpdate(
+        { ...existing(null), title: 'Real Title' },
+        withTitle
+      )
+    ).toEqual({ aired: '2026-09-20' })
+    for (const title of ['Episode 7', '', '  ']) {
+      expect(
+        computeEpisodeUpdate({ ...existing('2026-09-20'), title }, withTitle)
+      ).toEqual({ title: 'New' })
+    }
   })
 })
 
@@ -261,26 +391,29 @@ describe('enrichAnimeEpisodesFromAniZip', () => {
     let nextEpisodeId = 200
 
     const mockDb = {
-      select: () => ({
+      select: (fields: Record<string, unknown>) => ({
         from: () => ({
-          where: async () => [
-            {
-              id: 101,
-              number: 1,
-              title: 'Episode 1',
-              synopsis: null,
-              aired: '2013-06-09',
-              duration: null,
-            },
-            {
-              id: 102,
-              number: 2,
-              title: 'Already Good',
-              synopsis: 'Existing synopsis',
-              aired: '2026-09-27',
-              duration: '24 min',
-            },
-          ],
+          where: async () =>
+            'from' in fields
+              ? [{ from: new Date('2026-07-01'), to: new Date('2026-12-25') }]
+              : [
+                  {
+                    id: 101,
+                    number: 1,
+                    title: 'Episode 1',
+                    synopsis: null,
+                    aired: '2013-06-09',
+                    duration: null,
+                  },
+                  {
+                    id: 102,
+                    number: 2,
+                    title: 'Already Good',
+                    synopsis: 'Existing synopsis',
+                    aired: '2026-09-27',
+                    duration: '24 min',
+                  },
+                ],
         }),
       }),
       update: () => ({

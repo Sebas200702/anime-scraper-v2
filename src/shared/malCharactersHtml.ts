@@ -34,6 +34,7 @@
  * ```
  */
 import * as cheerio from 'cheerio'
+import { isRealImageUrl } from './imagePlaceholders.js'
 import { normalizeCastRole } from './vocabulary/index.js'
 
 export interface ParsedCharacterRow {
@@ -180,6 +181,6 @@ export const parseMalCharactersPage = (
   return characters
 }
 
-/** MAL usa un GIF de interrogante para los personajes sin ficha: no es un retrato. */
+/** Retrato real: MAL usa un interrogante y el logo del sitio como placeholders. */
 export const isRealMalImage = (src: string | null | undefined): src is string =>
-  Boolean(src) && !/questionmark/i.test(src as string)
+  isRealImageUrl(src)

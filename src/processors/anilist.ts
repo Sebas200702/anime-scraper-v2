@@ -1,5 +1,8 @@
 import type { AniListBannerResponse, FuzzyDate } from 'types/anilistApi.js'
+import { decideAnilistLink } from '../repositories/anilistIdLink.js'
+import type { AnilistLink } from '../repositories/anilistIdLink.js'
 import type { AniListMedia } from '../services/anilist.js'
+import { isRealImageUrl } from '../shared/imagePlaceholders.js'
 import { parseRelationType } from '../shared/vocabulary/index.js'
 import type {
   AnimeBannersProcessorResult,
@@ -85,16 +88,24 @@ const broadcastFromAiringAt = (
  * disperso de `anime` (tráiler, origen, fechas, sinopsis, broadcast) y las
  * relations tipadas. Todo sale de **1 request** (misma task de banners).
  */
+/** Resultado de banners + el enlace MAL→AniList resuelto (S8, solo conflictos). */
+export type AnimeBannersResult = AnimeBannersProcessorResult & {
+  anilistLink?: AnilistLink
+}
+
 export const processAnimeBanners = (
   rawData: AniListBannerResponse,
   task: ScrapingTask
-): AnimeBannersProcessorResult => {
+): AnimeBannersResult => {
   const { animeId } = task.payload as { animeId?: number }
   const media = rawData.data?.Media
-  if (!animeId || !media) return { animeMedias: [] }
+  if (!animeId) return { animeMedias: [] }
+  if (!media) {
+    return { animeMedias: [], anilistLink: decideAnilistLink(animeId, null) }
+  }
 
   const animeMedias: NewMedia[] = []
-  if (media.bannerImage) {
+  if (isRealImageUrl(media.bannerImage)) {
     animeMedias.push({
       entityType: 'anime',
       entityId: animeId,
@@ -105,7 +116,7 @@ export const processAnimeBanners = (
     })
   }
   const poster = media.coverImage?.extraLarge ?? media.coverImage?.large
-  if (poster) {
+  if (isRealImageUrl(poster)) {
     animeMedias.push({
       entityType: 'anime',
       entityId: animeId,
@@ -155,6 +166,7 @@ export const processAnimeBanners = (
     animeMedias,
     ...(Object.keys(patch).length > 1 ? { animePatch: patch } : {}),
     ...(animeRelations.length > 0 ? { animeRelations } : {}),
+    anilistLink: decideAnilistLink(animeId, media),
   }
 }
 

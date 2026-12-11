@@ -95,21 +95,74 @@ export const processArtist = (
   return artistResult
 }
 
+/** Slug de AnimeThemes visto en la hidratación (para re-encolar el anime). */
+export type AnimeThemesProcessorResult = AnimeMusicProcessorResult & {
+  animeThemesSlug?: { animeId: number; slug: string }
+}
+
+/**
+ * `anime_music.sequence` desde la `sequence` de AnimeThemes, por tipo (OP/ED).
+ *
+ * AnimeThemes deja `sequence` en null para el primer (o único) tema de un
+ * tipo; ese caso solo recibe 1 cuando es el único sin número y el 1 está
+ * libre. Un número repetido dentro del mismo tipo (grupos/versiones) queda en
+ * null para no sembrar colisiones nuevas: el upsert conserva lo ya guardado.
+ */
+export const resolveThemeSequences = (
+  themes: { id: number; type: string; sequence?: number | null }[]
+): Map<number, number | null> => {
+  const byType = new Map<string, typeof themes>()
+  for (const theme of themes) {
+    byType.set(theme.type, [...(byType.get(theme.type) ?? []), theme])
+  }
+  const out = new Map<number, number | null>()
+  for (const group of byType.values()) {
+    const numbered = group.filter((t) => typeof t.sequence === 'number')
+    const unnumbered = group.filter((t) => typeof t.sequence !== 'number')
+    const counts = new Map<number, number>()
+    for (const t of numbered) {
+      counts.set(
+        t.sequence as number,
+        (counts.get(t.sequence as number) ?? 0) + 1
+      )
+    }
+    for (const t of numbered) {
+      const n = t.sequence as number
+      out.set(t.id, n >= 1 && counts.get(n) === 1 ? n : null)
+    }
+    const firstFree = unnumbered.length === 1 && !counts.has(1)
+    for (const t of unnumbered) out.set(t.id, firstFree ? 1 : null)
+  }
+  return out
+}
+
 export const processAnimeThemes = (
   rawData: AnimeThemesNextData,
   task: ScrapingTask
-) => {
+): AnimeThemesProcessorResult => {
   // Solo OP y ED (S5): otros tipos (p. ej. insert songs) no entran al catálogo.
   const themesData = rawData.pageProps.anime.themes.filter((theme) =>
     normalizeMusicType(theme.type)
   )
   const anime_id = extractMalId(rawData.pageProps.anime.resources)
 
-  const animeThemesResult: AnimeMusicProcessorResult = {
+  const sequences = resolveThemeSequences(
+    themesData.map((theme) => ({
+      id: theme.id,
+      type: normalizeMusicType(theme.type) as string,
+      sequence: theme.sequence,
+    }))
+  )
+
+  const animeThemesResult: AnimeThemesProcessorResult = {
+    animeThemesSlug: anime_id
+      ? { animeId: anime_id, slug: task.entityId }
+      : undefined,
     animeMusics: anime_id
       ? themesData.map((theme) => ({
           animeId: anime_id,
           musicId: theme.id,
+          sequence: sequences.get(theme.id) ?? null,
         }))
       : [],
     musics: themesData.map((theme) => ({

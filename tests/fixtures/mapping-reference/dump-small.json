@@ -1,0 +1,11 @@
+{
+  "license": { "name": "Open Database License", "url": "https://github.com/manami-project/anime-offline-database/blob/master/LICENSE" },
+  "data": [
+    { "sources": ["https://anilist.co/anime/1", "https://kitsu.app/anime/1", "https://myanimelist.net/anime/1"], "title": "Cowboy Bebop" },
+    { "sources": ["https://anilist.co/anime/20", "https://kitsu.app/anime/11", "https://myanimelist.net/anime/20"], "title": "Naruto" },
+    { "sources": ["https://kitsu.app/anime/999"], "title": "No MAL id" },
+    { "sources": ["https://myanimelist.net/anime/30"], "title": "Only MAL" },
+    { "sources": ["https://myanimelist.net/anime/1", "https://kitsu.app/anime/5555"], "title": "Duplicate of 1" },
+    { "sources": ["https://myanimelist.net/manga/77", "https://kitsu.app/manga/77"], "title": "A manga" }
+  ]
+}

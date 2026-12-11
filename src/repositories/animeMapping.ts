@@ -1,13 +1,38 @@
+import { sql } from 'drizzle-orm'
 import type {
   AnimeExternalIdsProcessorResult,
   NewAnimeExternalIds,
 } from 'types/index.js'
-import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
 import { animeExternalIds } from '../schemas/animeExternal.js'
-import { chunk, MAX_PARAMS_PER_STATEMENT } from '../utils/chunk.js'
+import { MAX_PARAMS_PER_STATEMENT, chunk } from '../utils/chunk.js'
+
+/**
+ * Siembra de `tvdb_id` por título: solo rellena huecos. Un id ya guardado
+ * (resuelto por MAL id) jamás se pisa con una coincidencia por título.
+ */
+export const tvdbSeedUpsertQuery = (
+  batch: { malId: number; tvdbId: number }[]
+) => sql`
+  INSERT INTO anime_external_ids (anime_id, tvdb_id, created_at, updated_at)
+  SELECT v.anime_id, v.tvdb_id, now(), now()
+  FROM (VALUES ${sql.join(
+    batch.map((p) => sql`(${p.malId}::int, ${p.tvdbId}::int)`),
+    sql`, `
+  )}) AS v(anime_id, tvdb_id)
+  ON CONFLICT (anime_id) DO UPDATE
+  SET tvdb_id = COALESCE("anime_external_ids"."tvdb_id", excluded."tvdb_id"),
+      updated_at = now()
+`
 
 export const animeMappingRepository = {
+  async seedTvdbIdsBatch(
+    batch: { malId: number; tvdbId: number }[]
+  ): Promise<void> {
+    if (batch.length === 0) return
+    await db.execute(tvdbSeedUpsertQuery(batch))
+  },
+
   async upsertAnimeExternalIdsBatch(
     animeExternalIdEntries: NewAnimeExternalIds[]
   ): Promise<number> {

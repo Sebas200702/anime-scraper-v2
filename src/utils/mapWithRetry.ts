@@ -1,20 +1,16 @@
-import type { ScrapingTask } from '../types/index.js'
-import type { ProxyTarget } from '../libs/transport.js'
 import { FetchError } from '../libs/fetcher.js'
+import type { ProxyTarget } from '../libs/transport.js'
+import type { ScrapingTask } from '../types/index.js'
 
-const extractId = (json: any) => {
-  // TVDB
-  if (json.data && Array.isArray(json.data) && json.data[0]?.tvdb_id) {
-    return json.data[0].tvdb_id
-  }
+/** Candidatos de una respuesta de búsqueda (Kitsu: `id`; TVDB: `tvdb_id`). */
+const extractCandidates = (json: any): any[] =>
+  Array.isArray(json?.data) ? json.data : []
 
-  // Kitsu
-  if (json.data && Array.isArray(json.data) && json.data[0]?.id) {
-    return json.data[0].id
-  }
+const candidateId = (candidate: any): string | number | null =>
+  candidate?.tvdb_id ?? candidate?.id ?? null
 
-  return null
-}
+/** Candidatos que se verifican por estrategia (cada verificación es 1 request). */
+const MAX_VERIFIED_CANDIDATES = 3
 
 export const mapWithRetry = async (
   payload: ScrapingTask['payload'],
@@ -26,7 +22,13 @@ export const mapWithRetry = async (
    * inglés, japonés y 3 sinónimos, con y sin año); en backfill se acota para no
    * gastar 9 requests por título sin coincidencia.
    */
-  maxStrategies = Number.POSITIVE_INFINITY
+  maxStrategies: number,
+  /**
+   * Verificación MAL-keyed de un candidato. Un hit de búsqueda por título solo
+   * se acepta si esto devuelve `true`: guardar el primer resultado sin
+   * verificar fue lo que dejó 8.085 `kitsu_id` ajenos.
+   */
+  verify: (candidate: any) => Promise<boolean>
 ) => {
   const { title, title_english, title_japanese, year, type, title_synonyms } =
     payload as {
@@ -82,11 +84,18 @@ export const mapWithRetry = async (
       }
 
       const { json } = await mappingFunction(searchParams, agent)
-      const id = extractId(json)
-
-      if (id) {
+      for (const candidate of extractCandidates(json).slice(
+        0,
+        MAX_VERIFIED_CANDIDATES
+      )) {
+        const id = candidateId(candidate)
+        if (!id) continue
+        if (!(await verify(candidate))) {
+          console.log(`⚠ Unverified candidate ${id} for "${title}" rejected`)
+          continue
+        }
         console.log(
-          `✓ Found ID ${id} for "${title}" (strategy ${
+          `✓ Found verified ID ${id} for "${title}" (strategy ${
             attempt + 1
           }: ${JSON.stringify(searchParams)})`
         )
@@ -99,7 +108,7 @@ export const mapWithRetry = async (
       console.log(
         `⚠ No match for "${title}" on attempt ${attempt + 1}/${
           strategies.length
-        } (${resultCount} results, but no valid ID extracted)`
+        } (${resultCount} results, none verified)`
       )
     } catch (error: any) {
       console.error(

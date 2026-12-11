@@ -1,0 +1,7 @@
+{"result":"ok","data":[
+{"attributes":{"fileName":"a1.jpg","volume":"1"},"relationships":[{"type":"manga","id":"801513ba-a712-498c-8f57-cae55b38cc92"}]},
+{"attributes":{"fileName":"a2.jpg","volume":"2"},"relationships":[{"type":"manga","id":"801513ba-a712-498c-8f57-cae55b38cc92"}]},
+{"attributes":{"fileName":"81e1c82d-6672-400c-8c58-4ff9bfb89031.jpg","volume":"3"},"relationships":[{"type":"manga","id":"801513ba-a712-498c-8f57-cae55b38cc92"}]},
+{"attributes":{"fileName":"other.jpg"},"relationships":[{"type":"manga","id":"11111111-1111-1111-1111-111111111111"}]},
+{"attributes":{"fileName":"../evil.jpg"},"relationships":[]}
+]}

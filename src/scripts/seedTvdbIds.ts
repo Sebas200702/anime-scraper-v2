@@ -13,11 +13,14 @@
  * Si varios candidatos pasan los tres filtros, se descarta (ambiguo): es
  * preferible quedarse sin banner a colgar la imagen de otra serie.
  *
+ * Solo rellena huecos: el upsert usa COALESCE, así que un `tvdb_id` ya guardado
+ * (resuelto por MAL id) nunca se sobrescribe con una coincidencia por título.
+ *
  * Uso: bun run tvdb:seed-ids
  */
-import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
 import { authenticate } from '../libs/tvdb.js'
+import { animeMappingRepository } from '../repositories/animeMapping.js'
 
 const TVDB_BASE = 'https://api4.thetvdb.com/v4'
 
@@ -160,16 +163,7 @@ const main = async () => {
 
   for (let i = 0; i < pending.length; i += 1000) {
     const batch = pending.slice(i, i + 1000)
-    await db.execute(sql`
-      INSERT INTO anime_external_ids (anime_id, tvdb_id, created_at, updated_at)
-      SELECT v.anime_id, v.tvdb_id, now(), now()
-      FROM (VALUES ${sql.join(
-        batch.map((p) => sql`(${p.malId}::int, ${p.tvdbId}::int)`),
-        sql`, `
-      )}) AS v(anime_id, tvdb_id)
-      ON CONFLICT (anime_id) DO UPDATE
-      SET tvdb_id = excluded.tvdb_id, updated_at = now()
-    `)
+    await animeMappingRepository.seedTvdbIdsBatch(batch)
   }
 
   const total = await db.execute(

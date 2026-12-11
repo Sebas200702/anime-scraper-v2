@@ -3,11 +3,7 @@
   "module": "index.ts",
   "type": "module",
   "private": true,
-  "keywords": [
-    "anime",
-    "scraper",
-    "jikan"
-  ],
+  "keywords": ["anime", "scraper", "jikan"],
   "scripts": {
     "build": "tsc --project tsconfig.json && tsc-alias --project tsconfig.json ",
     "start": "bun dist/src/index.js",
@@ -24,7 +20,7 @@
     "db:seed-producer-pages": "bun src/scripts/seedProducerPages.ts",
     "test": "bun test",
     "proxies:probe": "bun src/scripts/probeProxies.ts",
-    "test:integration": "RUN_DB_TESTS=1 bun test tests/queue.integration.test.ts tests/promotion.integration.test.ts tests/fkFilter.integration.test.ts tests/incremental.integration.test.ts tests/castHydration.integration.test.ts tests/hotRearm.integration.test.ts tests/mangaMalCharacters.integration.test.ts tests/malDiscovery.integration.test.ts tests/promoteInsertOnly.integration.test.ts tests/malMangaDiscovery.integration.test.ts tests/malMangaSweep.integration.test.ts tests/anilistMangaLink.integration.test.ts tests/anilistMediaBatch.integration.test.ts",
+    "test:integration": "RUN_DB_TESTS=1 bun test tests/queue.integration.test.ts tests/promotion.integration.test.ts tests/fkFilter.integration.test.ts tests/incremental.integration.test.ts tests/castHydration.integration.test.ts tests/hotRearm.integration.test.ts tests/mangaMalCharacters.integration.test.ts tests/malDiscovery.integration.test.ts tests/promoteInsertOnly.integration.test.ts tests/malMangaDiscovery.integration.test.ts tests/malMangaSweep.integration.test.ts tests/anilistMangaLink.integration.test.ts tests/anilistMediaBatch.integration.test.ts tests/missingTasks.integration.test.ts tests/peopleAbout.integration.test.ts tests/musicConflicts.integration.test.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "db:seed-policy": "bun src/scripts/seedTaskPolicy.ts",
@@ -53,9 +49,25 @@
     "anilistMedia:seed-tasks": "bun src/scripts/initializeAnilistMediaTasks.ts",
     "musicMeta:seed-tasks": "bun src/scripts/initializeMusicMetaTasks.ts",
     "episodes:fill-from-mal": "bun src/scripts/fillEpisodesFromMal.ts",
+    "episodes:titles-anilist": "bun src/scripts/fillEpisodeTitlesAnilist.ts",
+    "episodes:titles-anidb": "bun src/scripts/fillEpisodeTitlesAnidb.ts",
     "enrich:episodes:anizip": "bun src/scripts/enrichEpisodesAniZip.ts",
     "music:fix-urls": "bun src/scripts/fixAnimeThemesUrls.ts",
-    "mappings:repair": "bun src/scripts/repairAnimeMappings.ts"
+    "backfill:missing": "bun src/scripts/initializeMissingTasks.ts",
+    "mappings:repair": "bun src/scripts/repairAnimeMappings.ts",
+    "media:cleanup-placeholders": "bun src/scripts/cleanupPlaceholderMedia.ts",
+    "images:anilist": "bun src/scripts/images/anilist.ts",
+    "images:anidb": "bun src/scripts/images/anidb.ts",
+    "images:kitsu": "bun src/scripts/images/kitsu.ts",
+    "images:mal-galleries": "bun src/scripts/images/malGalleries.ts",
+    "images:wikidata": "bun src/scripts/images/wikidata.ts",
+    "images:anizip": "bun src/scripts/images/anizip.ts",
+    "images:mangadex": "bun src/scripts/images/mangadex.ts",
+    "images:music": "bun src/scripts/images/music.ts",
+    "images:deezer": "bun src/scripts/images/deezer.ts",
+    "music:dedupe": "bun src/scripts/music/dedupeTracks.ts",
+    "music:animethemes": "bun src/scripts/music/animethemesBackfill.ts",
+    "mapping:load-reference": "bun src/scripts/loadAnimeMappingReference.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.15.15",

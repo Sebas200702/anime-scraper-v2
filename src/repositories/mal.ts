@@ -1,27 +1,28 @@
 import { eq, inArray } from 'drizzle-orm'
 import { db } from '../libs/db.js'
+import { parseMalDate } from '../libs/mal/dates.js'
 import { anime } from '../schemas/anime.js'
-import { producer } from '../schemas/producer.js'
-import { demographic, genre, theme } from '../schemas/animeTaxonomy.js'
 import {
   animeDemographic,
   animeGenre,
   animeProducer,
   animeTheme,
 } from '../schemas/animeRelations.js'
+import { demographic, genre, theme } from '../schemas/animeTaxonomy.js'
+import { producer } from '../schemas/producer.js'
 import { batchUpsert } from '../shared/batchUpsert.js'
-import { mediaRepository } from './media.js'
-import { chunk, MAX_PARAMS_PER_STATEMENT } from '../utils/chunk.js'
-import { unique } from '../utils/deduplicate.js'
-import {
-  insertUnknownAnimeSql,
-  minimalAnimeRows,
-  type MinimalAnimeRow,
-} from './mal/discoverySql.js'
 import type {
   AnimeMalDetailsProcessorResult,
   ScrapingTask,
 } from '../types/index.js'
+import { MAX_PARAMS_PER_STATEMENT, chunk } from '../utils/chunk.js'
+import { unique } from '../utils/deduplicate.js'
+import {
+  type MinimalAnimeRow,
+  insertUnknownAnimeSql,
+  minimalAnimeRows,
+} from './mal/discoverySql.js'
+import { mediaRepository } from './media.js'
 
 /**
  * Escribe lo que **solo MAL** tiene bien: stats y descriptivos de `anime` +
@@ -57,8 +58,11 @@ const patchFrom = (
   set('broadcastDay', 'broadcastDay')
   set('broadcastTime', 'broadcastTime')
   set('broadcastTimezone', 'broadcastTimezone')
-  if (stats.airedFrom !== undefined) cols.airedFrom = new Date(stats.airedFrom)
-  if (stats.airedTo !== undefined) cols.airedTo = new Date(stats.airedTo)
+  // Fechas parciales de MAL: inicio = primer día, fin = último (ver dates.ts).
+  const airedFrom = parseMalDate(stats.airedFrom, 'start')
+  const airedTo = parseMalDate(stats.airedTo, 'end')
+  if (airedFrom) cols.airedFrom = airedFrom
+  if (airedTo) cols.airedTo = airedTo
   return cols
 }
 

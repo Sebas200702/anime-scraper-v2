@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
+import type { AnimeThemesProcessorResult } from '../processors/animeThemes.js'
 import { anime } from '../schemas/anime.js'
 import { animeMusic } from '../schemas/animeRelations.js'
 import { artist } from '../schemas/artist.js'
@@ -16,7 +17,6 @@ import { reconcileMusicTwins } from './musicTwins.js'
 import { resolveArtistIds } from '../shared/artistResolver.js'
 import type {
   AnimeArtistProcessorResult,
-  AnimeMusicProcessorResult,
   NewAnimeMusic,
   NewArtist,
   NewMedia,
@@ -26,10 +26,32 @@ import type {
   NewMusicVersion,
 } from '../types/index.js'
 
+/** `anime_external_ids.anime_themes_slug` por anime (el anime debe existir). */
+const writeSlugs = async (tx: any, rows: [number, string][]) => {
+  for (const batch of chunk(rows, 500)) {
+    await tx.execute(sql`
+      INSERT INTO anime_external_ids (anime_id, anime_themes_slug, created_at, updated_at)
+      SELECT v.anime_id, v.slug, now(), now()
+      FROM (VALUES ${sql.join(
+        batch.map(([id, slug]) => sql`(${id}::int, ${slug}::text)`),
+        sql`, `
+      )}) AS v(anime_id, slug)
+      ON CONFLICT (anime_id) DO UPDATE
+      SET anime_themes_slug = excluded.anime_themes_slug, updated_at = now()
+      WHERE anime_external_ids.anime_themes_slug IS DISTINCT FROM excluded.anime_themes_slug
+    `)
+  }
+}
+
 export const animeThemesRepository = {
+  /** Guarda slugs resueltos fuera de la hidratación (backfill por MAL id). */
+  async saveSlugs(rows: [number, string][]): Promise<void> {
+    await writeSlugs(db, rows)
+  },
   async saveAnimeThemes(
-    musicResults: AnimeMusicProcessorResult[]
+    musicResults: AnimeThemesProcessorResult[]
   ): Promise<number> {
+    const slugs = new Map<number, string>()
     const musics: NewMusic[] = []
     const versions: NewMusicVersion[] = []
     const resolutions: NewMusicResolution[] = []
@@ -41,6 +63,9 @@ export const animeThemesRepository = {
       if (result.musicVersions) versions.push(...result.musicVersions)
       if (result.musicResolutions) resolutions.push(...result.musicResolutions)
       if (result.animeMusics) animeMusics.push(...result.animeMusics)
+      if (result.animeThemesSlug) {
+        slugs.set(result.animeThemesSlug.animeId, result.animeThemesSlug.slug)
+      }
 
       if (result.musicArtists) {
         const artistNames = result.musicArtists
@@ -88,7 +113,19 @@ export const animeThemesRepository = {
     await db.transaction(async (tx) => {
       await batchUpsert(music, uMusics, 6, 'music', tx)
       await batchUpsert(musicVersion, uVersions, 4, 'music-versions', tx)
-      await batchUpsert(animeMusic, validAnimeMusics, 4, 'anime-music', tx)
+      // `update`: AnimeThemes es la fuente de `sequence`; el merge es COALESCE,
+      // así un tema sin número nunca borra el que ya había (ni MAL ni ANN).
+      await batchUpsert(animeMusic, validAnimeMusics, 4, 'anime-music', tx, {
+        update: true,
+        conflictTarget: ['anime_id', 'music_id'],
+      })
+      // Recuerda el slug por anime: `anime_external_ids.anime_themes_slug`
+      // permite re-encolar la hidratación de un anime concreto (backfill).
+      const knownAnime = new Set(validAnimeMusics.map((am) => am.animeId))
+      await writeSlugs(
+        tx,
+        [...slugs].filter(([animeId]) => knownAnime.has(animeId))
+      )
       // `music_resolution` se **actualiza**, no se ignora: sus URLs se
       // corrigieron (host de audio/vídeo) y las filas viejas quedaron con 404.
       // La identidad es (song_id, resolution), así que el conflicto reescribe

@@ -9,6 +9,7 @@ import {
   producerMedia,
   staffMedia,
 } from '../schemas/media.js'
+import { isProviderPlaceholderUrl } from '../shared/imagePlaceholders.js'
 import type { NewMedia } from '../types/index.js'
 
 /**
@@ -86,6 +87,60 @@ const columnFor = (entityType: string) => {
   }
 }
 
+type ReconcileItem = {
+  entityId: number
+  mediaType: string
+  src: string
+  source: string
+  priority: number
+  language: string | null
+}
+
+const reconcilePlain = (
+  table: MediaTable,
+  column: ReturnType<typeof columnFor>,
+  items: ReconcileItem[]
+) => sql`
+  UPDATE ${table}
+  SET source = v.source, priority = v.priority
+  FROM (VALUES ${sql.join(
+    items.map(
+      (item) =>
+        sql`(${item.entityId}::int, ${item.mediaType}::text, ${item.src}::text, ${item.source}::text, ${item.priority}::int)`
+    ),
+    sql`, `
+  )}) AS v(entity_id, media_type, src, source, priority)
+  WHERE ${column} = v.entity_id
+    AND ${table.mediaType} = v.media_type
+    AND ${table.src} = v.src
+    AND (${table.source} IS DISTINCT FROM v.source
+         OR ${table.priority} IS DISTINCT FROM v.priority)
+`
+
+/** Variante de `anime_media`: además reconcilia `language`. */
+const reconcileWithLanguage = (
+  table: MediaTable,
+  column: ReturnType<typeof columnFor>,
+  items: ReconcileItem[]
+) => sql`
+  UPDATE ${table}
+  SET source = v.source, priority = v.priority,
+      language = COALESCE(v.language, ${table.language})
+  FROM (VALUES ${sql.join(
+    items.map(
+      (item) =>
+        sql`(${item.entityId}::int, ${item.mediaType}::text, ${item.src}::text, ${item.source}::text, ${item.priority}::int, ${item.language}::text)`
+    ),
+    sql`, `
+  )}) AS v(entity_id, media_type, src, source, priority, language)
+  WHERE ${column} = v.entity_id
+    AND ${table.mediaType} = v.media_type
+    AND ${table.src} = v.src
+    AND (${table.source} IS DISTINCT FROM v.source
+         OR ${table.priority} IS DISTINCT FROM v.priority
+         OR ${table.language} IS DISTINCT FROM COALESCE(v.language, ${table.language}))
+`
+
 const keyOf = (entityId: number, mediaType: string, src: string) =>
   `${entityId}|${mediaType}|${src}`
 
@@ -95,7 +150,9 @@ export const mediaRepository = {
    * `MEDIA_SOURCE_PRIORITY` para que el catálogo pueda ordenar variantes
    * (AniList primero para banners) y descarta lo que ya está.
    */
-  async saveMedia(items: NewMedia[], source: string): Promise<number> {
+  async saveMedia(allItems: NewMedia[], source: string): Promise<number> {
+    // Nunca se guarda el placeholder de un proveedor (S1 de image-coverage).
+    const items = allItems.filter((i) => !isProviderPlaceholderUrl(i.src))
     if (items.length === 0) return 0
 
     const priority = MEDIA_SOURCE_PRIORITY[source] ?? 100
@@ -152,6 +209,9 @@ export const mediaRepository = {
         )
       )
 
+      // Solo `anime_media` tiene la columna `language` (ISO 639-2 de TVDB).
+      const hasLanguage = entityType === 'anime'
+
       const pending = rows
         .filter(
           (row) => !present.has(keyOf(row.entityId, row.mediaType, row.src))
@@ -163,6 +223,7 @@ export const mediaRepository = {
           size: row.size ?? null,
           source: row.source ?? source,
           priority: row.priority ?? priority,
+          ...(hasLanguage ? { language: row.language ?? null } : {}),
         })) as (typeof table.$inferInsert)[]
 
       // Reconciliación: una fila ya presente pero con otro `source`/`priority`
@@ -178,25 +239,15 @@ export const mediaRepository = {
           src: row.src,
           source: row.source ?? source,
           priority: row.priority ?? priority,
+          language: row.language ?? null,
         }))
 
       for (const chunkItems of chunkRows(reconcile, 200)) {
-        await db.execute(sql`
-          UPDATE ${table}
-          SET source = v.source, priority = v.priority
-          FROM (VALUES ${sql.join(
-            chunkItems.map(
-              (item) =>
-                sql`(${item.entityId}::int, ${item.mediaType}::text, ${item.src}::text, ${item.source}::text, ${item.priority}::int)`
-            ),
-            sql`, `
-          )}) AS v(entity_id, media_type, src, source, priority)
-          WHERE ${column} = v.entity_id
-            AND ${table.mediaType} = v.media_type
-            AND ${table.src} = v.src
-            AND (${table.source} IS DISTINCT FROM v.source
-                 OR ${table.priority} IS DISTINCT FROM v.priority)
-        `)
+        await db.execute(
+          hasLanguage
+            ? reconcileWithLanguage(table, column, chunkItems)
+            : reconcilePlain(table, column, chunkItems)
+        )
       }
 
       if (pending.length === 0) continue

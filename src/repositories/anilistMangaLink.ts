@@ -1,6 +1,7 @@
 import { sql } from 'drizzle-orm'
 import { MEDIA_SOURCE_PRIORITY } from '../config/sources.js'
 import { db } from '../libs/db.js'
+import { isRealImageUrl } from '../shared/imagePlaceholders.js'
 import type { MangaLink } from '../types/anilistApi.js'
 
 const values = (links: MangaLink[]) =>
@@ -65,7 +66,7 @@ export const anilistMangaLinkRepository = {
         WHERE m.mal_id = v.manga_id AND m.country_of_origin IS NULL
       `)
 
-    const withBanner = done.filter((l) => l.banner)
+    const withBanner = done.filter((l) => isRealImageUrl(l.banner))
     if (withBanner.length > 0)
       await db.execute(sql`
         INSERT INTO manga_media (manga_id, media_type, src, size, source, priority)

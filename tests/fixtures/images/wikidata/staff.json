@@ -1,0 +1,8 @@
+{"results":{"bindings":[
+{"item":{"value":"http://www.wikidata.org/entity/Q49569"},"id":{"value":"40"},"img":{"value":"http://commons.wikimedia.org/wiki/Special:FilePath/Mamiko%20Noto.jpg"},"anilist":{"value":"95048"},"tmdb":{"value":"1234"}},
+{"item":{"value":"http://www.wikidata.org/entity/Q49569"},"id":{"value":"40"},"img":{"value":"http://commons.wikimedia.org/wiki/Special:FilePath/Mamiko%20Noto%202.png"},"anilist":{"value":"95048"},"tmdb":{"value":"1234"}},
+{"item":{"value":"http://www.wikidata.org/entity/Q1"},"id":{"value":"41"},"anilist":{"value":"777"}},
+{"item":{"value":"http://www.wikidata.org/entity/Q2"},"id":{"value":"999999"},"img":{"value":"http://commons.wikimedia.org/wiki/Special:FilePath/Other.jpg"}},
+{"item":{"value":"http://www.wikidata.org/entity/Q3"},"id":{"value":"42"},"img":{"value":"http://evil.example.com/wiki/Special:FilePath/x.jpg"}},
+{"item":{"value":"http://www.wikidata.org/entity/Q4"},"id":{"value":"43"},"img":{"value":"http://commons.wikimedia.org/wiki/Special:FilePath/clip.ogv"}}
+]}}

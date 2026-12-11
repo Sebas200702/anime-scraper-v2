@@ -1,0 +1,52 @@
+{
+  "anime": [
+    {
+      "id": 1,
+      "name": "Jujutsu Kaisen",
+      "slug": "jujutsu_kaisen",
+      "resources": [
+        { "id": 9, "site": "AniList", "external_id": 113415, "link": "https://anilist.co/anime/113415" },
+        { "id": 10, "site": "MyAnimeList", "external_id": 40748, "link": "https://myanimelist.net/anime/40748" }
+      ],
+      "animethemes": [
+        {
+          "id": 500, "type": "OP", "sequence": null, "slug": "OP1",
+          "song": { "id": 700, "title": "Kaikai Kitan", "artists": [{ "id": 1, "name": "Eve" }] },
+          "animethemeentries": [
+            {
+              "id": 9001, "version": null,
+              "videos": [
+                { "id": 31001, "basename": "JujutsuKaisen-OP1.webm", "resolution": 1080, "audio": { "basename": "JujutsuKaisen-OP1.ogg" } },
+                { "id": 31002, "basename": "JujutsuKaisen-OP1-NC.webm", "resolution": 720, "audio": { "basename": "JujutsuKaisen-OP1.ogg" } }
+              ]
+            }
+          ]
+        },
+        {
+          "id": 501, "type": "ED", "sequence": 1, "slug": "ED1",
+          "song": { "id": 701, "title": "LOST IN PARADISE feat. AKLO", "artists": [{ "id": 2, "name": "ALI" }] },
+          "animethemeentries": [
+            {
+              "id": 9002, "version": 1,
+              "videos": [{ "id": 31003, "basename": "JujutsuKaisen-ED1.webm", "resolution": 1080, "audio": { "basename": "JujutsuKaisen-ED1.ogg" } }]
+            }
+          ]
+        },
+        {
+          "id": 502, "type": "IN", "sequence": 1, "slug": "IN1",
+          "song": { "id": 702, "title": "Insert Song" },
+          "animethemeentries": [{ "id": 9003, "version": 1, "videos": [] }]
+        }
+      ]
+    },
+    {
+      "id": 2,
+      "name": "No MAL",
+      "slug": "no_mal",
+      "resources": [{ "id": 11, "site": "AniList", "external_id": 1, "link": "https://anilist.co/anime/1" }],
+      "animethemes": []
+    }
+  ],
+  "links": { "first": "x", "last": "x", "prev": null, "next": null },
+  "meta": { "current_page": 1 }
+}

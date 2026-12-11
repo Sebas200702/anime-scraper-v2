@@ -1,0 +1,4 @@
+{"data":{"Media":{"id":21,"staff":{"pageInfo":{"hasNextPage":true},"edges":[
+{"role":"Director","node":{"id":100,"name":{"full":"Tomokazu Seki","native":"関智一","alternative":["Seki Mondoya"]},"image":{"large":"https://s4.anilist.co/file/anilistcdn/staff/large/n100.png"}}},
+{"role":"Music","node":{"id":101,"name":{"full":"Taro Iwashiro","native":null,"alternative":[]},"image":{"large":null}}}
+]}}}}

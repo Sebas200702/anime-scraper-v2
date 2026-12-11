@@ -1,10 +1,11 @@
+import type { MalAnimeDetails } from 'types/malApi.js'
+import { normalizeMalDate } from '../libs/mal/dates.js'
+import { classifyMalGenre } from '../libs/mal/taxonomy.js'
 import type {
   AnimeMalDetailsProcessorResult,
   NewMedia,
   ScrapingTask,
 } from '../types/index.js'
-import type { MalAnimeDetails } from 'types/malApi.js'
-import { malTaxonomyKind } from '../shared/malTaxonomy.js'
 
 /** MAL `media_type` → vocabulario Jikan/anidev. */
 const TYPE_MAP: Record<string, string> = {
@@ -102,11 +103,11 @@ export const processAnimeMalDetails = (
     malId: g.id,
     name: g.name,
   }))
-  const genres = allGenres.filter((g) => malTaxonomyKind(g.malId) === 'genre')
-  const demographics = allGenres.filter(
-    (g) => malTaxonomyKind(g.malId) === 'demographic'
-  )
-  const themes = allGenres.filter((g) => malTaxonomyKind(g.malId) === 'theme')
+  const kindOf = (g: { malId: number; name?: string }) =>
+    classifyMalGenre(g.malId, g.name)
+  const genres = allGenres.filter((g) => kindOf(g) === 'genre')
+  const demographics = allGenres.filter((g) => kindOf(g) === 'demographic')
+  const themes = allGenres.filter((g) => kindOf(g) === 'theme')
   const studios = (raw.studios ?? []).map((s) => ({
     malId: s.id,
     role: 'studio' as const,
@@ -130,8 +131,8 @@ export const processAnimeMalDetails = (
       season: raw.start_season?.season?.toLowerCase() ?? undefined,
       synopsis: raw.synopsis ?? undefined,
       background: raw.background ?? undefined,
-      airedFrom: raw.start_date ?? undefined,
-      airedTo: raw.end_date ?? undefined,
+      airedFrom: normalizeMalDate(raw.start_date, 'start'),
+      airedTo: normalizeMalDate(raw.end_date, 'end'),
       duration: durationText(raw.average_episode_duration),
       source: raw.source ? SOURCE_MAP[raw.source] : undefined,
       rank: raw.rank ?? undefined,
