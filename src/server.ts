@@ -11,6 +11,9 @@
 import { sql } from 'drizzle-orm'
 import { CONFIG } from './config/config.js'
 import { closeDb, db, pool } from './libs/db.js'
+import { AnimeThemesMusicProvider } from './libs/music-providers/animethemes-provider.js'
+import { createMusicDbStore } from './libs/music-providers/db-store.js'
+import { MusicProviderRegistry } from './libs/music-providers/registry.js'
 import { AnimeAv1Provider } from './libs/video-providers/animeav1-provider.js'
 import {
   AnimeGratisEsProvider,
@@ -173,7 +176,14 @@ const providerRegistry = new ProviderRegistry(
   [new OpenSubtitlesProvider()]
 )
 
+// Music source plugins: add new providers to this array.
+const musicRegistry = new MusicProviderRegistry(
+  [new AnimeThemesMusicProvider()],
+  createMusicDbStore()
+)
+
 const providerHandler = createProviderServerHandler({
+  resolveMusic: (musicId) => musicRegistry.resolve(musicId),
   resolve: (request) => providerRegistry.resolveAndPromote(request),
   secret: process.env.PROVIDER_SERVICE_SECRET,
   providerIds: providerRegistry.providerIds,
@@ -187,7 +197,10 @@ const server = Bun.serve({
 
     if (url.pathname === '/health') return await health()
 
-    if (url.pathname === '/v1/resolve') {
+    if (
+      url.pathname === '/v1/resolve' ||
+      url.pathname === '/v1/resolve-music'
+    ) {
       return await providerHandler(request)
     }
 

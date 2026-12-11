@@ -1,4 +1,5 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+import type { NormalizedMusicSource } from '../libs/music-providers/types.js'
 import type {
   ResolveAndPromoteRequest,
   ResolveAndPromoteResult,
@@ -16,6 +17,10 @@ export interface ProviderServerDeps {
   readonly resolve: (
     request: ResolveAndPromoteRequest
   ) => Promise<ResolveAndPromoteResult>
+  /** `null` = the music id does not exist. Omit to disable the endpoint. */
+  readonly resolveMusic?: (
+    musicId: number
+  ) => Promise<{ readonly sources: readonly NormalizedMusicSource[] } | null>
 }
 
 interface ParsedResolveBody extends ResolveAndPromoteRequest {
@@ -90,6 +95,19 @@ const parseResolveBody = (
   }
 }
 
+const parseResolveMusicBody = (
+  raw: unknown
+): { ok: true; musicId: number } | { ok: false; error: string } => {
+  if (raw === null || typeof raw !== 'object' || Array.isArray(raw)) {
+    return { ok: false, error: 'Request body must be a JSON object' }
+  }
+  const { musicId } = raw as Record<string, unknown>
+  if (!isPositiveInteger(musicId)) {
+    return { ok: false, error: 'musicId must be a positive integer' }
+  }
+  return { ok: true, musicId }
+}
+
 export const createProviderServerHandler = (
   deps: ProviderServerDeps
 ): ((request: Request) => Promise<Response>) => {
@@ -98,6 +116,10 @@ export const createProviderServerHandler = (
   const now = deps.now ?? (() => Date.now())
   const inFlight = new Map<string, Promise<ResolveAndPromoteResult>>()
   const negativeCache = new Map<string, number>()
+  const musicInFlight = new Map<
+    number,
+    Promise<{ readonly sources: readonly NormalizedMusicSource[] } | null>
+  >()
 
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
@@ -110,6 +132,47 @@ export const createProviderServerHandler = (
           ? { subtitleProviders: [...deps.subtitleProviderIds] }
           : {}),
       })
+    }
+
+    if (
+      request.method === 'POST' &&
+      url.pathname === '/v1/resolve-music' &&
+      deps.resolveMusic !== undefined
+    ) {
+      if (deps.secret && deps.secret.length > 0) {
+        if (
+          !verifyBearerSecret(request.headers.get('authorization'), deps.secret)
+        ) {
+          return jsonResponse({ error: 'Unauthorized' }, 401)
+        }
+      }
+
+      let rawBody: unknown
+      try {
+        rawBody = await request.json()
+      } catch {
+        return jsonResponse({ error: 'Invalid JSON body' }, 400)
+      }
+      const parsed = parseResolveMusicBody(rawBody)
+      if (!parsed.ok) return jsonResponse({ error: parsed.error }, 400)
+
+      const { musicId } = parsed
+      let promise = musicInFlight.get(musicId)
+      if (promise === undefined) {
+        promise = deps.resolveMusic(musicId).finally(() => {
+          musicInFlight.delete(musicId)
+        })
+        musicInFlight.set(musicId, promise)
+      }
+      try {
+        const result = await promise
+        if (result === null) return jsonResponse({ error: 'NotFound' }, 404)
+        return jsonResponse({ sources: [...result.sources] })
+      } catch (error) {
+        const message =
+          error instanceof Error ? error.message : 'Internal server error'
+        return jsonResponse({ error: message }, 500)
+      }
     }
 
     if (request.method === 'POST' && url.pathname === '/v1/resolve') {
