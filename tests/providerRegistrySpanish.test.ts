@@ -47,12 +47,12 @@ describe('server.ts registers the Spanish providers', () => {
     'utf8'
   )
 
-  test.each(SPANISH_CLASSES)('%s is constructed exactly once', (name) => {
+  test.each([...SPANISH_CLASSES])('%s is constructed exactly once', (name) => {
     const matches = serverSource.match(new RegExp(`new ${name}\\(`, 'g'))
     expect(matches?.length).toBe(1)
   })
 
-  test.each(DISABLED_CLASSES)('%s is not registered', (name) => {
+  test.each([...DISABLED_CLASSES])('%s is not registered', (name) => {
     expect(serverSource).not.toMatch(new RegExp(`new ${name}\\(`))
   })
 })
