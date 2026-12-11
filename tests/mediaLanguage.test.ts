@@ -71,9 +71,21 @@ describe('mediaRepository.saveMedia language (S3)', () => {
     await mediaRepository.saveMedia([logo('https://t/a.png', 'jpn')], 'tvdb')
     expect(inserted).toHaveLength(0)
     expect(executed).toHaveLength(1)
-    expect(executed[0]?.sql).toContain('language = v.language')
-    expect(executed[0]?.sql).toContain('IS DISTINCT FROM v.language')
+    expect(executed[0]?.sql).toContain('COALESCE(v.language, ')
+    expect(executed[0]?.sql).toContain('IS DISTINCT FROM COALESCE(v.language')
     expect(executed[0]?.params).toContain('jpn')
+  })
+
+  test('language entrante NULL no borra el language almacenado', async () => {
+    existingRows = [
+      { entityId: 1, mediaType: 'clearlogo', src: 'https://t/a.png' },
+    ]
+    await mediaRepository.saveMedia([logo('https://t/a.png', null)], 'ani.zip')
+    expect(executed).toHaveLength(1)
+    const text = executed[0]?.sql ?? ''
+    expect(text).toMatch(/language\s*=\s*COALESCE\(v\.language, /)
+    expect(text).toMatch(/IS DISTINCT FROM COALESCE\(v\.language, /)
+    expect(text).not.toMatch(/language\s*=\s*v\.language/)
   })
 
   test('nunca envía language a otras tablas (insert ni reconcile)', async () => {

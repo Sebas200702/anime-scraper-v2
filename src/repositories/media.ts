@@ -124,7 +124,8 @@ const reconcileWithLanguage = (
   items: ReconcileItem[]
 ) => sql`
   UPDATE ${table}
-  SET source = v.source, priority = v.priority, language = v.language
+  SET source = v.source, priority = v.priority,
+      language = COALESCE(v.language, ${table.language})
   FROM (VALUES ${sql.join(
     items.map(
       (item) =>
@@ -137,7 +138,7 @@ const reconcileWithLanguage = (
     AND ${table.src} = v.src
     AND (${table.source} IS DISTINCT FROM v.source
          OR ${table.priority} IS DISTINCT FROM v.priority
-         OR ${table.language} IS DISTINCT FROM v.language)
+         OR ${table.language} IS DISTINCT FROM COALESCE(v.language, ${table.language}))
 `
 
 const keyOf = (entityId: number, mediaType: string, src: string) =>
