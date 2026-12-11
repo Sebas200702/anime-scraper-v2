@@ -157,3 +157,59 @@ describe('ProviderRegistry language normalization', () => {
     expect(sources.map((s) => s.src)).toEqual(['https://x/fast.m3u8'])
   })
 })
+
+describe('ProviderRegistry per-provider deadline', () => {
+  test('returns the fast providers when a slow one exceeds the deadline', async () => {
+    const slow: VideoSourceProvider = {
+      id: 'slow',
+      resolveEpisode: () =>
+        new Promise((resolve) =>
+          setTimeout(
+            () =>
+              resolve({
+                sources: [source({ provider: 'slow' })],
+                subtitles: [],
+              }),
+            400
+          )
+        ),
+    }
+    const registry = new ProviderRegistry(
+      [stub('fast', [source({ provider: 'fast' })]), slow],
+      null,
+      [],
+      { providerDeadlineMs: 50 }
+    )
+    const started = Date.now()
+    const result = await registry.resolveAll(lookup)
+    expect(Date.now() - started).toBeLessThan(300)
+    expect(result.providers).toEqual(['fast'])
+    expect(result.sources.map((s) => s.provider)).toEqual(['fast'])
+  })
+
+  test('a provider rejecting after the deadline does not surface an unhandled rejection', async () => {
+    const late: VideoSourceProvider = {
+      id: 'late',
+      resolveEpisode: () =>
+        new Promise((_, reject) =>
+          setTimeout(() => reject(new Error('x')), 120)
+        ),
+    }
+    const registry = new ProviderRegistry([late], null, [], {
+      providerDeadlineMs: 20,
+    })
+    const result = await registry.resolveAll(lookup)
+    expect(result.sources).toEqual([])
+    await new Promise((resolve) => setTimeout(resolve, 200))
+  })
+
+  test('providers inside the deadline are unaffected', async () => {
+    const registry = new ProviderRegistry(
+      [stub('a', [source({ provider: 'a' })])],
+      null,
+      [],
+      { providerDeadlineMs: 1000 }
+    )
+    expect((await registry.resolveAll(lookup)).providers).toEqual(['a'])
+  })
+})

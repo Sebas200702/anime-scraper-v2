@@ -115,6 +115,8 @@ export const MIRURO_TRUNCATIONS: Readonly<Record<string, string>> = {
   du: 'nl',
   ge: 'de',
   in: 'id',
+  gr: 'el',
+  cz: 'cs',
 }
 
 /** English (and common native) language names to canonical BCP-47. */

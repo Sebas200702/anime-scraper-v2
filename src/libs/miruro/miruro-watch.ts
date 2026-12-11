@@ -383,6 +383,26 @@ export interface MiruroEpisodeRows {
 }
 
 /**
+ * `hop` segments answer 403 with only a Referer and 206 with Referer plus
+ * `Origin` (playback audit), so its rows carry both.
+ */
+const stagedHeaders = (
+  provider: string,
+  headers: Readonly<Record<string, string>> | null
+): Record<string, string> | null => {
+  if (headers === null) return null
+  const copy = { ...headers }
+  if (provider === 'hop' && copy.Origin === undefined && copy.Referer) {
+    try {
+      copy.Origin = new URL(copy.Referer).origin
+    } catch {
+      // unparseable Referer: leave the headers as upstream sent them
+    }
+  }
+  return copy
+}
+
+/**
  * Maps the parsed watch structure to `miruro_episode` +
  * `miruro_episode_subtitle` rows.
  *
@@ -437,7 +457,7 @@ export const buildMiruroEpisodeRows = (
         serverName: server.server,
         format: stream.format,
         quality: stream.quality,
-        headers: server.headers ? { ...server.headers } : null,
+        headers: stagedHeaders(provider.provider, server.headers),
         sealedSrc: sealMiruroUrl(stream.url),
         priority: 100,
         fetchedAt,

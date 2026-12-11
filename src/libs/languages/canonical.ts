@@ -52,7 +52,10 @@ const EUROPE_LABEL = /europ|espa[ñn]a|spain|castil|castell|\besp\b|\bcast\b/i
 const BRAZIL_LABEL = /brazil|brasil|\bbr\b|pt-br|\bpor\b|pob/i
 const PORTUGAL_LABEL = /portugal|europ|\bpt-pt\b/i
 const POLISH_LABEL = /pol/i
-const HANT_LABEL = /tradition|hant|taiwan|cantonese|hong ?kong/i
+const HANT_LABEL = /tradition|hant|taiwan|cantonese|hong ?kong|繁/i
+const MALAY_LABEL = /malay|melayu/i
+const ENGLISH_LABEL = /english/i
+const FILIPINO_LABEL = /pilipino|filipino|tagalog/i
 
 const displayNames = (locale: string): Intl.DisplayNames | null => {
   try {
@@ -123,6 +126,11 @@ const resolveAmbiguous = (
     return POLISH_LABEL.test(label) ? 'pl' : null
   }
   if (key === 'sp') return spanish(label)
+  // Miruro `sun` sends two-letter prefixes of English names; `ma`/`pi` are
+  // not real ISO 639-1 codes for what they carry, so they need their label.
+  if (key === 'ma') return MALAY_LABEL.test(label) ? 'ms' : null
+  if (key === 'pi') return FILIPINO_LABEL.test(label) ? 'fil' : null
+  if (key === 'mi' && ENGLISH_LABEL.test(label)) return 'en'
   return undefined
 }
 

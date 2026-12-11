@@ -410,11 +410,14 @@ describe('buildMiruroEpisodeRows: parse → staging rows (sealedSrc = seal(strea
     )
   })
 
-  test('hop stages its Referer header verbatim; headers come from the server level', () => {
+  test('hop stages its Referer plus a matching Origin (segments 403 with Referer only)', () => {
     const hop = built.rows.filter((row) => row.provider === 'hop')
     expect(hop).toHaveLength(1)
     expect(hop[0]?.serverName).toBe('Vid')
-    expect(hop[0]?.headers).toEqual({ Referer: 'https://krussdomi.com/' })
+    expect(hop[0]?.headers).toEqual({
+      Referer: 'https://krussdomi.com/',
+      Origin: 'https://krussdomi.com',
+    })
   })
 
   test('subtitle rows carry the per-provider language files verbatim', () => {

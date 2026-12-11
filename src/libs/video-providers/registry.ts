@@ -43,6 +43,52 @@ export interface ResolveAndPromoteResult {
 }
 
 const MAX_SYNONYMS = 10
+
+/**
+ * Default per-provider budget for `resolveAll`. Playback audit: every provider
+ * but tatakai/Toko answers in under 4 s, while Toko takes 70-85 s and used to
+ * hold the whole resolve.
+ */
+export const DEFAULT_PROVIDER_DEADLINE_MS = 12_000
+
+export interface ProviderRegistryOptions {
+  /** Max wait per provider in `resolveAll`; late providers contribute nothing. */
+  readonly providerDeadlineMs?: number
+}
+
+class ProviderDeadlineError extends Error {
+  constructor(id: string, deadlineMs: number) {
+    super(`provider ${id} exceeded ${deadlineMs}ms`)
+    this.name = 'ProviderDeadlineError'
+  }
+}
+
+/**
+ * Races `work` against a deadline. The late promise is observed so its
+ * eventual rejection never surfaces as unhandled.
+ */
+const withDeadline = <T>(
+  id: string,
+  deadlineMs: number,
+  work: Promise<T>
+): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new ProviderDeadlineError(id, deadlineMs)),
+      deadlineMs
+    )
+  })
+  work.catch(() => undefined)
+  return Promise.race([work, deadline])
+    .catch((error: unknown) => {
+      if (error instanceof ProviderDeadlineError) {
+        console.warn(`[providers] ${error.message}: skipped`)
+      }
+      throw error
+    })
+    .finally(() => clearTimeout(timer))
+}
 const PLACEHOLDER_TITLE_RE = /^Episode \d+$/i
 
 const isEpisodeRowMissingMetadata = (row: {
@@ -77,12 +123,18 @@ export class ProviderRegistry {
   readonly subtitleProviders: readonly SubtitleProvider[]
   private readonly db: NodePgDatabase | null
   private readonly enrichInFlight = new Set<number>()
+  private readonly providerDeadlineMs: number
 
   constructor(
     providers: readonly VideoSourceProvider[],
     db: NodePgDatabase | null = null,
-    subtitleProviders: readonly SubtitleProvider[] = []
+    subtitleProviders: readonly SubtitleProvider[] = [],
+    options: ProviderRegistryOptions = {}
   ) {
+    this.providerDeadlineMs =
+      options.providerDeadlineMs !== undefined && options.providerDeadlineMs > 0
+        ? options.providerDeadlineMs
+        : DEFAULT_PROVIDER_DEADLINE_MS
     this.providers = [...providers]
     this.db = db
     this.subtitleProviders = [...subtitleProviders]
@@ -111,13 +163,23 @@ export class ProviderRegistry {
       Promise.allSettled(
         this.providers.map(async (provider) => ({
           id: provider.id,
-          result: await provider.resolveEpisode(lookup),
+          result: await withDeadline(
+            provider.id,
+            this.providerDeadlineMs,
+            Promise.resolve().then(() => provider.resolveEpisode(lookup))
+          ),
         }))
       ),
       subtitleLookup !== null && this.subtitleProviders.length > 0
         ? Promise.allSettled(
             this.subtitleProviders.map((provider) =>
-              provider.resolveSubtitles(subtitleLookup)
+              withDeadline(
+                provider.id,
+                this.providerDeadlineMs,
+                Promise.resolve().then(() =>
+                  provider.resolveSubtitles(subtitleLookup)
+                )
+              )
             )
           )
         : Promise.resolve([]),
