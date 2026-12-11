@@ -1,0 +1,153 @@
+import { describe, expect, test } from 'bun:test'
+import { mkdtempSync, readFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+import { createAnizipClient } from '../../src/libs/images/anizip/client.js'
+import type { MediaWriter } from '../../src/libs/images/anizip/media.js'
+import {
+  type AnizipPayload,
+  parseAnizipImages,
+  trimPayload,
+} from '../../src/libs/images/anizip/parse.js'
+import { runAnizip } from '../../src/libs/images/anizip/run.js'
+import {
+  createJsonStore,
+  createProcessedSet,
+} from '../../src/libs/images/anizip/state.js'
+
+const payload: AnizipPayload = JSON.parse(
+  readFileSync('tests/fixtures/images/anizip/mappings.json', 'utf8')
+)
+const scratch = () => createJsonStore(mkdtempSync(join(tmpdir(), 'az-')))
+
+describe('ani.zip parsing', () => {
+  test('maps cover types, drops blank banner, dedupes, ignores unknown', () => {
+    const { items, skippedPlaceholder, idMismatch } = parseAnizipImages(
+      21,
+      payload
+    )
+    expect(idMismatch).toBe(false)
+    expect(skippedPlaceholder).toBe(1)
+    expect(items.map((i) => i.mediaType).sort()).toEqual([
+      'background',
+      'clearlogo',
+      'poster',
+    ])
+    expect(items.every((i) => i.source === 'anizip' && i.priority === 45)).toBe(
+      true
+    )
+  })
+
+  test('answer for another MAL id is rejected', () => {
+    const r = parseAnizipImages(22, payload)
+    expect(r.idMismatch).toBe(true)
+    expect(r.items).toEqual([])
+  })
+
+  test('cache keeps only mal id + images', () => {
+    const t = trimPayload(21, { ...payload, episodes: { 1: {} } } as never)
+    expect(Object.keys(t).sort()).toEqual([
+      'images',
+      'mal_id',
+      'mappings',
+      'status',
+    ])
+  })
+})
+
+describe('ani.zip client + run', () => {
+  const fakePool = (log: string[]) => ({
+    request: async (url: string) => {
+      log.push(url)
+      return url.endsWith('=404')
+        ? { status: 404, text: '', headers: { get: () => null } }
+        : {
+            status: 200,
+            text: JSON.stringify(payload),
+            headers: { get: () => null },
+          }
+    },
+  })
+
+  test('requests mal_id, caches, 404 is cached as notfound', async () => {
+    const log: string[] = []
+    const client = createAnizipClient({ pool: fakePool(log), store: scratch() })
+    expect((await client.get(21)).status).toBe('ok')
+    await client.get(21)
+    expect((await client.get(404)).status).toBe('notfound')
+    expect(log).toEqual([
+      'https://api.ani.zip/mappings?mal_id=21',
+      'https://api.ani.zip/mappings?mal_id=404',
+    ])
+  })
+
+  test('429 after retries stops with a ban error', async () => {
+    const client = createAnizipClient({
+      pool: {
+        request: async () => ({
+          status: 429,
+          text: '',
+          headers: { get: () => null },
+        }),
+      },
+      store: scratch(),
+      wait: async () => {},
+    })
+    await expect(client.get(1)).rejects.toThrow('throttling')
+  })
+
+  test('run saves through the writer with source anizip, skipping existing', async () => {
+    const saved: { items: { mediaType: string }[]; source: string }[] = []
+    const existing = new Set([
+      'anime|21|https://artworks.thetvdb.com/banners/v4/series/81797/posters/a.jpg',
+    ])
+    const writer: MediaWriter = {
+      existingKeys: async () => existing,
+      save: async (items, source) => {
+        saved.push({ items: items as never, source })
+        return items.length
+      },
+    }
+    const client = createAnizipClient({ pool: fakePool([]), store: scratch() })
+    const processed = await createProcessedSet(scratch())
+    const report = await runAnizip([21, 404], {
+      client,
+      writer,
+      processed,
+      dry: false,
+      concurrency: 2,
+    })
+    expect(report).toMatchObject({
+      fetched: 1,
+      notFound: 1,
+      inserted: 2,
+      skippedExisting: 1,
+      skippedPlaceholder: 1,
+    })
+    expect(saved).toHaveLength(1)
+    expect(saved[0]?.source).toBe('anizip')
+    expect(saved[0]?.items.map((i) => i.mediaType).sort()).toEqual([
+      'background',
+      'clearlogo',
+    ])
+    expect(processed.has('21')).toBe(true)
+  })
+
+  test('dry run writes nothing and leaves ids unprocessed', async () => {
+    let wrote = 0
+    const writer: MediaWriter = {
+      existingKeys: async () => new Set(),
+      save: async () => ++wrote,
+    }
+    const processed = await createProcessedSet(scratch())
+    const report = await runAnizip([21], {
+      client: createAnizipClient({ pool: fakePool([]), store: scratch() }),
+      writer,
+      processed,
+      dry: true,
+    })
+    expect(wrote).toBe(0)
+    expect(report.inserted).toBe(3 - 0)
+    expect(processed.has('21')).toBe(false)
+  })
+})

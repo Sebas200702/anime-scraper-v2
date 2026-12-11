@@ -1,0 +1,5 @@
+{"result":"ok","data":[
+{"id":"801513ba-a712-498c-8f57-cae55b38cc92","attributes":{"links":{"mal":"2"}},"relationships":[{"type":"cover_art","attributes":{"fileName":"81e1c82d-6672-400c-8c58-4ff9bfb89031.jpg"}}]},
+{"id":"30196491-8fc2-4961-8886-a58f898b1b3e","attributes":{"links":{"mal":"113958"}},"relationships":[{"type":"cover_art","attributes":{"fileName":"b2eada4d-4311-4b3d-ab23-cc3bcbaa1c67.jpg"}}]},
+{"id":"5a143603-d575-4062-9528-12c2ddb83af3","attributes":{"links":null},"relationships":[]}
+]}
