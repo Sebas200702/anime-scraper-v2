@@ -3,6 +3,9 @@ import { type HeaderReader, send } from '../../transport.js'
 /** Generic client name: no contact data, no project identifiers. */
 export const USER_AGENT = 'anime-image-backfill/1.0'
 
+/** Wikidata's server-side query limit is 60 s; wait slightly longer. */
+export const CLIENT_TIMEOUT_MS = 65_000
+
 export interface HttpResult {
   status: number
   text: string
@@ -30,9 +33,9 @@ export const transportGet: HttpGet = (url, options = {}) =>
     headers: { 'user-agent': USER_AGENT, ...options.headers },
     body: options.body,
     proxy: options.proxy,
-    headersTimeoutMs: 30_000,
-    bodyTimeoutMs: 60_000,
-    signal: AbortSignal.timeout(60_000),
+    headersTimeoutMs: CLIENT_TIMEOUT_MS,
+    bodyTimeoutMs: CLIENT_TIMEOUT_MS,
+    signal: AbortSignal.timeout(CLIENT_TIMEOUT_MS),
   })
 
 export const sleep = (ms: number) =>

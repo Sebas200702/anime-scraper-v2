@@ -10,6 +10,25 @@ export class WikidataBanError extends Error {
   }
 }
 
+/** A query that still failed (timeout, 429, 5xx) after every retry. */
+export class WikidataTransientError extends Error {
+  constructor(message: string) {
+    super(message)
+    this.name = 'WikidataTransientError'
+  }
+}
+
+const TIMEOUT_PATTERN = /timed? ?out|timeout|aborted|ECONNRESET|socket/i
+
+/** True for failures worth retrying or splitting (never a ban). */
+export const isTransientError = (error: unknown): boolean =>
+  error instanceof WikidataTransientError ||
+  (error instanceof Error &&
+    !(error instanceof WikidataBanError) &&
+    (error.name === 'TimeoutError' ||
+      error.name === 'AbortError' ||
+      TIMEOUT_PATTERN.test(error.message)))
+
 export interface SparqlClientOptions {
   http: HttpGet
   store: JsonStore
@@ -26,7 +45,7 @@ export const createSparqlClient = ({
   http,
   store,
   gapMs = 1_000,
-  maxAttempts = 6,
+  maxAttempts = 3,
   wait = sleep,
 }: SparqlClientOptions) => {
   let lastCall = 0
@@ -46,14 +65,23 @@ export const createSparqlClient = ({
       lastCall = Date.now()
       stats.network++
 
-      const res = await http(SPARQL_ENDPOINT, {
-        method: 'POST',
-        headers: {
-          accept: 'application/sparql-results+json',
-          'content-type': 'application/x-www-form-urlencoded',
-        },
-        body: new URLSearchParams({ query: sparql }).toString(),
-      })
+      let res: Awaited<ReturnType<HttpGet>>
+      try {
+        res = await http(SPARQL_ENDPOINT, {
+          method: 'POST',
+          headers: {
+            accept: 'application/sparql-results+json',
+            'content-type': 'application/x-www-form-urlencoded',
+          },
+          body: new URLSearchParams({ query: sparql }).toString(),
+        })
+      } catch (error) {
+        if (!isTransientError(error)) throw error
+        if (attempt >= maxAttempts) throw error
+        stats.retries++
+        await wait(Math.min(60_000, 2_000 * 2 ** (attempt - 1)))
+        continue
+      }
 
       if (res.status === 200) {
         const json = JSON.parse(res.text) as SparqlJson
@@ -61,8 +89,13 @@ export const createSparqlClient = ({
         return json
       }
       if (res.status === 403) throw new WikidataBanError(res.status)
-      if (!RETRYABLE.has(res.status) || attempt >= maxAttempts) {
+      if (!RETRYABLE.has(res.status)) {
         throw new Error(`Wikidata SPARQL failed: HTTP ${res.status}`)
+      }
+      if (attempt >= maxAttempts) {
+        throw new WikidataTransientError(
+          `Wikidata SPARQL failed: HTTP ${res.status}`
+        )
       }
       stats.retries++
       const retryAfter = Number(res.headers.get('retry-after'))

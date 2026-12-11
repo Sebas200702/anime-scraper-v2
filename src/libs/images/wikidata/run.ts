@@ -1,4 +1,4 @@
-import { type SparqlClient } from './client.js'
+import { type SparqlClient, isTransientError } from './client.js'
 import {
   type InsertReport,
   type MediaWriter,
@@ -29,8 +29,13 @@ export interface IdsReport {
   staff: Record<string, StaffIds>
 }
 
+/** Smallest chunk a failing query is split down to. */
+export const MIN_SPLIT_IDS = 50
+
 export interface KindReport extends InsertReport {
   targets: number
+  /** Chunks that still failed after retries and splitting (skipped). */
+  failedChunks: number
   matched: number
   withImage: number
 }
@@ -62,13 +67,29 @@ export const runWikidata = async (
     const kindReport: KindReport = {
       ...emptyInsertReport(),
       targets: ids.length,
+      failedChunks: 0,
       matched: 0,
       withImage: 0,
     }
     const total = emptyInsertReport()
 
-    for (const part of chunk(ids, MAX_VALUES_PER_QUERY)) {
-      const json = await deps.client.query(buildQuery(kind, part))
+    const handle = async (part: number[]): Promise<void> => {
+      let json: Awaited<ReturnType<WikidataDeps['client']['query']>>
+      try {
+        json = await deps.client.query(buildQuery(kind, part))
+      } catch (error) {
+        if (!isTransientError(error)) throw error
+        if (part.length > MIN_SPLIT_IDS * 2 - 1) {
+          const mid = Math.ceil(part.length / 2)
+          log(`${kind}: ${part.length} ids failed, splitting`)
+          await handle(part.slice(0, mid))
+          await handle(part.slice(mid))
+          return
+        }
+        kindReport.failedChunks++
+        log(`${kind}: skipped chunk of ${part.length} ids (${String(error)})`)
+        return
+      }
       const entries = parseBindings(json, new Set(part))
       kindReport.matched += entries.size
       kindReport.withImage += [...entries.values()].filter(
@@ -103,6 +124,8 @@ export const runWikidata = async (
       }
       log(`${kind}: ${part.length} ids -> ${entries.size} on Wikidata`)
     }
+
+    for (const part of chunk(ids, MAX_VALUES_PER_QUERY)) await handle(part)
     Object.assign(kindReport, total)
     report.kinds[kind] = kindReport
   }
