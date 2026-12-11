@@ -86,6 +86,65 @@ describe('mergeGroup', () => {
   })
 })
 
+describe('mergeGroup streams', () => {
+  const link = (music_id: number, url: string, external_id: string | null) => ({
+    music_id,
+    provider: 'amazon',
+    url,
+    external_id,
+    country: 'US',
+  })
+  const run = async (rows: ReturnType<typeof link>[]) => {
+    const updates: { text: string; params: unknown[] }[] = []
+    const tx = {
+      execute: async (q: SQL) => {
+        const { sql: text, params } = dialect.sqlToQuery(q)
+        const flatText = flat(text)
+        if (/FOR UPDATE/.test(flatText)) {
+          return { rows: [{ id: 1 }, { id: 2 }], rowCount: 2 }
+        }
+        if (/^SELECT music_id, provider/.test(flatText)) {
+          return { rows, rowCount: rows.length }
+        }
+        if (/^UPDATE music_stream SET url/.test(flatText)) {
+          updates.push({ text: flatText, params })
+        }
+        return { rows: [], rowCount: 0 }
+      },
+    }
+    await mergeGroup(tx as never, group)
+    return updates
+  }
+
+  test('direct album link with external_id replaces a search URL', async () => {
+    const updates = await run([
+      link(1, 'https://www.amazon.com/s?k=lost+in+paradise', null),
+      link(2, 'https://music.amazon.com/albums/B0ABC', 'B0ABC'),
+    ])
+    expect(updates).toHaveLength(1)
+    expect(updates[0]?.params).toContain(
+      'https://music.amazon.com/albums/B0ABC'
+    )
+    expect(updates[0]?.params).toContain('B0ABC')
+  })
+
+  test('tie keeps the survivor row', async () => {
+    const updates = await run([
+      link(1, 'https://music.amazon.com/albums/A', 'A'),
+      link(2, 'https://music.amazon.com/albums/B', 'B'),
+    ])
+    expect(updates).toHaveLength(0)
+  })
+
+  test('external_id beats a direct URL without one', async () => {
+    const updates = await run([
+      link(1, 'https://music.amazon.com/albums/A', null),
+      link(2, 'https://music.amazon.com/albums/B', 'B'),
+    ])
+    expect(updates).toHaveLength(1)
+  })
+})
+
 describe('writeSnapshot', () => {
   test('fails instead of overwriting an existing snapshot', async () => {
     const { tx } = fakeTx([], true)

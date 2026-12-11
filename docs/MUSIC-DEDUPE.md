@@ -29,6 +29,11 @@ per group, rows locked with `SELECT ... FOR UPDATE`.
 - `music_artist`: insert `ON CONFLICT DO NOTHING`.
 - `music_media` (unique `music_id, media_type, src`), `music_stream` (unique
   `music_id, provider`): `UPDATE ... WHERE NOT EXISTS`; leftovers cascade away.
+  For `music_stream`, per provider the best link of the group survives first:
+  a row with `external_id` beats one without, a direct URL beats a search URL
+  (`/search` or `?k=`/`?q=`-style), a tie keeps the survivor's row. The better
+  duplicate's `url`/`external_id`/`country` are copied onto the survivor's row
+  before the duplicate is deleted.
 - `music_version`: plain `UPDATE` (`version_id` is globally unique).
 - Null survivor fields (`title`, `album`, `duration`, `lyrics`, `release_date`,
   `source`) are filled from the duplicate, then the duplicate row is deleted.
@@ -38,7 +43,11 @@ per group, rows locked with `SELECT ... FOR UPDATE`.
 - Real run only against local `anidev` on 127.0.0.1/localhost.
 - Snapshot first: `ingest.music_dedupe_before (tbl text, row jsonb)` holds
   every affected `music` row and its child rows. The script fails if the table
-  already exists; drop it by hand to re-run.
+  already exists; drop it by hand to re-run. An interrupted run leaves
+  `ingest.music_dedupe_before` in place and the next run refuses until it is
+  renamed or dropped, e.g.
+  `ALTER TABLE ingest.music_dedupe_before RENAME TO music_dedupe_before_<date>`.
 - `--dry` writes only `.cache/music-dedupe/groups.json` (groups, suspicious
-  groups, ids, titles, artists, anime ids).
+  groups, ids, titles, artists, anime ids). It overwrites that file on every
+  run.
 - Production gets the result through the maintainer's dump restore.

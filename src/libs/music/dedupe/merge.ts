@@ -1,4 +1,5 @@
 import { type SQL, sql } from 'drizzle-orm'
+import { type StreamLink, isBetterStream } from './streams.js'
 import type { MergeCounts, MergeGroup } from './types.js'
 
 /** Lo mínimo que usamos de `db`/`tx`: ejecutar SQL. */
@@ -7,6 +8,31 @@ export interface Executor {
 }
 
 const count = (res: { rowCount: number | null }): number => res.rowCount ?? 0
+
+/**
+ * `music_stream` es único por (music_id, provider): por proveedor se queda el
+ * mejor enlace del grupo, copiándolo sobre la fila del sobreviviente.
+ */
+const keepBestStreams = async (
+  tx: Executor,
+  keep: number,
+  dup: number
+): Promise<void> => {
+  const res = await tx.execute(sql`
+    SELECT music_id, provider, url, external_id, country FROM music_stream
+    WHERE music_id IN (${keep}, ${dup})`)
+  const rows = res.rows as (StreamLink & { music_id: number })[]
+  for (const better of rows.filter((r) => r.music_id === dup)) {
+    const current = rows.find(
+      (r) => r.music_id === keep && r.provider === better.provider
+    )
+    if (!current || !isBetterStream(better, current)) continue
+    await tx.execute(sql`
+      UPDATE music_stream SET url = ${better.url},
+        external_id = ${better.external_id}, country = ${better.country}
+      WHERE music_id = ${keep} AND provider = ${better.provider}`)
+  }
+}
 
 /** Mueve los hijos de `dup` a `keep` sin crear filas repetidas. */
 const moveChildren = async (
@@ -42,6 +68,7 @@ const moveChildren = async (
         SELECT 1 FROM music_media k WHERE k.music_id = ${keep}
           AND k.media_type = m.media_type AND k.src = m.src)`)
   )
+  await keepBestStreams(tx, keep, dup)
   const music_stream = count(
     await tx.execute(sql`
       UPDATE music_stream m SET music_id = ${keep}
