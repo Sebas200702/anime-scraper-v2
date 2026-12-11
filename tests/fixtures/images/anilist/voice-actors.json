@@ -1,0 +1,15 @@
+{"data":{
+"c40":{"id":40,"media":{"edges":[
+ {"voiceActorRoles":[
+  {"voiceActor":{"id":95075,"name":{"full":"Mayumi Tanaka","native":"田中真弓","alternative":["Mayumi Abe (阿部真弓)"]},"image":{"large":"https://s4.anilist.co/file/anilistcdn/staff/large/n95075-1qD4TeW1ON92.png"},"languageV2":"Japanese"}},
+  {"voiceActor":{"id":95472,"name":{"full":"Colleen Clinkenbeard","native":null,"alternative":["Carmen Smith"]},"image":{"large":"https://s4.anilist.co/file/anilistcdn/staff/large/n95472-fznpewUW95vm.jpg"},"languageV2":"English"}}]},
+ {"voiceActorRoles":[
+  {"voiceActor":{"id":95075,"name":{"full":"Mayumi Tanaka","native":"田中真弓","alternative":[]},"image":{"large":"https://s4.anilist.co/file/anilistcdn/staff/large/n95075-1qD4TeW1ON92.png"},"languageV2":"Japanese"}}]}
+]}},
+"c41":null,
+"c42":{"id":42,"media":{"edges":[
+ {"voiceActorRoles":[
+  {"voiceActor":{"id":1,"name":{"full":"Kana Hanazawa","native":"花澤香菜","alternative":["HanaKana"]},"image":{"large":"https://s4.anilist.co/file/anilistcdn/staff/large/n1.png"},"languageV2":"Japanese"}},
+  {"voiceActor":{"id":2,"name":{"full":"Aya Hirano","native":"平野綾","alternative":[]},"image":{"large":"https://s4.anilist.co/file/anilistcdn/staff/large/default.jpg"},"languageV2":"Japanese"}}]}
+]}}
+},"errors":[{"message":"Not Found.","status":404,"path":["c41"]}]}
