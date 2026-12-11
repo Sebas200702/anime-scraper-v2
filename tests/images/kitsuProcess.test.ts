@@ -105,6 +105,48 @@ describe('kitsu processors', () => {
     expect(t.stats.mappedIdsFilled).toBe(2)
   })
 
+  test('manga: a MAL id mapped to two kitsu ids is ambiguous, no kitsu_id written', async () => {
+    const dup = structuredClone(manga) as typeof manga
+    // MAL 2 now also maps to kitsu 4 (already included): two kitsu ids for one MAL id.
+    const extra = structuredClone(dup.data[0]) as (typeof dup.data)[number]
+    extra.id = '99999'
+    extra.relationships.item.data.id = '4'
+    dup.data.push(extra)
+    const t = setup({ manga: dup })
+    await processMangaBatch([1, 2], t.ctx)
+    expect(t.filled).toEqual([{ mangaId: 1, kitsuId: 4 }])
+    expect(t.stats.ambiguousMapping).toBe(1)
+    expect(t.savedManga.some((r) => r.mangaId === 2)).toBe(false)
+  })
+
+  test('manga: the same pair repeated is deduped, not ambiguous', async () => {
+    const dup = structuredClone(manga) as typeof manga
+    dup.data.push(structuredClone(dup.data[0]) as (typeof dup.data)[number])
+    const t = setup({ manga: dup })
+    await processMangaBatch([1, 2], t.ctx)
+    expect(t.filled.map((f) => f.mangaId).sort()).toEqual([1, 2])
+    expect(t.stats.ambiguousMapping).toBe(0)
+  })
+
+  test('manga: a failing kitsu_id upsert does not lose the image inserts', async () => {
+    const t = setup({ manga })
+    t.ctx.sink.fillMangaKitsuIds = async () => {
+      throw new Error('boom')
+    }
+    await processMangaBatch([1, 2], t.ctx)
+    expect(t.savedManga.length).toBe(4)
+    expect(t.stats.errors).toBe(1)
+  })
+
+  test('people: duplicate staff media in one batch is inserted once', async () => {
+    const dup = structuredClone(people) as typeof people
+    dup.data.push(structuredClone(dup.data[0]) as (typeof dup.data)[number])
+    const t = setup({ people: dup })
+    await processPeopleBatch([1, 2], t.ctx)
+    const keys = t.saved.map((s) => `${s.entityId}|${s.mediaType}|${s.src}`)
+    expect(new Set(keys).size).toBe(keys.length)
+  })
+
   test('people: staff poster saved through saveMedia, unmapped ids skipped', async () => {
     const t = setup({ people })
     await processPeopleBatch([1, 2, 99999999], t.ctx)

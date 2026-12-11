@@ -75,6 +75,7 @@ export const runEntity = async (
       await processMangaBatch(batch, ctx)
       tick()
     })
+    console.log(`[manga] ambiguousMapping=${ctx.stats.ambiguousMapping}`)
   } else if (entity === 'people') {
     const targets = (await staffTargets(options.limit)).map((r) => r.mal_id)
     const batches = chunk(targets, BATCH_SIZE)

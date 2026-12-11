@@ -59,6 +59,43 @@ const media = (
   size: string
 ): NewMedia => ({ entityType, entityId, mediaType, src, size, source: SOURCE })
 
+/** Una fila por (entidad, tipo, src): un lote con repetidos no duplica filas. */
+const uniqueMedia = (items: NewMedia[]): NewMedia[] => {
+  const seen = new Set<string>()
+  return items.filter((i) => {
+    const key = `${i.entityType}|${i.entityId}|${i.mediaType}|${i.src}`
+    if (seen.has(key)) return false
+    seen.add(key)
+    return true
+  })
+}
+
+/**
+ * Un mismo MAL id puede mapear a dos ids de Kitsu (Postgres rechaza ese lote
+ * con "ON CONFLICT DO UPDATE command cannot affect row a second time"). El par
+ * repetido se deduplica; si los ids difieren es ambiguo y no se escribe.
+ */
+const resolveKitsuPairs = (
+  items: { malId: number; kitsuId: number }[]
+): {
+  pairs: { mangaId: number; kitsuId: number }[]
+  ambiguous: Set<number>
+} => {
+  const byManga = new Map<number, Set<number>>()
+  for (const { malId, kitsuId } of items) {
+    const set = byManga.get(malId) ?? new Set<number>()
+    set.add(kitsuId)
+    byManga.set(malId, set)
+  }
+  const pairs: { mangaId: number; kitsuId: number }[] = []
+  const ambiguous = new Set<number>()
+  for (const [mangaId, kitsuIds] of byManga) {
+    if (kitsuIds.size > 1) ambiguous.add(mangaId)
+    else pairs.push({ mangaId, kitsuId: [...kitsuIds][0] as number })
+  }
+  return { pairs, ambiguous }
+}
+
 /** Anime (`anime_id` → `kitsu_id`): `posterImage` y `coverImage`. */
 export const processAnimeBatch = async (
   batch: { anime_id: number; kitsu_id: number }[],
@@ -79,7 +116,7 @@ export const processAnimeBatch = async (
     if (images.cover && acceptUrl(images.cover, ctx))
       items.push(media('anime', anime_id, 'banner', images.cover, 'large'))
   }
-  ctx.stats.inserted += await ctx.sink.saveMedia(items)
+  ctx.stats.inserted += await ctx.sink.saveMedia(uniqueMedia(items))
 }
 
 /** Manga por mapping MAL: `posterImage` → cover, `coverImage` → banner. */
@@ -90,10 +127,14 @@ export const processMangaBatch = async (malIds: number[], ctx: Ctx) => {
   )
   if (!json) return
   const rows: Parameters<KitsuSink['saveMangaMedia']>[0] = []
-  const pairs: { mangaId: number; kitsuId: number }[] = []
-  for (const item of parseMangaMappings(json)) {
-    if (!malIds.includes(item.malId)) continue
-    pairs.push({ mangaId: item.malId, kitsuId: item.kitsuId })
+  const mapped = parseMangaMappings(json).filter((i) =>
+    malIds.includes(i.malId)
+  )
+  const { pairs, ambiguous } = resolveKitsuPairs(mapped)
+  ctx.stats.ambiguousMapping += ambiguous.size
+  for (const item of mapped) {
+    // Con dos candidatos no se sabe cuál es la portada correcta.
+    if (ambiguous.has(item.malId)) continue
     if (item.poster && (await acceptPoster(item.poster, ctx)))
       rows.push({
         mangaId: item.malId,
@@ -109,7 +150,13 @@ export const processMangaBatch = async (malIds: number[], ctx: Ctx) => {
         size: 'large',
       })
   }
-  ctx.stats.mappedIdsFilled += await ctx.sink.fillMangaKitsuIds(pairs)
+  // El id y las imágenes son independientes: si uno falla, el otro se guarda.
+  try {
+    ctx.stats.mappedIdsFilled += await ctx.sink.fillMangaKitsuIds(pairs)
+  } catch (error) {
+    ctx.stats.errors++
+    console.warn(`kitsu: no se guardaron kitsu_id: ${(error as Error).message}`)
+  }
   ctx.stats.inserted += await ctx.sink.saveMangaMedia(rows)
 }
 
@@ -126,7 +173,7 @@ export const processPeopleBatch = async (malIds: number[], ctx: Ctx) => {
     if (acceptUrl(item.poster, ctx))
       items.push(media('staff', item.malId, 'poster', item.poster, 'original'))
   }
-  ctx.stats.inserted += await ctx.sink.saveMedia(items)
+  ctx.stats.inserted += await ctx.sink.saveMedia(uniqueMedia(items))
 }
 
 /** Personajes de un anime (alternativas): `malId` → `character_media`. */

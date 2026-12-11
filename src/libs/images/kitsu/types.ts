@@ -40,6 +40,8 @@ export interface KitsuStats {
   unverified: number
   /** `manga_external_ids.kitsu_id` rellenados. */
   mappedIdsFilled: number
+  /** MAL ids de manga con más de un id de Kitsu: no se escribe `kitsu_id`. */
+  ambiguousMapping: number
 }
 
 export const emptyStats = (): KitsuStats => ({
@@ -52,4 +54,5 @@ export const emptyStats = (): KitsuStats => ({
   placeholderByUrl: 0,
   unverified: 0,
   mappedIdsFilled: 0,
+  ambiguousMapping: 0,
 })
