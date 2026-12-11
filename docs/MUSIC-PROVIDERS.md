@@ -73,3 +73,41 @@ Request: `{ "musicId": <positive integer> }`.
 
 Concurrent requests for the same `musicId` share one resolve (in-flight
 de-dup). Unlike `/v1/resolve` there is no negative cache.
+
+## Previews: `POST /v1/resolve-preview`
+
+30 s try-before-play clips, resolved on demand, never a player source and never
+persisted (Deezer signs its URLs). `MusicPreviewResolver`
+(`preview-resolver.ts`) runs the keyless providers in parallel, each under a
+deadline (default 8 s); a failing provider only drops itself.
+
+- `ItunesPreviewProvider` (`itunes.apple.com/search`, `entity=song`) and
+  `DeezerPreviewProvider` (`api.deezer.com/search`). Both return at most one
+  hit: the best title match with a preview URL, similarity >= 0.6
+  (`similarity.ts`, bigram Dice over `normalizeText`, brackets and punctuation
+  ignored); artist similarity only breaks ties.
+- Request, auth and error shapes are the same as `/v1/resolve-music`
+  (`music-id-route.ts`). 200 body:
+  `{ "previews": [{ provider, previewUrl, trackName, artistName, artworkUrl?, durationMs?, matchScore }] }`,
+  best score first, `[]` when nothing matches (or the track is not an OP/ED
+  with an anime link). 404 `NotFound` only when the music row does not exist.
+
+## Lyrics: `POST /v1/resolve-lyrics`
+
+`MusicLyricsResolver` (`lyrics-resolver.ts`), all requests through the
+proxy-aware fetch:
+
+1. NetEase (`/api/search/get` then `/api/song/lyric`; the `/web` search variant
+   is encrypted) and LRCLIB (`lrclib.net/api/search`) run in parallel.
+2. Only when neither returns lyrics, Uta-Net (plain text) runs. Its WAF answers
+   403 to a User-Agent containing "(KHTML, like Gecko)", so it sends a plain
+   Chrome UA.
+3. Synced LRC wins over plain; the higher title match wins inside each group.
+   NetEase `tlyric` is returned as `translation` even when LRCLIB supplied the
+   synced text. Every source needs title similarity >= 0.6.
+
+200 body: `{ "lyrics": null }` when nothing was found, else
+`{ "lyrics": { source, synced, lrc?, plain?, translation?, matchScore } }`
+(`lrc` only when `synced`). Not persisted by the scraper, and no TV-size
+alignment here (that is the lyric worker, task T2b). Auth and 400/401/404/500
+shapes match `/v1/resolve-music`.

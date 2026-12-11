@@ -13,7 +13,14 @@ import { CONFIG } from './config/config.js'
 import { closeDb, db, pool } from './libs/db.js'
 import { AnimeThemesMusicProvider } from './libs/music-providers/animethemes-provider.js'
 import { createMusicDbStore } from './libs/music-providers/db-store.js'
+import { DeezerPreviewProvider } from './libs/music-providers/deezer-preview-provider.js'
+import { ItunesPreviewProvider } from './libs/music-providers/itunes-preview-provider.js'
+import { LrclibLyricsProvider } from './libs/music-providers/lrclib-lyrics-provider.js'
+import { MusicLyricsResolver } from './libs/music-providers/lyrics-resolver.js'
+import { NeteaseLyricsProvider } from './libs/music-providers/netease-lyrics-provider.js'
+import { MusicPreviewResolver } from './libs/music-providers/preview-resolver.js'
 import { MusicProviderRegistry } from './libs/music-providers/registry.js'
+import { UtaNetLyricsProvider } from './libs/music-providers/utanet-lyrics-provider.js'
 import { AnimeAv1Provider } from './libs/video-providers/animeav1-provider.js'
 import {
   AnimeGratisEsProvider,
@@ -177,13 +184,27 @@ const providerRegistry = new ProviderRegistry(
 )
 
 // Music source plugins: add new providers to this array.
+const musicStore = createMusicDbStore()
 const musicRegistry = new MusicProviderRegistry(
   [new AnimeThemesMusicProvider()],
-  createMusicDbStore()
+  musicStore
+)
+// 30 s try-before-play previews (never a player source), keyless providers.
+const previewResolver = new MusicPreviewResolver(
+  [new ItunesPreviewProvider(), new DeezerPreviewProvider()],
+  musicStore
+)
+// NetEase and LRCLIB race in parallel; Uta-Net plain text only as fallback.
+const lyricsResolver = new MusicLyricsResolver(
+  [new NeteaseLyricsProvider(), new LrclibLyricsProvider()],
+  [new UtaNetLyricsProvider()],
+  musicStore
 )
 
 const providerHandler = createProviderServerHandler({
   resolveMusic: (musicId) => musicRegistry.resolve(musicId),
+  resolvePreview: (musicId) => previewResolver.resolve(musicId),
+  resolveLyrics: (musicId) => lyricsResolver.resolve(musicId),
   resolve: (request) => providerRegistry.resolveAndPromote(request),
   secret: process.env.PROVIDER_SERVICE_SECRET,
   providerIds: providerRegistry.providerIds,
@@ -199,7 +220,9 @@ const server = Bun.serve({
 
     if (
       url.pathname === '/v1/resolve' ||
-      url.pathname === '/v1/resolve-music'
+      url.pathname === '/v1/resolve-music' ||
+      url.pathname === '/v1/resolve-preview' ||
+      url.pathname === '/v1/resolve-lyrics'
     ) {
       return await providerHandler(request)
     }
