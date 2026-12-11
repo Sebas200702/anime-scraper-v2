@@ -285,7 +285,7 @@ describe('OpenSubtitlesProvider', () => {
       },
       {
         provider: 'opensubtitles',
-        language: 'swe',
+        language: 'sv',
         src: 'https://subs.example.com/swe.srt',
       },
     ])
@@ -370,6 +370,8 @@ describe('ProviderRegistry with SubtitleProvider', () => {
               src: 'https://cdn.example.com/video.m3u8',
               headers: null,
               priority: 10,
+              audioLanguage: 'ja',
+              hardsubLanguage: null,
             },
           ],
           subtitles: [

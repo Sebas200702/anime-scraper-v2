@@ -27,6 +27,7 @@
  *
  * @see src/libs/video-providers/types.ts
  */
+import { canonicalizeLanguage } from '../languages/canonical.js'
 import { createProviderFetch } from './provider-proxy.js'
 import type {
   NormalizedSubtitleTrack,
@@ -46,7 +47,20 @@ const DEFAULT_TOKO_ORIGIN = 'http://127.0.0.1:8099'
  * keeping a hard ceiling. See {@link TatakaiProviderOptions.timeoutMs}.
  */
 export const DEFAULT_TOKO_TIMEOUT_MS = 180_000
-const TATAKAI_PRIORITY = 5
+/**
+ * Sorts after Miruro (sun 10 / hop 40 / bee 50), jkanime (30) and the Spanish
+ * direct sources (20-29): measured playback audit shows Toko rows are the
+ * least reliable, so they are a fallback, not the first choice. Knob (200)
+ * still sorts after it.
+ */
+export const TATAKAI_PRIORITY = 70
+
+/**
+ * Toko upstreams whose mp4 links never play; rows from them are discarded.
+ * Matched as a slug prefix on a `-` boundary because Toko appends the audio
+ * track (`nebula-animegg-sub`, `nebula-animegg-dub`).
+ */
+const BROKEN_TOKO_SOURCES: ReadonlySet<string> = new Set(['nebula-animegg'])
 
 /** Headers forwarded to the player; everything else (Cookie, auth, …) is dropped. */
 const CANONICAL_HEADERS: Readonly<
@@ -164,6 +178,21 @@ const refererCandidatesOf = (row: TokoRow): readonly string[] | undefined => {
   return candidates.length > 0 ? candidates : undefined
 }
 
+const slugOf = (value: string | null): string =>
+  (value ?? '').toLowerCase().replace(/[^a-z0-9]+/g, '-')
+
+const isBrokenSlug = (slug: string): boolean => {
+  for (const broken of BROKEN_TOKO_SOURCES) {
+    if (slug === broken || slug.startsWith(`${broken}-`)) return true
+  }
+  return false
+}
+
+const isBrokenSource = (row: TokoRow): boolean =>
+  [row.source, row.providerKey, row.providerName, row.server].some((value) =>
+    isBrokenSlug(slugOf(asString(value)))
+  )
+
 const subtitleTracksOf = (row: TokoRow): NormalizedSubtitleTrack[] => {
   const raw = row.subtitles
   if (!Array.isArray(raw)) return []
@@ -174,7 +203,13 @@ const subtitleTracksOf = (row: TokoRow): NormalizedSubtitleTrack[] => {
     const src = asString(record.url) ?? asString(record.src)
     const language = asString(record.language) ?? asString(record.label)
     if (src === null || !isHttpUrl(src) || language === null) continue
-    tracks.push({ provider: 'tatakai', language, src })
+    const label = asString(record.label)
+    tracks.push({
+      provider: 'tatakai',
+      language,
+      ...(label !== null ? { label } : {}),
+      src,
+    })
   }
   return tracks
 }
@@ -229,6 +264,7 @@ export class TatakaiProvider implements VideoSourceProvider {
         .map((row) => asRecord(row))
         .filter((row): row is TokoRow => {
           if (row === null || playableFormat(row) === null) return false
+          if (isBrokenSource(row)) return false
           const rowUrl = asString(row.url)
           return rowUrl !== null && isHttpUrl(rowUrl)
         })
@@ -269,6 +305,10 @@ export class TatakaiProvider implements VideoSourceProvider {
           headers: whitelistHeaders(row),
           refererCandidates: refererCandidatesOf(row),
           priority: TATAKAI_PRIORITY,
+          audioLanguage:
+            canonicalizeLanguage(asString(row.audioLanguage) ?? '')?.code ??
+            null,
+          hardsubLanguage: null,
         })
 
         for (const track of subtitleTracksOf(row)) {
