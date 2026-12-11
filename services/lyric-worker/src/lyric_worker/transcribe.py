@@ -9,9 +9,13 @@ from .models import TranscriptWord
 
 
 class Transcriber:
-    def __init__(self, model: str, cache_dir: str, threads: int, beam: int) -> None:
+    def __init__(
+        self, model: str, cache_dir: str, threads: int, beam: int,
+        vad_filter: bool = False,
+    ) -> None:  # fmt: skip
         self._model_name, self._cache = model, cache_dir
         self._threads, self._beam = threads, beam
+        self._vad = vad_filter
         self._model = None
 
     def transcribe(self, wav: Path, language: str) -> list[TranscriptWord]:
@@ -30,7 +34,7 @@ class Transcriber:
             language=language,
             beam_size=self._beam,
             word_timestamps=True,
-            vad_filter=True,
+            vad_filter=self._vad,
             condition_on_previous_text=False,
         )
         words: list[TranscriptWord] = []

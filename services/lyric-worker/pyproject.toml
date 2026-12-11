@@ -5,6 +5,8 @@ description = "On-demand lyric alignment, romaji and translation worker for AniD
 requires-python = ">=3.11"
 dependencies = [
   "faster-whisper==1.2.1",
+  # faster-whisper allows av>=11, but av>=19 breaks it (metadata_errors TypeError)
+  "av>=17,<19",
   "ctranslate2==4.9.2",
   "pykakasi==2.3.0",
   "rapidfuzz==3.14.7",

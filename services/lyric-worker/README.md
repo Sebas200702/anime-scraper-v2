@@ -46,6 +46,7 @@ Idle polling backs off 5 s -> 60 s (`POLL_MIN_S`, `POLL_MAX_S`).
 | `RETRY_DELAY_S` | `120` | Wait before retrying a failed attempt |
 | `POLL_MIN_S` / `POLL_MAX_S` | `5` / `60` | Idle backoff bounds |
 | `WHISPER_MODEL` | `small` | faster-whisper model |
+| `WHISPER_VAD` | `false` | Silero VAD pre-filter; keep off for songs (it strips vocals over music) |
 | `WHISPER_THREADS` / `WHISPER_BEAM_SIZE` | `2` / `3` | Whisper CPU threads, beam |
 | `TRANSLATE_REPO` | `JustFrederik/nllb-200-distilled-600M-ct2-int8` | CTranslate2 NLLB repo |
 | `TRANSLATE_THREADS` | `2` | Translation CPU threads |
@@ -78,8 +79,17 @@ downloads the models (~1 GB) into the `lyric_worker_models` volume.
 
 Target VPS: 4 vCPU / 8 GB (~3.7 GB free). Compose limits: `cpus: 2`,
 `mem_limit: 2.5g`. Peak memory is one model at a time (Whisper small int8
-~0.6 GB, NLLB-600M int8 ~0.9 GB) plus audio buffers. Expected ~20-30 s per
-90 s cut (to benchmark).
+~0.6 GB, NLLB-600M int8 ~0.9 GB) plus audio buffers.
+
+Measured on 2 cores: 47-85 s per ~90 s cut (Whisper ~12 s, ~24 s download +
+decode + model load; NLLB dominates for `plain` cuts). Peak RSS 1.75 GB (under
+the 2.5 GB limit), ~544 MB idle.
+
+Notes: VAD is off by default because Silero VAD removed 83 of 91 s of vocals on
+a real OP and every cut degraded to `plain`. `av` is pinned `>=17,<19`:
+faster-whisper 1.2.1 allows `av>=11`, but `av` 19 raises `TypeError: open() got
+an unexpected keyword argument 'metadata_errors'`. AnimeThemes answers 403 to
+HEAD requests; use GET.
 
 ## Verified dependency versions (2026-12-11)
 

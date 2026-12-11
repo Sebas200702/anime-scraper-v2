@@ -19,6 +19,7 @@ class Config:
     whisper_model: str = "small"
     whisper_threads: int = 2
     whisper_beam_size: int = 3
+    whisper_vad: bool = False
     translate_repo: str = "JustFrederik/nllb-200-distilled-600M-ct2-int8"
     translate_threads: int = 2
     translate_langs: tuple[str, ...] = ("es", "en")
@@ -52,6 +53,8 @@ class Config:
             whisper_model=env.get("WHISPER_MODEL") or defaults.whisper_model,
             whisper_threads=num("WHISPER_THREADS", defaults.whisper_threads, int),
             whisper_beam_size=num("WHISPER_BEAM_SIZE", defaults.whisper_beam_size, int),
+            whisper_vad=env.get("WHISPER_VAD", "").strip().lower()
+            in ("1", "true", "yes", "on"),
             translate_repo=env.get("TRANSLATE_REPO") or defaults.translate_repo,
             translate_threads=num("TRANSLATE_THREADS", defaults.translate_threads, int),
             translate_langs=tuple(x.strip() for x in langs.split(",") if x.strip())

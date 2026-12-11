@@ -59,7 +59,7 @@ def main_loop(cfg: Config) -> None:
         signal.signal(sig, lambda *_: stop.set())
     transcriber = Transcriber(
         cfg.whisper_model, cfg.model_cache_dir, cfg.whisper_threads,
-        cfg.whisper_beam_size,
+        cfg.whisper_beam_size, cfg.whisper_vad,
     )  # fmt: skip
     delay = cfg.poll_min_s
     db: Database | None = None
