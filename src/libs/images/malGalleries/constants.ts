@@ -26,7 +26,10 @@ export const GALLERY_PRIORITY = 26
 
 export const GALLERY_MEDIA_TYPE = 'poster'
 
-/** Minimum gap between two requests through the same proxy. */
-export const PROXY_MIN_GAP_MS = 2_000
+/** Minimum gap between two request starts through the same proxy. */
+export const PROXY_MIN_GAP_MS = 1_000
+
+/** Default requests in flight per proxy. */
+export const DEFAULT_PER_PROXY = 3
 
 export const CACHE_DIR = '.cache/images/mal-galleries'

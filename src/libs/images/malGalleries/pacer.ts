@@ -5,6 +5,8 @@ export type ProxyOutcome = 'ok' | 'rate_limited' | 'blocked' | 'fault'
 export interface PacerOptions {
   /** Minimum gap between two requests through the same proxy. */
   gapMs?: number
+  /** Max requests in flight per proxy (default 1). */
+  perProxy?: number
   now?: () => number
   sleep?: (ms: number) => Promise<void>
 }
@@ -13,8 +15,8 @@ interface ProxySlot {
   nextAt: number
   retiredUntil: number
   strikes: number
-  /** One request in flight per proxy: released by `report`. */
-  busy: boolean
+  /** Requests in flight on this proxy: released by `report`. */
+  inflight: number
 }
 
 const RETIRE_MS: Record<'rate_limited' | 'blocked' | 'fault', number> = {
@@ -27,19 +29,21 @@ const MAX_STRIKES = 3
 const BUSY_POLL_MS = 25
 
 /**
- * Hands out proxies from a pool, one request per proxy every `gapMs`, and
+ * Hands out proxies from a pool, up to `perProxy` requests in flight per proxy, starts at least `gapMs` apart, and
  * retires the ones MAL throttles (429) or blocks (403): temporarily at first,
  * for the rest of the run after repeated bans.
  */
 export class ProxyPacer {
   private readonly slots = new Map<string, ProxySlot>()
   private readonly gapMs: number
+  private readonly perProxy: number
   private readonly now: () => number
   private readonly sleep: (ms: number) => Promise<void>
   private banStreak = 0
 
   constructor(proxies: string[], options: PacerOptions = {}) {
     this.gapMs = options.gapMs ?? PROXY_MIN_GAP_MS
+    this.perProxy = Math.max(1, options.perProxy ?? 1)
     this.now = options.now ?? Date.now
     this.sleep =
       options.sleep ??
@@ -49,7 +53,7 @@ export class ProxyPacer {
         nextAt: 0,
         retiredUntil: 0,
         strikes: 0,
-        busy: false,
+        inflight: 0,
       })
   }
 
@@ -66,18 +70,23 @@ export class ProxyPacer {
           earliestReturn = Math.min(earliestReturn, slot.retiredUntil)
           continue
         }
-        if (slot.busy) {
+        if (slot.inflight >= this.perProxy) {
           sawBusy = true
           continue
         }
-        if (!best || slot.nextAt < best[1].nextAt) best = entry
+        if (
+          !best ||
+          slot.inflight < best[1].inflight ||
+          (slot.inflight === best[1].inflight && slot.nextAt < best[1].nextAt)
+        )
+          best = entry
       }
 
       if (best) {
         const [url, slot] = best
         const start = Math.max(now, slot.nextAt)
         slot.nextAt = start + this.gapMs
-        slot.busy = true
+        slot.inflight++
         if (start > now) await this.sleep(start - now)
         return url
       }
@@ -93,7 +102,7 @@ export class ProxyPacer {
   report(proxy: string, outcome: ProxyOutcome): void {
     const slot = this.slots.get(proxy)
     if (!slot) return
-    slot.busy = false
+    slot.inflight = Math.max(0, slot.inflight - 1)
     if (outcome === 'ok') {
       slot.strikes = 0
       this.banStreak = 0

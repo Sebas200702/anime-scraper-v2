@@ -1,10 +1,16 @@
-import type { GalleryKind } from './constants.js'
+import {
+  DEFAULT_PER_PROXY,
+  type GalleryKind,
+  PROXY_MIN_GAP_MS,
+} from './constants.js'
 
 export interface GalleryArgs {
   kinds: GalleryKind[]
   dry: boolean
   limit: number | undefined
-  /** Undefined = one worker per proxy (pool size). */
+  perProxy: number
+  gapMs: number
+  /** Undefined = pool size x perProxy. */
   concurrency: number | undefined
   allCharacters: boolean
 }
@@ -23,7 +29,7 @@ const positiveInt = (raw: string | undefined, name: string): number => {
   return value
 }
 
-/** `--entity anime|characters|people|all --dry --limit N --concurrency N --all-characters` */
+/** `--entity anime|characters|people|all --dry --limit N --concurrency N --per-proxy N --gap-ms N --all-characters` */
 export const parseGalleryArgs = (argv: string[]): GalleryArgs => {
   const valueOf = (name: string): string | undefined => {
     const index = argv.indexOf(`--${name}`)
@@ -39,6 +45,8 @@ export const parseGalleryArgs = (argv: string[]): GalleryArgs => {
 
   const limit = valueOf('limit')
   const concurrency = valueOf('concurrency')
+  const perProxy = valueOf('per-proxy')
+  const gapMs = valueOf('gap-ms')
   return {
     kinds,
     dry: argv.includes('--dry'),
@@ -47,6 +55,12 @@ export const parseGalleryArgs = (argv: string[]): GalleryArgs => {
       concurrency === undefined
         ? undefined
         : positiveInt(concurrency, 'concurrency'),
+    perProxy:
+      perProxy === undefined
+        ? DEFAULT_PER_PROXY
+        : positiveInt(perProxy, 'per-proxy'),
+    gapMs:
+      gapMs === undefined ? PROXY_MIN_GAP_MS : positiveInt(gapMs, 'gap-ms'),
     allCharacters: argv.includes('--all-characters'),
   }
 }

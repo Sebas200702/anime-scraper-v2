@@ -7,14 +7,15 @@
  *   people     /people/{id}/_/pictures     -> staff_media (credited / voice staff)
  *
  * MAL is only reached through the proxy pool (never directly, never Jikan):
- * one request per proxy every 2 s, 429/403 retire the proxy, a long ban streak
+ * up to --per-proxy (3) requests in flight per proxy, starts >= --gap-ms (1 s) apart, 429/403 retire the proxy, a long ban streak
  * stops the run. Pages are cached under `.cache/images/mal-galleries/` (404s as
  * markers), so reruns resume for free. `404-report.json` lists the ids MAL
  * answers 404 for; those entities are never touched.
  *
  * Usage:
  *   bun src/scripts/images/malGalleries.ts --entity anime|characters|people|all
- *     [--dry] [--limit N] [--concurrency N] [--all-characters]
+ *     [--dry] [--limit N] [--concurrency N] [--per-proxy N] [--gap-ms N]
+ *     [--all-characters]
  */
 import { readdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -78,7 +79,11 @@ const main = async () => {
   proxyManager.init()
   const urls = proxyManager.proxies.map((p) => p.url)
   if (urls.length === 0) throw new Error('No proxies: MAL is proxy-only here')
-  const pacer = new ProxyPacer(urls)
+  const pacer = new ProxyPacer(urls, {
+    gapMs: args.gapMs,
+    perProxy: args.perProxy,
+  })
+  const workers = args.concurrency ?? urls.length * args.perProxy
 
   const deps: FetchDeps = {
     pacer,
@@ -89,9 +94,9 @@ const main = async () => {
         method: 'GET',
         headers: HEADERS,
         proxy,
-        headersTimeoutMs: 15_000,
-        bodyTimeoutMs: 20_000,
-        signal: AbortSignal.timeout(25_000),
+        headersTimeoutMs: 10_000,
+        bodyTimeoutMs: 12_000,
+        signal: AbortSignal.timeout(15_000),
       })
       return {
         status: res.status,
@@ -114,7 +119,7 @@ const main = async () => {
     )
 
     const stats = await runKind(kind, ids, {
-      concurrency: Math.min(args.concurrency ?? urls.length, urls.length),
+      concurrency: workers,
       dry: args.dry,
       fetchPage: (k, id) => fetchGalleryPage(k, id, deps),
       insert: (k, id, images, dry) => insertGallery(k, id, images, dry),

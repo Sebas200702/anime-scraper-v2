@@ -99,6 +99,8 @@ describe('parseGalleryArgs', () => {
       limit: undefined,
       concurrency: undefined,
       allCharacters: false,
+      perProxy: 3,
+      gapMs: 1000,
     })
   })
 
@@ -120,6 +122,8 @@ describe('parseGalleryArgs', () => {
       limit: 100,
       concurrency: 20,
       allCharacters: true,
+      perProxy: 3,
+      gapMs: 1000,
     })
   })
 
