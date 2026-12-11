@@ -1,4 +1,4 @@
-import { type MusicClient, TransientProviderError } from './client.js'
+import { MusicBanError, type MusicClient } from './client.js'
 import {
   type InsertReport,
   type MediaWriter,
@@ -6,6 +6,7 @@ import {
   emptyInsertReport,
   insertFresh,
 } from './media.js'
+import { NoProxiesError } from './pool.js'
 import {
   ITUNES_PRIORITY,
   ITUNES_SOURCE,
@@ -15,6 +16,7 @@ import {
 } from './providers.js'
 import { decide } from './similarity.js'
 import type { ProcessedSet } from './state.js'
+import { FailureStreakError, MAX_FAILURE_STREAK } from './transient.js'
 
 export interface MusicTarget {
   musicId: number
@@ -29,7 +31,7 @@ export interface MusicReport {
   musicbrainzAccepted: number
   ambiguous: number
   noMatch: number
-  /** Provider 5xx: left unprocessed for a later run. */
+  /** Transient errors that outlived every retry: left for a later run. */
   unavailable: number
   itunes: InsertReport
   musicbrainz: InsertReport
@@ -52,6 +54,8 @@ export interface MusicDeps {
   concurrency: number
   /** Cap of `samples` kept in the report. */
   sampleLimit?: number
+  /** Consecutive failed targets that stop the run (default 200). */
+  maxFailureStreak?: number
 }
 
 export const runMusic = async (
@@ -73,6 +77,8 @@ export const runMusic = async (
   const sampleLimit = deps.sampleLimit ?? 25
   const queue = [...targets]
   let stopError: unknown
+  let streak = 0
+  const maxStreak = deps.maxFailureStreak ?? MAX_FAILURE_STREAK
 
   const store = async (
     target: MusicTarget,
@@ -176,13 +182,17 @@ export const runMusic = async (
       try {
         await handle(target)
         if (!deps.dry) deps.processed.add(String(target.musicId))
+        streak = 0
       } catch (error) {
-        if (error instanceof TransientProviderError) {
-          report.unavailable++
-          continue
+        if (error instanceof MusicBanError || error instanceof NoProxiesError) {
+          stopError = error
+          return
         }
-        stopError = error
-        return
+        report.unavailable++
+        if (++streak >= maxStreak) {
+          stopError = new FailureStreakError(streak, error)
+          return
+        }
       }
     }
   }

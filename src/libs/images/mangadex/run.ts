@@ -1,4 +1,5 @@
 import type { MangadexClient } from './client.js'
+import { MangadexBanError } from './client.js'
 import {
   type MangaInsertReport,
   type MangaMediaWriter,
@@ -6,7 +7,9 @@ import {
   toRows,
 } from './media.js'
 import { selectCovers } from './parse.js'
+import { NoProxiesError } from './pool.js'
 import type { ProcessedSet } from './state.js'
+import { FailureStreakError, MAX_FAILURE_STREAK } from './transient.js'
 
 export interface MangaTarget {
   malId: number
@@ -19,6 +22,8 @@ export interface MangadexReport extends MangaInsertReport {
   noMatch: number
   ambiguous: number
   noCover: number
+  /** Transient errors that outlived every retry; retried on a rerun. */
+  failed: number
 }
 
 export interface MangadexDeps {
@@ -27,6 +32,8 @@ export interface MangadexDeps {
   processed: ProcessedSet
   dry: boolean
   concurrency: number
+  /** Consecutive failed targets that stop the run (default 200). */
+  maxFailureStreak?: number
 }
 
 export const runMangadex = async (
@@ -39,6 +46,7 @@ export const runMangadex = async (
     noMatch: 0,
     ambiguous: 0,
     noCover: 0,
+    failed: 0,
     offered: 0,
     skippedPlaceholder: 0,
     skippedExisting: 0,
@@ -46,6 +54,8 @@ export const runMangadex = async (
   }
   const queue = [...targets]
   let stopError: unknown
+  let streak = 0
+  const maxStreak = deps.maxFailureStreak ?? MAX_FAILURE_STREAK
 
   const worker = async () => {
     for (;;) {
@@ -72,9 +82,21 @@ export const runMangadex = async (
           report.inserted += r.inserted
         }
         if (!deps.dry) deps.processed.add(String(target.malId))
+        streak = 0
       } catch (error) {
-        stopError = error
-        return
+        if (
+          error instanceof MangadexBanError ||
+          error instanceof NoProxiesError
+        ) {
+          stopError = error
+          return
+        }
+        // Only this target fails: nothing cached, a rerun retries it.
+        report.failed++
+        if (++streak >= maxStreak) {
+          stopError = new FailureStreakError(streak, error)
+          return
+        }
       }
     }
   }

@@ -7,6 +7,7 @@ import {
 } from './parse.js'
 import type { ProxyPool } from './pool.js'
 import type { JsonStore } from './state.js'
+import { TransientProviderError, isTransientStatus } from './transient.js'
 
 export class AnizipBanError extends Error {
   constructor(detail: string) {
@@ -60,7 +61,10 @@ export const createAnizipClient = ({
       if (res.status === 403) throw new AnizipBanError('HTTP 403')
       if (attempt >= maxAttempts) {
         if (res.status === 429) throw new AnizipBanError('HTTP 429')
-        throw new Error(`ani.zip failed for ${malId}: HTTP ${res.status}`)
+        const message = `ani.zip failed for ${malId}: HTTP ${res.status}`
+        throw isTransientStatus(res.status)
+          ? new TransientProviderError(message)
+          : new Error(message)
       }
       const retryAfter = Number(res.headers.get('retry-after'))
       await wait(

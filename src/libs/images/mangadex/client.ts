@@ -10,6 +10,7 @@ import {
 } from './parse.js'
 import type { ProxyPool } from './pool.js'
 import type { JsonStore } from './state.js'
+import { TransientProviderError, isTransientStatus } from './transient.js'
 
 export class MangadexBanError extends Error {
   constructor(status: number) {
@@ -42,6 +43,8 @@ export const createMangadexClient = ({
     })
     if (res.status === 403 || res.status === 429 || res.status === 407)
       throw new MangadexBanError(res.status)
+    if (isTransientStatus(res.status))
+      throw new TransientProviderError(`MangaDex HTTP ${res.status}`)
     if (res.status !== 200) throw new Error(`MangaDex HTTP ${res.status}`)
     const json = JSON.parse(res.text) as T
     await store.set(key, json)

@@ -5,6 +5,7 @@ import {
 } from '../../../core/rateGate.js'
 import type { HttpGet, HttpOptions, HttpResult } from './http.js'
 import { sleep } from './http.js'
+import { isTransientStatus } from './transient.js'
 
 /** The slice of `proxyManager` the pool needs (injectable for tests). */
 export interface ProxySource {
@@ -76,7 +77,8 @@ export const createProxyPool = ({
   /**
    * GET through the pool. Resolves with the first answer that is not a proxy
    * problem; bad-proxy statuses (403/407/429) are retried on another proxy
-   * until `maxTries`, then returned so the caller can decide (e.g. stop).
+   * until `maxTries`; transient statuses (408/425/5xx) are retried the same way.
+   * The last answer is returned so the caller can decide (stop or fail the target).
    */
   const request = async (
     url: string,
@@ -97,6 +99,11 @@ export const createProxyPool = ({
           strikes.set(proxy, count)
           if (count >= strikeLimit) retire(proxy)
           else proxies.reportFailure(proxy)
+          continue
+        }
+        if (isTransientStatus(res.status)) {
+          // Not the proxy's fault (or unprovable): try another one.
+          last = res
           continue
         }
         proxies.reportSuccess(proxy)

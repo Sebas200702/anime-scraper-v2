@@ -12,6 +12,7 @@ import {
   parseMusicBrainz,
 } from './providers.js'
 import type { JsonStore } from './state.js'
+import { TransientProviderError, isTransientStatus } from './transient.js'
 
 export class MusicBanError extends Error {
   constructor(host: string, status: number) {
@@ -20,13 +21,7 @@ export class MusicBanError extends Error {
   }
 }
 
-/** 5xx from a provider: the track is left for a later run, the run goes on. */
-export class TransientProviderError extends Error {
-  constructor(message: string) {
-    super(message)
-    this.name = 'TransientProviderError'
-  }
-}
+export { TransientProviderError }
 
 /** Minimal counting semaphore. */
 const createLimiter = (max: number) => {
@@ -88,7 +83,7 @@ export const createMusicClient = ({
     let res = await requestOnce(pool, url)
     for (
       let attempt = 1;
-      res.status >= 500 && attempt < maxAttempts;
+      isTransientStatus(res.status) && attempt < maxAttempts;
       attempt++
     ) {
       await wait(1_500 * attempt)
@@ -100,7 +95,7 @@ export const createMusicClient = ({
     }
     if ([403, 407, 429].includes(res.status))
       throw new MusicBanError(new URL(url).host, res.status)
-    if (res.status >= 500)
+    if (isTransientStatus(res.status))
       throw new TransientProviderError(
         `HTTP ${res.status} for ${new URL(url).host}`
       )

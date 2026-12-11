@@ -1,4 +1,4 @@
-import type { AnizipClient } from './client.js'
+import { AnizipBanError, type AnizipClient } from './client.js'
 import {
   type InsertReport,
   type MediaWriter,
@@ -7,7 +7,9 @@ import {
   insertFresh,
 } from './media.js'
 import { ANIZIP_SOURCE, parseAnizipImages } from './parse.js'
+import { NoProxiesError } from './pool.js'
 import type { ProcessedSet } from './state.js'
+import { FailureStreakError, MAX_FAILURE_STREAK } from './transient.js'
 
 export interface AnizipReport extends InsertReport {
   targets: number
@@ -15,6 +17,8 @@ export interface AnizipReport extends InsertReport {
   notFound: number
   idMismatch: number
   noImages: number
+  /** Targets whose request failed; retried on a rerun. */
+  failed: number
 }
 
 export interface AnizipDeps {
@@ -24,6 +28,8 @@ export interface AnizipDeps {
   dry: boolean
   concurrency?: number
   log?: (line: string) => void
+  /** Consecutive failed targets that stop the run (default 200). */
+  maxFailureStreak?: number
 }
 
 export const runAnizip = async (
@@ -37,10 +43,13 @@ export const runAnizip = async (
     notFound: 0,
     idMismatch: 0,
     noImages: 0,
+    failed: 0,
   }
   const total = emptyInsertReport()
   const queue = [...malIds]
   let stopError: unknown
+  let streak = 0
+  const maxStreak = deps.maxFailureStreak ?? MAX_FAILURE_STREAK
 
   const worker = async () => {
     for (;;) {
@@ -66,9 +75,20 @@ export const runAnizip = async (
           addReport(total, inserted)
         }
         if (!deps.dry) deps.processed.add(String(malId))
+        streak = 0
       } catch (error) {
-        stopError = error
-        return
+        if (
+          error instanceof AnizipBanError ||
+          error instanceof NoProxiesError
+        ) {
+          stopError = error
+          return
+        }
+        report.failed++
+        if (++streak >= maxStreak) {
+          stopError = new FailureStreakError(streak, error)
+          return
+        }
       }
     }
   }

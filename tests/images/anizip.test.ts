@@ -151,3 +151,35 @@ describe('ani.zip client + run', () => {
     expect(processed.has('21')).toBe(false)
   })
 })
+
+describe('ani.zip transient failures', () => {
+  test('one target that keeps answering 408 fails alone; the run goes on', async () => {
+    const pool = {
+      request: async (url: string) =>
+        url.endsWith('mal_id=7')
+          ? { status: 408, text: '', headers: { get: () => null } }
+          : {
+              status: 200,
+              text: JSON.stringify(payload),
+              headers: { get: () => null },
+            },
+    }
+    const report = await runAnizip([7, 21], {
+      client: createAnizipClient({
+        pool,
+        store: scratch(),
+        maxAttempts: 2,
+        wait: async () => {},
+      }),
+      writer: {
+        existingKeys: async () => new Set<string>(),
+        save: async () => 0,
+      } as never,
+      processed: await createProcessedSet(scratch()),
+      dry: true,
+      concurrency: 1,
+    })
+    expect(report.failed).toBe(1)
+    expect(report.fetched).toBe(1)
+  })
+})

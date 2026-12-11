@@ -241,3 +241,34 @@ describe('music run', () => {
     ).toBeUndefined()
   })
 })
+
+describe('music transient failures', () => {
+  test('a generic request failure marks only that track unavailable', async () => {
+    const report = await runMusic(
+      [
+        { musicId: 1, title: 'Boom', artists: ['A'] },
+        { musicId: 2, title: 'Fine', artists: ['A'] },
+      ],
+      {
+        client: {
+          itunes: async (term) => {
+            if (term.startsWith('Boom'))
+              throw new Error('Request failed on 8 proxies')
+            return []
+          },
+          musicbrainz: async () => [],
+          caaFront: async () => undefined,
+        },
+        writer: {
+          existingKeys: async () => new Set(),
+          save: async (items) => items.length,
+        },
+        processed: await createProcessedSet(scratch()),
+        dry: true,
+        concurrency: 1,
+      }
+    )
+    expect(report.unavailable).toBe(1)
+    expect(report.noMatch).toBe(1)
+  })
+})

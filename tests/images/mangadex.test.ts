@@ -160,3 +160,59 @@ describe('mangadex client + run', () => {
     expect(r).toMatchObject({ skippedPlaceholder: 1, inserted: 0 })
   })
 })
+
+describe('mangadex transient failures', () => {
+  const okPool = (failTitle: string) => ({
+    request: async (url: string) => {
+      if (url.includes(`title=${failTitle}&`))
+        return { status: 408, text: '', headers: { get: () => null } }
+      const body = url.includes('/cover?')
+        ? fx('covers.json')
+        : fx('search.json')
+      return {
+        status: 200,
+        text: JSON.stringify(body),
+        headers: { get: () => null },
+      }
+    },
+  })
+  const deps = (pool: ReturnType<typeof okPool>, max?: number) => ({
+    client: createMangadexClient({ pool, store: scratch() }),
+    writer: {
+      existingKeys: async () => new Set<string>(),
+      insert: async () => 0,
+    } satisfies MangaMediaWriter,
+    processed: {
+      has: () => false,
+      add: () => {},
+      save: async () => {},
+    },
+    dry: true,
+    concurrency: 1,
+    maxFailureStreak: max,
+  })
+
+  test('a 408 fails only that target and the run continues', async () => {
+    const report = await runMangadex(
+      [
+        { malId: 1, titles: ['Broken'] },
+        { malId: 2, titles: ['Berserk'] },
+      ],
+      deps(okPool('Broken'))
+    )
+    expect(report.failed).toBe(1)
+    expect(report.verified).toBe(1)
+  })
+
+  test('a long streak of failures stops the run', async () => {
+    const targets = [1, 2, 3, 4].map((malId) => ({
+      malId,
+      titles: ['Broken'],
+    }))
+    const error = await runMangadex(targets, deps(okPool('Broken'), 3)).catch(
+      (e) => e
+    )
+    expect(error.name).toBe('FailureStreakError')
+    expect(error.report.failed).toBe(3)
+  })
+})
