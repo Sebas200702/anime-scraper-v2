@@ -21,13 +21,13 @@ const payload: AnizipPayload = JSON.parse(
 const scratch = () => createJsonStore(mkdtempSync(join(tmpdir(), 'az-')))
 
 describe('ani.zip parsing', () => {
-  test('maps cover types, drops blank banner, dedupes, ignores unknown', () => {
+  test('maps cover types, drops blank banner and TVDB icon, dedupes, ignores unknown', () => {
     const { items, skippedPlaceholder, idMismatch } = parseAnizipImages(
       21,
       payload
     )
     expect(idMismatch).toBe(false)
-    expect(skippedPlaceholder).toBe(1)
+    expect(skippedPlaceholder).toBe(2)
     expect(items.map((i) => i.mediaType).sort()).toEqual([
       'background',
       'clearlogo',
@@ -36,6 +36,22 @@ describe('ani.zip parsing', () => {
     expect(items.every((i) => i.source === 'anizip' && i.priority === 45)).toBe(
       true
     )
+  })
+
+  test('TheTVDB icons are never mapped as clearlogo; real clearlogos are kept', () => {
+    const icon =
+      'https://artworks.thetvdb.com/banners/series/293088/icons/62076342.jpg'
+    const logo =
+      'https://artworks.thetvdb.com/banners/v4/series/293088/clearlogo/6a1b2c3d.png'
+    const r = parseAnizipImages(30, {
+      mappings: { mal_id: 30 },
+      images: [
+        { coverType: 'Clearlogo', url: icon },
+        { coverType: 'Clearlogo', url: logo },
+      ],
+    })
+    expect(r.skippedPlaceholder).toBe(1)
+    expect(r.items.map((i) => i.src)).toEqual([logo])
   })
 
   test('answer for another MAL id is rejected', () => {
@@ -122,7 +138,7 @@ describe('ani.zip client + run', () => {
       notFound: 1,
       inserted: 2,
       skippedExisting: 1,
-      skippedPlaceholder: 1,
+      skippedPlaceholder: 2,
     })
     expect(saved).toHaveLength(1)
     expect(saved[0]?.source).toBe('anizip')

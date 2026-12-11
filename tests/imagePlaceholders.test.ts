@@ -40,6 +40,9 @@ describe('isProviderPlaceholderUrl (S1: reglas de URL)', () => {
     `${AL}/media/anime/cover/medium/default.jpg`,
     `${AL}/character/large/default.png`,
     `${AL}/staff/large/default.jpg?v=2`,
+    // TheTVDB series icons (stored as clearlogo by mistake in production).
+    'https://artworks.thetvdb.com/banners/series/293088/icons/62076342.jpg',
+    'https://artworks.thetvdb.com/banners/series/293088/icons/62076342.jpg?x=1',
   ])('placeholder: %s', (url) => {
     expect(isProviderPlaceholderUrl(url)).toBe(true)
   })
@@ -57,6 +60,9 @@ describe('isProviderPlaceholderUrl (S1: reglas de URL)', () => {
     'https://example.com/anilistcdn/default.jpg',
     'https://example.com/images/questionmark_23.gif',
     'https://media.kitsu.app/anime/1/poster_image/abc.jpg',
+    // Real TVDB clearlogos and a non-TVDB host with `/icons/` stay valid.
+    'https://artworks.thetvdb.com/banners/v4/series/293088/clearlogo/6a1b2c3d4e5f6.png',
+    'https://example.com/banners/series/1/icons/1.jpg',
   ])('real: %s', (url) => {
     expect(isProviderPlaceholderUrl(url)).toBe(false)
   })
