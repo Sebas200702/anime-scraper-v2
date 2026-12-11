@@ -66,6 +66,15 @@ const displayNames = (locale: string): Intl.DisplayNames | null => {
   }
 }
 
+/** Base language subtag after CLDR aliasing (`swe` -> `sv`, `iw` -> `he`), or null if malformed. */
+const canonicalSubtag = (subtag: string): string | null => {
+  try {
+    return Intl.getCanonicalLocales(subtag)[0]?.split('-')[0] ?? null
+  } catch {
+    return null
+  }
+}
+
 const isKnownBaseLanguage = (language: string): boolean => {
   if (!/^[a-z]{2,3}$/.test(language)) return false
   try {
@@ -119,14 +128,19 @@ const resolveAmbiguous = (
 
 const fromTag = (tag: string, label: string): string | null => {
   const [rawLanguage = '', ...rest] = tag.split(/[-_]/)
-  const language = rawLanguage.toLowerCase()
+  const language = canonicalSubtag(rawLanguage) ?? rawLanguage.toLowerCase()
   const script = rest.find((part) => /^[A-Za-z]{4}$/.test(part))
   const region = rest.find((part) => /^([A-Za-z]{2}|\d{3})$/.test(part))
   const upperRegion = region?.toUpperCase()
 
   if (language.length === 3) {
     const mapped = ISO639_2_TO_BCP47[language]
-    return mapped === undefined ? null : fromTag(mapped, label)
+    if (mapped !== undefined) return fromTag(mapped, label)
+    // Generic fallback: CLDR aliases (`hun` -> `hu`) or a real 3-letter
+    // language known to ICU (`fil`); anything else is unrecognised.
+    const alias = canonicalSubtag(language)
+    if (alias !== null && alias.length === 2) return fromTag(alias, label)
+    return isKnownBaseLanguage(language) ? language : null
   }
   if (language === 'zh') {
     const normalizedScript = script?.toLowerCase()
