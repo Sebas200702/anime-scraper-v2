@@ -16,10 +16,7 @@ import {
   AnimeGratisEsProvider,
   AnimeGratisProvider,
 } from './libs/video-providers/animegratis-provider.js'
-import {
-  HenaojaraEsProvider,
-  HenaojaraSubLatProvider,
-} from './libs/video-providers/henaojara-provider.js'
+import { HenaojaraSubLatProvider } from './libs/video-providers/henaojara-provider.js'
 import { JkAnimeProvider } from './libs/video-providers/jkanime-provider.js'
 import {
   LatanimeEsProvider,
@@ -167,7 +164,8 @@ const providerRegistry = new ProviderRegistry(
     new LatanimeProvider(),
     new LatanimeEsProvider(),
     new HenaojaraSubLatProvider(),
-    new HenaojaraEsProvider(),
+    // HenaojaraEsProvider is disabled: 0/15 lookups returned results in the
+    // playback audit (app docs/reports/playback-sources-audit.md). Code kept.
     new AnimeGratisProvider(),
     new AnimeGratisEsProvider(),
   ],

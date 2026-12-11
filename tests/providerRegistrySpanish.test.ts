@@ -23,10 +23,12 @@ const SPANISH_CLASSES = [
   'LatanimeProvider',
   'LatanimeEsProvider',
   'HenaojaraSubLatProvider',
-  'HenaojaraEsProvider',
   'AnimeGratisProvider',
   'AnimeGratisEsProvider',
 ] as const
+
+// Disabled on /v1/resolve: 0/15 lookups in the playback audit (code kept).
+const DISABLED_CLASSES = ['HenaojaraEsProvider'] as const
 
 const SPANISH_IDS = [
   'animeav1',
@@ -48,6 +50,10 @@ describe('server.ts registers the Spanish providers', () => {
   test.each(SPANISH_CLASSES)('%s is constructed exactly once', (name) => {
     const matches = serverSource.match(new RegExp(`new ${name}\\(`, 'g'))
     expect(matches?.length).toBe(1)
+  })
+
+  test.each(DISABLED_CLASSES)('%s is not registered', (name) => {
+    expect(serverSource).not.toMatch(new RegExp(`new ${name}\\(`))
   })
 })
 
