@@ -323,6 +323,8 @@ export class ProviderRegistry {
             audio: source.audio,
             headers,
             priority: source.priority,
+            audioLanguage: source.audioLanguage,
+            hardsubLanguage: source.hardsubLanguage,
           })
           .onConflictDoUpdate({
             target: [
@@ -337,6 +339,8 @@ export class ProviderRegistry {
               quality: source.quality,
               headers,
               priority: source.priority,
+              audioLanguage: source.audioLanguage,
+              hardsubLanguage: source.hardsubLanguage,
             },
           })
         sourcesPromoted += 1

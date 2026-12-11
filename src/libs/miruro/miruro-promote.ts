@@ -141,6 +141,8 @@ export const mapMiruroEpisodeToSource = (
   audio: row.audio,
   headers: row.headers,
   priority: resolveEffectivePriority(row.provider, row.priority),
+  audioLanguage: MIRURO_AUDIO_LANGUAGE[row.audio as 'sub' | 'dub'] ?? null,
+  hardsubLanguage: null,
 })
 
 /**
@@ -448,6 +450,8 @@ export const promoteMiruroToCatalog = async <
               quality: payload.quality,
               headers: payload.headers,
               priority: payload.priority,
+              audioLanguage: payload.audioLanguage,
+              hardsubLanguage: payload.hardsubLanguage,
             },
           })
       }

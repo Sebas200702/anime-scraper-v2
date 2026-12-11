@@ -5,7 +5,14 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { integer, jsonb, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import {
+  integer,
+  jsonb,
+  pgTable,
+  serial,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 import { anime } from './anime.js'
 
 export const episode = pgTable(
@@ -38,6 +45,8 @@ export const episodeSource = pgTable(
     audio: text('audio').notNull(),
     headers: jsonb('headers'),
     priority: integer('priority').notNull().default(100),
+    audioLanguage: text('audio_language'),
+    hardsubLanguage: text('hardsub_language'),
   },
   (t) => [
     uniqueIndex('episode_source_episode_provider_audio_unique').on(

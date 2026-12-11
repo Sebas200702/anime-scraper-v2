@@ -233,6 +233,8 @@ describe('row mapping', () => {
         Referer: 'https://ultracloud.cc/',
       },
       priority: 42,
+      audioLanguage: 'ja',
+      hardsubLanguage: null,
     })
   })
 
