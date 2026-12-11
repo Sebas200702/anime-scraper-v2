@@ -1,4 +1,5 @@
 import { createProviderFetch } from './provider-proxy.js'
+import { normalizeTitle } from './spanish-slug-match.js'
 import type {
   VideoProviderLookup,
   VideoProviderResult,
@@ -7,7 +8,7 @@ import type {
 
 const DEFAULT_JKANIME_ORIGIN = 'https://jkanime.net'
 const DEFAULT_TIMEOUT_MS = 8_000
-const JKANIME_PRIORITY = 30
+export const JKANIME_PRIORITY = 30
 const MAX_FALLBACK_SYNONYM_QUERIES = 2
 const BROWSER_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
@@ -39,21 +40,6 @@ export interface JkAnimeProviderOptions {
 
 const escapeRegExp = (value: string): string =>
   value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
-
-const decodeHtmlEntities = (text: string): string =>
-  text
-    .replace(/&amp;/gi, '&')
-    .replace(/&lt;/gi, '<')
-    .replace(/&gt;/gi, '>')
-    .replace(/&quot;/gi, '"')
-    .replace(/&#0*39;|&apos;/gi, "'")
-
-const normalizeTitle = (raw: string): string =>
-  decodeHtmlEntities(raw.replace(/<[^>]+>/g, ' '))
-    .toLowerCase()
-    .replace(/[^\p{L}\p{N}\s]+/gu, ' ')
-    .replace(/\s+/g, ' ')
-    .trim()
 
 const extractSearchCandidates = (
   html: string,
@@ -278,6 +264,8 @@ export class JkAnimeProvider implements VideoSourceProvider {
                   Origin: this.origin,
                 },
                 priority: JKANIME_PRIORITY,
+                audioLanguage: 'ja',
+                hardsubLanguage: 'es',
               },
             ],
             subtitles: [],

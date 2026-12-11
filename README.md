@@ -184,6 +184,13 @@ También puedes definir `PROVIDER_PROXY_URL` a mano con cualquier proxy
 silencio). Sin ninguna de las dos variables el scraper sale directo. Los
 schedules por `docker exec` no usan proveedores, así que no heredan el proxy.
 
+## Fuentes de video en español
+
+AnimeAV1, TioAnime, Latanime, Henaojara y AnimeGratis (sub, latino y
+castellano) están registradas junto a Miruro, JKAnime y Tatakai. Fuentes,
+prioridades, mapeo de audio y límites conocidos en
+[`docs/spanish-stream-sources.md`](docs/spanish-stream-sources.md).
+
 ## Actualizaciones incrementales (Modo B)
 
 En prod **no se re-barre el catálogo**. El listado y los datos terminados quedan

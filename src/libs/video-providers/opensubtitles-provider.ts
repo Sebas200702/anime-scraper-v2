@@ -1,3 +1,4 @@
+import { ISO639_2_TO_BCP47 } from '../languages/canonical.js'
 import type {
   NormalizedSubtitleTrack,
   SubtitleProvider,
@@ -9,39 +10,6 @@ const DEFAULT_OPENSUBTITLES_BASE_URL = 'https://opensubtitles-v3.strem.io'
 const ANIZIP_TIMEOUT_MS = 6_000
 const OPENSUBTITLES_TIMEOUT_MS = 8_000
 const IMDB_ID_PATTERN = /^tt\d+$/
-
-const ISO639_2_TO_BCP47: Readonly<Record<string, string>> = {
-  eng: 'en',
-  spa: 'es',
-  pob: 'pt-BR',
-  por: 'pt',
-  fra: 'fr',
-  fre: 'fr',
-  deu: 'de',
-  ger: 'de',
-  ita: 'it',
-  jpn: 'ja',
-  kor: 'ko',
-  ara: 'ar',
-  rus: 'ru',
-  zho: 'zh',
-  chi: 'zh',
-  zht: 'zh-TW',
-  ind: 'id',
-  tur: 'tr',
-  vie: 'vi',
-  cat: 'ca',
-  pol: 'pl',
-  nld: 'nl',
-  dut: 'nl',
-  tha: 'th',
-  fin: 'fi',
-  ell: 'el',
-  ron: 'ro',
-  hrv: 'hr',
-  ben: 'bn',
-  fas: 'fa',
-}
 
 export interface OpenSubtitlesProviderOptions {
   readonly fetchImpl?: typeof fetch

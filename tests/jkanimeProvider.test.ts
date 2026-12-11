@@ -132,6 +132,8 @@ describe('JkAnimeProvider', () => {
             Origin: 'https://jkanime.net',
           },
           priority: 30,
+          audioLanguage: 'ja',
+          hardsubLanguage: 'es',
         },
       ],
       subtitles: [],
