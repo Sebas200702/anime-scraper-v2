@@ -3,6 +3,7 @@ import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { anime } from '../../schemas/anime.js'
 import { episode } from '../../schemas/episode.js'
 import { episodeMedia } from '../../schemas/media.js'
+import { isRealImageUrl } from '../../shared/imagePlaceholders.js'
 
 export const DEFAULT_ANIZIP_BASE_URL = 'https://api.ani.zip'
 const DEFAULT_TIMEOUT_MS = 8_000
@@ -391,7 +392,7 @@ export const enrichAnimeEpisodesFromAniZip = async <
         updatedEpisodes += 1
       }
 
-      if (meta.image !== null) {
+      if (isRealImageUrl(meta.image)) {
         thumbnailsToInsert.push({
           episodeId: existing.id,
           mediaType: 'thumbnail',
@@ -420,7 +421,7 @@ export const enrichAnimeEpisodesFromAniZip = async <
         const createdId = inserted[0]?.id
         if (createdId !== undefined) {
           insertedEpisodes += 1
-          if (meta.image !== null) {
+          if (isRealImageUrl(meta.image)) {
             thumbnailsToInsert.push({
               episodeId: createdId,
               mediaType: 'thumbnail',

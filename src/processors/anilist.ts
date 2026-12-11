@@ -2,6 +2,7 @@ import type { AniListBannerResponse, FuzzyDate } from 'types/anilistApi.js'
 import { decideAnilistLink } from '../repositories/anilistIdLink.js'
 import type { AnilistLink } from '../repositories/anilistIdLink.js'
 import type { AniListMedia } from '../services/anilist.js'
+import { isRealImageUrl } from '../shared/imagePlaceholders.js'
 import { parseRelationType } from '../shared/vocabulary/index.js'
 import type {
   AnimeBannersProcessorResult,
@@ -104,7 +105,7 @@ export const processAnimeBanners = (
   }
 
   const animeMedias: NewMedia[] = []
-  if (media.bannerImage) {
+  if (isRealImageUrl(media.bannerImage)) {
     animeMedias.push({
       entityType: 'anime',
       entityId: animeId,
@@ -115,7 +116,7 @@ export const processAnimeBanners = (
     })
   }
   const poster = media.coverImage?.extraLarge ?? media.coverImage?.large
-  if (poster) {
+  if (isRealImageUrl(poster)) {
     animeMedias.push({
       entityType: 'anime',
       entityId: animeId,

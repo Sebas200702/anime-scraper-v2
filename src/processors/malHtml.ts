@@ -1,8 +1,4 @@
-import type {
-  MalCharactersProcessorResult,
-  MalThemeRow,
-  ScrapingTask,
-} from '../types/index.js'
+import { isRealImageUrl } from '../shared/imagePlaceholders.js'
 import {
   parseMalAnimePage,
   parseMalCompanies,
@@ -15,6 +11,11 @@ import {
   isSelfRelation,
   normalizeRelationType,
 } from '../shared/vocabulary/index.js'
+import type {
+  MalCharactersProcessorResult,
+  MalThemeRow,
+  ScrapingTask,
+} from '../types/index.js'
 
 /**
  * Id de pista dentro de una URL de tienda.
@@ -89,9 +90,21 @@ export const processMalCharacters = (
     animeTaxonomy: (() => {
       const taxonomy = parseMalTaxonomy(raw.html)
       return {
-        genres: taxonomy.genres.map((g) => ({ animeId, genreId: g.malId, name: g.name })),
-        themes: taxonomy.themes.map((g) => ({ animeId, themeId: g.malId, name: g.name })),
-        demographics: taxonomy.demographics.map((g) => ({ animeId, demographicId: g.malId, name: g.name })),
+        genres: taxonomy.genres.map((g) => ({
+          animeId,
+          genreId: g.malId,
+          name: g.name,
+        })),
+        themes: taxonomy.themes.map((g) => ({
+          animeId,
+          themeId: g.malId,
+          name: g.name,
+        })),
+        demographics: taxonomy.demographics.map((g) => ({
+          animeId,
+          demographicId: g.malId,
+          name: g.name,
+        })),
       }
     })(),
     // Relaciones y compañías: solo en el HTML (la API da studios sin rol y
@@ -146,14 +159,14 @@ export const processMalCharacters = (
       c.voiceActors.map((va) => ({ malId: va.malId, name: va.name }))
     ),
     characterMedia: animeCharacters
-      .filter((c) => c.image)
+      .filter((c) => isRealImageUrl(c.image))
       .map((c) => ({
         entityId: c.malId,
         src: c.image as string,
         mediaType: 'poster',
       })),
     staffMedia: animeStaff
-      .filter((s) => s.image)
+      .filter((s) => isRealImageUrl(s.image))
       .map((s) => ({
         entityId: s.malId,
         src: s.image as string,

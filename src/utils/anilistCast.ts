@@ -1,3 +1,4 @@
+import { isRealImageUrl } from '../shared/imagePlaceholders.js'
 import {
   normalizeCastRole,
   normalizeRelationType,
@@ -170,8 +171,7 @@ export const mapRelationType = (type: string | null | undefined): string =>
 export function isRealAnilistImage(
   src: string | null | undefined
 ): src is string {
-  if (!src) return false
-  return !/\/default\.(jpg|png)(\?.*)?$/i.test(src)
+  return isRealImageUrl(src)
 }
 
 /**

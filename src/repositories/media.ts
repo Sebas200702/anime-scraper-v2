@@ -9,6 +9,7 @@ import {
   producerMedia,
   staffMedia,
 } from '../schemas/media.js'
+import { isProviderPlaceholderUrl } from '../shared/imagePlaceholders.js'
 import type { NewMedia } from '../types/index.js'
 
 /**
@@ -95,7 +96,9 @@ export const mediaRepository = {
    * `MEDIA_SOURCE_PRIORITY` para que el catálogo pueda ordenar variantes
    * (AniList primero para banners) y descarta lo que ya está.
    */
-  async saveMedia(items: NewMedia[], source: string): Promise<number> {
+  async saveMedia(allItems: NewMedia[], source: string): Promise<number> {
+    // Nunca se guarda el placeholder de un proveedor (S1 de image-coverage).
+    const items = allItems.filter((i) => !isProviderPlaceholderUrl(i.src))
     if (items.length === 0) return 0
 
     const priority = MEDIA_SOURCE_PRIORITY[source] ?? 100

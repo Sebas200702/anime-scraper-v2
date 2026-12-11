@@ -1,12 +1,13 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
+import type { MalPersonProcessorResult } from '../processors/malPerson.js'
 import { character, characterNickname } from '../schemas/character.js'
-import { staff, staffAlternativeName } from '../schemas/staff.js'
 import { characterMedia, staffMedia } from '../schemas/media.js'
+import { staff, staffAlternativeName } from '../schemas/staff.js'
 import { batchUpsert } from '../shared/batchUpsert.js'
+import { isRealImageUrl } from '../shared/imagePlaceholders.js'
 import { chunk } from '../utils/chunk.js'
 import { unique } from '../utils/deduplicate.js'
-import type { MalPersonProcessorResult } from '../processors/malPerson.js'
 import {
   characterExternalMalSql,
   malPersonCharacterUpsertSql,
@@ -65,7 +66,7 @@ export const malPersonRepository = {
         `)
       }
 
-      const portraits = staffRows.filter((r) => r.imageUrl)
+      const portraits = staffRows.filter((r) => isRealImageUrl(r.imageUrl))
       for (const batch of chunk(portraits, 500)) {
         await db.execute(sql`
           INSERT INTO staff_media (staff_id, media_type, src, size, source, priority)
@@ -108,7 +109,7 @@ export const malPersonRepository = {
         `)
       }
 
-      const portraits = characterRows.filter((r) => r.imageUrl)
+      const portraits = characterRows.filter((r) => isRealImageUrl(r.imageUrl))
       for (const batch of chunk(portraits, 500)) {
         await db.execute(sql`
           INSERT INTO character_media (character_id, media_type, src, size, source, priority)

@@ -1,21 +1,22 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
+import type { MalMangaProcessorResult } from '../processors/malManga.js'
+import { mangaExternalLink } from '../schemas/externalLink.js'
 import { manga, mangaTitleSynonym } from '../schemas/manga.js'
 import { mangaExternalIds } from '../schemas/mangaExternal.js'
 import {
-  mangaGenre,
-  mangaTheme,
   mangaDemographic,
+  mangaGenre,
   mangaProducer,
   mangaRelation,
+  mangaTheme,
 } from '../schemas/mangaRelations.js'
-import { mangaExternalLink } from '../schemas/externalLink.js'
 import { producer, producerTitle } from '../schemas/producer.js'
 import { batchUpsert } from '../shared/batchUpsert.js'
+import { filterByExistingFk } from '../shared/fkFilter.js'
+import { isRealImageUrl } from '../shared/imagePlaceholders.js'
 import { chunk } from '../utils/chunk.js'
 import { unique } from '../utils/deduplicate.js'
-import { filterByExistingFk } from '../shared/fkFilter.js'
-import type { MalMangaProcessorResult } from '../processors/malManga.js'
 
 /**
  * Guarda la ficha de las obras impresas (manga, novela, one-shot).
@@ -278,7 +279,7 @@ export const malMangaRepository = {
 
     // 7) Portadas.
     const media = unique(
-      results.flatMap((r) => r.media),
+      results.flatMap((r) => r.media).filter((m) => isRealImageUrl(m.src)),
       (m) => `${m.mangaId}:${m.src}`
     )
     for (const batch of chunk(media, 500)) {

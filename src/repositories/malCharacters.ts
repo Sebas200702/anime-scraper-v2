@@ -1,15 +1,15 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
-import { character } from '../schemas/character.js'
-import { staff } from '../schemas/staff.js'
+import type { MalCharactersProcessorResult } from '../processors/malCharacters.js'
 import { animeCharacter } from '../schemas/animeRelations.js'
+import { character } from '../schemas/character.js'
 import { characterVoiceActor } from '../schemas/characterRelations.js'
 import { characterMedia, staffMedia } from '../schemas/media.js'
+import { staff } from '../schemas/staff.js'
 import { batchUpsert } from '../shared/batchUpsert.js'
+import { isRealMalImage } from '../shared/malCharactersHtml.js'
 import { chunk } from '../utils/chunk.js'
 import { unique } from '../utils/deduplicate.js'
-import type { MalCharactersProcessorResult } from '../processors/malCharacters.js'
-import { isRealMalImage } from '../shared/malCharactersHtml.js'
 import {
   characterExternalMalSql,
   malCharacterPortraitSql,
@@ -90,7 +90,7 @@ export const malCharactersRepository = {
     // 5) Los retratos (del personaje y de su voz).
     const characterPortraits = unique(
       characters
-        .filter((c) => c.image)
+        .filter((c) => isRealMalImage(c.image))
         .map((c) => ({ id: c.characterId, src: c.image as string })),
       (c) => `${c.id}:${c.src}`
     )

@@ -1,4 +1,5 @@
 import { parsePeopleAbout } from '../libs/mal/aboutText.js'
+import { isRealImageUrl } from '../shared/imagePlaceholders.js'
 import type { MalPeopleProcessorResult, ScrapingTask } from '../types/index.js'
 
 /**
@@ -16,9 +17,10 @@ export const processMalPeople = (
   const match = raw.html.match(OG_IMAGE)
   const src = match?.[1]
   const about = parsePeopleAbout(raw.html)
-  const staffMedia = src?.startsWith('http')
-    ? [{ entityId: raw.staffId, src, mediaType: 'poster' }]
-    : []
+  const staffMedia =
+    src?.startsWith('http') && isRealImageUrl(src)
+      ? [{ entityId: raw.staffId, src, mediaType: 'poster' }]
+      : []
 
   // `staffAbout` solo aparece cuando la ficha trae biografía.
   return about

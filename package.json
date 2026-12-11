@@ -55,6 +55,7 @@
     "music:fix-urls": "bun src/scripts/fixAnimeThemesUrls.ts",
     "backfill:missing": "bun src/scripts/initializeMissingTasks.ts",
     "mappings:repair": "bun src/scripts/repairAnimeMappings.ts",
+    "media:cleanup-placeholders": "bun src/scripts/cleanupPlaceholderMedia.ts",
     "mapping:load-reference": "bun src/scripts/loadAnimeMappingReference.ts"
   },
   "dependencies": {

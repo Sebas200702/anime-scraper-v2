@@ -1,43 +1,40 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
 import { anime } from '../schemas/anime.js'
-import { character } from '../schemas/character.js'
-import { producer, producerTitle } from '../schemas/producer.js'
-import { staff } from '../schemas/staff.js'
 import {
   animeCharacter,
-  animeStaff,
-  animeMusic,
-  animeRelatedAnime,
-  animeProducer,
-  animeGenre,
-  animeTheme,
   animeDemographic,
+  animeGenre,
+  animeMusic,
+  animeProducer,
+  animeRelatedAnime,
+  animeStaff,
+  animeTheme,
 } from '../schemas/animeRelations.js'
+import { demographic, genre, theme } from '../schemas/animeTaxonomy.js'
+import { character } from '../schemas/character.js'
 import { characterVoiceActor } from '../schemas/characterRelations.js'
-import {
-  genre,
-  theme,
-  demographic,
-} from '../schemas/animeTaxonomy.js'
 import { characterMedia, staffMedia } from '../schemas/media.js'
 import { music } from '../schemas/music.js'
 import { musicArtist } from '../schemas/musicRelations.js'
 import { musicStream } from '../schemas/musicStream.js'
-import { batchUpsert } from '../shared/batchUpsert.js'
-import { chunk } from '../utils/chunk.js'
-import { unique } from '../utils/deduplicate.js'
-import { normalizeText } from '../utils/normalize.js'
-import { malMusicId, normalizeSongTitle } from '../shared/malMusicIds.js'
+import { producer, producerTitle } from '../schemas/producer.js'
+import { staff } from '../schemas/staff.js'
 import { resolveArtistIds } from '../shared/artistResolver.js'
+import { batchUpsert } from '../shared/batchUpsert.js'
 import { filterByExistingFk } from '../shared/fkFilter.js'
-import { characterExternalMalSql } from './mal/characterWrites.js'
+import { isRealImageUrl } from '../shared/imagePlaceholders.js'
+import { malMusicId, normalizeSongTitle } from '../shared/malMusicIds.js'
 import type {
   MalCharactersProcessorResult,
   MalThemeRow,
   NewAnimeMusic,
   NewMusic,
 } from '../types/index.js'
+import { chunk } from '../utils/chunk.js'
+import { unique } from '../utils/deduplicate.js'
+import { normalizeText } from '../utils/normalize.js'
+import { characterExternalMalSql } from './mal/characterWrites.js'
 
 /**
  * Guarda personajes, staff y seiyuus con ids MAL.
@@ -71,9 +68,7 @@ export const malHtmlRepository = {
         UPDATE anime a
         SET favorites = v.favorites
         FROM (VALUES ${sql.join(
-          batch.map(
-            (f) => sql`(${f.animeId}::int, ${f.favorites}::int)`
-          ),
+          batch.map((f) => sql`(${f.animeId}::int, ${f.favorites}::int)`),
           sql`, `
         )}) AS v(anime_id, favorites)
         WHERE a.mal_id = v.anime_id
@@ -212,7 +207,10 @@ export const malHtmlRepository = {
       'character'
     )
     // Id externo de MAL de cada personaje (S8).
-    for (const batch of chunk(unique(characters, (c) => c.malId), 1_000)) {
+    for (const batch of chunk(
+      unique(characters, (c) => c.malId),
+      1_000
+    )) {
       const external = characterExternalMalSql(batch.map((c) => c.malId))
       if (external) await db.execute(external)
     }
@@ -241,18 +239,19 @@ export const malHtmlRepository = {
     await batchUpsert(characterVoiceActor, uVas, 3, 'character-voice-actor')
 
     // 3) Media (retratos): misma identidad natural que el resto.
-    const uCharMedia = unique(charMedia, (m) => `${m.entityId}:${m.src}`).map(
-      (m) => ({
-        characterId: m.entityId,
-        mediaType: m.mediaType,
-        src: m.src,
-        size: null,
-        source: 'mal',
-        priority: 25,
-      })
-    )
+    const uCharMedia = unique(
+      charMedia.filter((m) => isRealImageUrl(m.src)),
+      (m) => `${m.entityId}:${m.src}`
+    ).map((m) => ({
+      characterId: m.entityId,
+      mediaType: m.mediaType,
+      src: m.src,
+      size: null,
+      source: 'mal',
+      priority: 25,
+    }))
     const uStaffMedia = unique(
-      staffMediaRows,
+      staffMediaRows.filter((m) => isRealImageUrl(m.src)),
       (m) => `${m.entityId}:${m.src}`
     ).map((m) => ({
       staffId: m.entityId,

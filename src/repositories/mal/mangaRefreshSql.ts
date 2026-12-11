@@ -1,5 +1,6 @@
-import { sql, type SQL } from 'drizzle-orm'
+import { type SQL, sql } from 'drizzle-orm'
 import type { MalMangaProcessorResult } from '../../processors/malManga.js'
+import { isRealImageUrl } from '../../shared/imagePlaceholders.js'
 
 type Sheet = MalMangaProcessorResult
 type MangaRow = Sheet['manga']
@@ -61,7 +62,11 @@ export const refreshKnownMangaSql = (rows: MangaRow[]): SQL => {
  * tallas entran juntas (el NOT EXISTS ve la foto previa a la sentencia) y uno
  * que ya tiene portada no recibe una segunda. Misma forma que `saveMalManga`.
  */
-export const addMissingCoversSql = (media: Sheet['media']): SQL => sql`
+export const addMissingCoversSql = (allMedia: Sheet['media']): SQL => {
+  const media = allMedia.filter((c) => isRealImageUrl(c.src))
+  // Todo era placeholder: sentencia vacía (VALUES () no es válido).
+  if (media.length === 0) return sql`SELECT 1 WHERE false`
+  return sql`
   INSERT INTO manga_media (manga_id, media_type, src, size, source, priority)
   SELECT v.manga_id, v.media_type, v.src, v.size, 'mal', 20
   FROM (VALUES ${sql.join(
@@ -78,6 +83,7 @@ export const addMissingCoversSql = (media: Sheet['media']): SQL => sql`
   )
   ON CONFLICT (manga_id, media_type, src) DO NOTHING
 `
+}
 
 /**
  * Catálogo de géneros como en `saveMalManga` (el nombre sigue a MAL), pero sin
