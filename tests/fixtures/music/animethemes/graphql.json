@@ -1,0 +1,530 @@
+{
+ "data": {
+  "findAnimeByExternalSite": [
+   {
+    "slug": "cowboy_bebop",
+    "resources": {
+     "edges": [
+      {
+       "node": {
+        "site": "MAL",
+        "externalId": 1
+       }
+      },
+      {
+       "node": {
+        "site": "ANILIST",
+        "externalId": 1
+       }
+      },
+      {
+       "node": {
+        "site": "KITSU",
+        "externalId": 1
+       }
+      },
+      {
+       "node": {
+        "site": "ANIDB",
+        "externalId": 23
+       }
+      },
+      {
+       "node": {
+        "site": "ANN",
+        "externalId": 13
+       }
+      },
+      {
+       "node": {
+        "site": "ANIME_PLANET",
+        "externalId": 400
+       }
+      },
+      {
+       "node": {
+        "site": "HULU",
+        "externalId": null
+       }
+      },
+      {
+       "node": {
+        "site": "CRUNCHYROLL",
+        "externalId": null
+       }
+      },
+      {
+       "node": {
+        "site": "AMAZON_PRIME_VIDEO",
+        "externalId": null
+       }
+      },
+      {
+       "node": {
+        "site": "NETFLIX",
+        "externalId": 80001305
+       }
+      },
+      {
+       "node": {
+        "site": "OFFICIAL_SITE",
+        "externalId": null
+       }
+      }
+     ]
+    },
+    "animethemes": [
+     {
+      "id": 578,
+      "type": "OP",
+      "sequence": null,
+      "group": null,
+      "song": {
+       "title": {
+        "romaji": "Tank!",
+        "native": null
+       }
+      },
+      "animethemeentries": [
+       {
+        "id": 644,
+        "version": 1,
+        "videos": {
+         "edges": [
+          {
+           "node": {
+            "id": 12907,
+            "basename": "CowboyBebop-OP1.webm",
+            "resolution": 720,
+            "audio": {
+             "basename": "CowboyBebop-OP1.ogg"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": 579,
+      "type": "ED",
+      "sequence": 1,
+      "group": null,
+      "song": {
+       "title": {
+        "romaji": "The Real Folk Blues",
+        "native": null
+       }
+      },
+      "animethemeentries": [
+       {
+        "id": 645,
+        "version": 1,
+        "videos": {
+         "edges": [
+          {
+           "node": {
+            "id": 12904,
+            "basename": "CowboyBebop-ED1.webm",
+            "resolution": 720,
+            "audio": {
+             "basename": "CowboyBebop-ED1.ogg"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": 580,
+      "type": "ED",
+      "sequence": 2,
+      "group": null,
+      "song": {
+       "title": {
+        "romaji": "Space Lion",
+        "native": null
+       }
+      },
+      "animethemeentries": [
+       {
+        "id": 646,
+        "version": 1,
+        "videos": {
+         "edges": [
+          {
+           "node": {
+            "id": 12905,
+            "basename": "CowboyBebop-ED2.webm",
+            "resolution": 720,
+            "audio": {
+             "basename": "CowboyBebop-ED2.ogg"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": 581,
+      "type": "ED",
+      "sequence": 3,
+      "group": null,
+      "song": {
+       "title": {
+        "romaji": "Blue",
+        "native": null
+       }
+      },
+      "animethemeentries": [
+       {
+        "id": 647,
+        "version": 1,
+        "videos": {
+         "edges": [
+          {
+           "node": {
+            "id": 12906,
+            "basename": "CowboyBebop-ED3.webm",
+            "resolution": 720,
+            "audio": {
+             "basename": "CowboyBebop-ED3.ogg"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   },
+   {
+    "slug": "jujutsu_kaisen",
+    "resources": {
+     "edges": [
+      {
+       "node": {
+        "site": "MAL",
+        "externalId": 40748
+       }
+      },
+      {
+       "node": {
+        "site": "ANILIST",
+        "externalId": 113415
+       }
+      },
+      {
+       "node": {
+        "site": "KITSU",
+        "externalId": 42765
+       }
+      },
+      {
+       "node": {
+        "site": "ANIDB",
+        "externalId": 15275
+       }
+      },
+      {
+       "node": {
+        "site": "ANN",
+        "externalId": 22944
+       }
+      },
+      {
+       "node": {
+        "site": "ANIME_PLANET",
+        "externalId": 18910
+       }
+      },
+      {
+       "node": {
+        "site": "X",
+        "externalId": null
+       }
+      },
+      {
+       "node": {
+        "site": "OFFICIAL_SITE",
+        "externalId": null
+       }
+      },
+      {
+       "node": {
+        "site": "CRUNCHYROLL",
+        "externalId": null
+       }
+      },
+      {
+       "node": {
+        "site": "NETFLIX",
+        "externalId": 81278456
+       }
+      }
+     ]
+    },
+    "animethemes": [
+     {
+      "id": 9464,
+      "type": "OP",
+      "sequence": 1,
+      "group": null,
+      "song": {
+       "title": {
+        "romaji": "Kaikai Kitan",
+        "native": null
+       }
+      },
+      "animethemeentries": [
+       {
+        "id": 11128,
+        "version": 1,
+        "videos": {
+         "edges": [
+          {
+           "node": {
+            "id": 11374,
+            "basename": "JujutsuKaisen-OP1.webm",
+            "resolution": 720,
+            "audio": {
+             "basename": "JujutsuKaisen-OP1-NCBD1080.ogg"
+            }
+           }
+          },
+          {
+           "node": {
+            "id": 13920,
+            "basename": "JujutsuKaisen-OP1-NCBD1080.webm",
+            "resolution": 1080,
+            "audio": {
+             "basename": "JujutsuKaisen-OP1-NCBD1080.ogg"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": 11129,
+        "version": 2,
+        "videos": {
+         "edges": [
+          {
+           "node": {
+            "id": 11375,
+            "basename": "JujutsuKaisen-OP1v2.webm",
+            "resolution": 720,
+            "audio": {
+             "basename": "JujutsuKaisen-OP1-NCBD1080.ogg"
+            }
+           }
+          },
+          {
+           "node": {
+            "id": 13921,
+            "basename": "JujutsuKaisen-OP1v2-NCBD1080.webm",
+            "resolution": 1080,
+            "audio": {
+             "basename": "JujutsuKaisen-OP1-NCBD1080.ogg"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": 11130,
+        "version": 3,
+        "videos": {
+         "edges": [
+          {
+           "node": {
+            "id": 11376,
+            "basename": "JujutsuKaisen-OP1v3.webm",
+            "resolution": 720,
+            "audio": {
+             "basename": "JujutsuKaisen-OP1-NCBD1080.ogg"
+            }
+           }
+          },
+          {
+           "node": {
+            "id": 13922,
+            "basename": "JujutsuKaisen-OP1v3-NCBD1080.webm",
+            "resolution": 1080,
+            "audio": {
+             "basename": "JujutsuKaisen-OP1-NCBD1080.ogg"
+            }
+           }
+          }
+         ]
+        }
+       },
+       {
+        "id": 11131,
+        "version": 4,
+        "videos": {
+         "edges": [
+          {
+           "node": {
+            "id": 11377,
+            "basename": "JujutsuKaisen-OP1v4.webm",
+            "resolution": 720,
+            "audio": {
+             "basename": "JujutsuKaisen-OP1-NCBD1080.ogg"
+            }
+           }
+          },
+          {
+           "node": {
+            "id": 13923,
+            "basename": "JujutsuKaisen-OP1v4-NCBD1080.webm",
+            "resolution": 1080,
+            "audio": {
+             "basename": "JujutsuKaisen-OP1-NCBD1080.ogg"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": 9465,
+      "type": "OP",
+      "sequence": 2,
+      "group": null,
+      "song": {
+       "title": {
+        "romaji": "VIVID VICE",
+        "native": null
+       }
+      },
+      "animethemeentries": [
+       {
+        "id": 11132,
+        "version": 1,
+        "videos": {
+         "edges": [
+          {
+           "node": {
+            "id": 11378,
+            "basename": "JujutsuKaisen-OP2.webm",
+            "resolution": 720,
+            "audio": {
+             "basename": "JujutsuKaisen-OP2-NCBD1080.ogg"
+            }
+           }
+          },
+          {
+           "node": {
+            "id": 14085,
+            "basename": "JujutsuKaisen-OP2-NCBD1080.webm",
+            "resolution": 1080,
+            "audio": {
+             "basename": "JujutsuKaisen-OP2-NCBD1080.ogg"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": 9466,
+      "type": "ED",
+      "sequence": 1,
+      "group": null,
+      "song": {
+       "title": {
+        "romaji": "LOST IN PARADISE feat. AKLO",
+        "native": null
+       }
+      },
+      "animethemeentries": [
+       {
+        "id": 11133,
+        "version": 1,
+        "videos": {
+         "edges": [
+          {
+           "node": {
+            "id": 11372,
+            "basename": "JujutsuKaisen-ED1.webm",
+            "resolution": 720,
+            "audio": {
+             "basename": "JujutsuKaisen-ED1-NCBD1080.ogg"
+            }
+           }
+          },
+          {
+           "node": {
+            "id": 13919,
+            "basename": "JujutsuKaisen-ED1-NCBD1080.webm",
+            "resolution": 1080,
+            "audio": {
+             "basename": "JujutsuKaisen-ED1-NCBD1080.ogg"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     },
+     {
+      "id": 9467,
+      "type": "ED",
+      "sequence": 2,
+      "group": null,
+      "song": {
+       "title": {
+        "romaji": "give it back",
+        "native": null
+       }
+      },
+      "animethemeentries": [
+       {
+        "id": 11134,
+        "version": 1,
+        "videos": {
+         "edges": [
+          {
+           "node": {
+            "id": 11373,
+            "basename": "JujutsuKaisen-ED2.webm",
+            "resolution": 720,
+            "audio": {
+             "basename": "JujutsuKaisen-ED2-NCBD1080.ogg"
+            }
+           }
+          },
+          {
+           "node": {
+            "id": 14084,
+            "basename": "JujutsuKaisen-ED2-NCBD1080.webm",
+            "resolution": 1080,
+            "audio": {
+             "basename": "JujutsuKaisen-ED2-NCBD1080.ogg"
+            }
+           }
+          }
+         ]
+        }
+       }
+      ]
+     }
+    ]
+   }
+  ]
+ }
+}
