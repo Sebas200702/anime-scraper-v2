@@ -1,17 +1,16 @@
-import { and, eq } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
-import { anime, animeTitleSynonym } from '../../schemas/anime.js'
-import { animeExternalIds } from '../../schemas/animeExternal.js'
-import {
-  episode,
-  episodeSource,
-  episodeSubtitle,
-} from '../../schemas/episode.js'
 import { enrichAnimeEpisodesFromAniZip } from '../episodes/anizip-enrich.js'
 import {
   normalizeSourceLanguages,
   normalizeSubtitleTrack,
 } from './normalize-languages.js'
+import {
+  dedupeSources,
+  dedupeSubtitles,
+  loadPreResolveContext,
+  upsertSources,
+  upsertSubtitles,
+} from './promote.js'
 import type {
   NormalizedSubtitleTrack,
   NormalizedVideoSource,
@@ -40,9 +39,26 @@ export interface ResolveAndPromoteResult {
   readonly sourcesPromoted: number
   readonly subtitlesPromoted: number
   readonly providers: readonly string[]
+  /** True once every video and subtitle provider has settled. */
+  readonly complete: boolean
+  /** Video provider ids that had not settled when this result was taken. */
+  readonly pendingProviders: readonly string[]
 }
 
-const MAX_SYNONYMS = 10
+export type ResolveMode = 'first' | 'all'
+
+export interface ResolveAndPromoteOptions {
+  readonly mode?: ResolveMode
+}
+
+/**
+ * `first` settles at the first promotion (or at completion when nothing
+ * promotes); `full` settles once every provider has settled and promoted.
+ */
+export interface ResolveHandle {
+  readonly first: Promise<ResolveAndPromoteResult>
+  readonly full: Promise<ResolveAndPromoteResult>
+}
 
 /**
  * Default per-provider budget for `resolveAll`. Playback audit: every provider
@@ -89,35 +105,6 @@ const withDeadline = <T>(
     })
     .finally(() => clearTimeout(timer))
 }
-const PLACEHOLDER_TITLE_RE = /^Episode \d+$/i
-
-const isEpisodeRowMissingMetadata = (row: {
-  title?: string | null
-  synopsis?: string | null
-}): boolean => {
-  const missingTitle =
-    typeof row.title === 'string' &&
-    (row.title.trim().length === 0 ||
-      PLACEHOLDER_TITLE_RE.test(row.title.trim()))
-  const missingSynopsis =
-    row.synopsis === null ||
-    (typeof row.synopsis === 'string' && row.synopsis.trim().length === 0)
-  return missingTitle || missingSynopsis
-}
-
-const asRecord = (value: unknown): Record<string, unknown> | null =>
-  value !== null && typeof value === 'object' && !Array.isArray(value)
-    ? (value as Record<string, unknown>)
-    : null
-
-const isUndefinedTableError = (error: unknown): boolean => {
-  const rec = asRecord(error)
-  if (rec === null) return false
-  if (rec.code === '42P01') return true
-  const cause = asRecord(rec.cause)
-  return cause !== null && cause.code === '42P01'
-}
-
 export class ProviderRegistry {
   readonly providers: readonly VideoSourceProvider[]
   readonly subtitleProviders: readonly SubtitleProvider[]
@@ -236,205 +223,211 @@ export class ProviderRegistry {
   }
 
   async resolveAndPromote(
-    request: ResolveAndPromoteRequest
+    request: ResolveAndPromoteRequest,
+    options: ResolveAndPromoteOptions = {}
   ): Promise<ResolveAndPromoteResult> {
+    const handle = this.startResolveAndPromote(request)
+    return options.mode === 'first' ? handle.first : handle.full
+  }
+
+  /**
+   * Starts one full resolve and exposes both its first-promotion signal and
+   * its completion. Providers promote incrementally as each one settles.
+   */
+  startResolveAndPromote(request: ResolveAndPromoteRequest): ResolveHandle {
+    let resolveFirst!: (result: ResolveAndPromoteResult) => void
+    let rejectFirst!: (error: unknown) => void
+    const first = new Promise<ResolveAndPromoteResult>((resolve, reject) => {
+      resolveFirst = resolve
+      rejectFirst = reject
+    })
+    const full = this.runResolve(request, resolveFirst).then(
+      (result) => {
+        resolveFirst(result)
+        return result
+      },
+      (error: unknown) => {
+        rejectFirst(error)
+        throw error
+      }
+    )
+    // A caller awaits only one of the two; never leave the other unhandled.
+    first.catch(() => undefined)
+    full.catch(() => undefined)
+    return { first, full }
+  }
+
+  private async runResolve(
+    request: ResolveAndPromoteRequest,
+    signalFirst: (result: ResolveAndPromoteResult) => void
+  ): Promise<ResolveAndPromoteResult> {
+    const { db } = this
     let anilistId = request.anilistId
     let title = request.title
     let episodeId = request.episodeId
-    const synonyms: string[] = []
+    let synonyms: readonly string[] = []
 
-    if (this.db !== null) {
-      if (anilistId === undefined) {
-        const extRows = await this.db
-          .select({ anilistId: animeExternalIds.anilistId })
-          .from(animeExternalIds)
-          .where(eq(animeExternalIds.animeId, request.malId))
-          .limit(1)
-        const foundAnilist = extRows[0]?.anilistId
-        if (foundAnilist !== null && foundAnilist !== undefined) {
-          anilistId = foundAnilist
-        }
-      }
-
-      if (title === undefined) {
-        const animeRows = await this.db
-          .select({
-            title: anime.title,
-            titleEnglish: anime.titleEnglish,
-          })
-          .from(anime)
-          .where(eq(anime.malId, request.malId))
-          .limit(1)
-        const animeRow = animeRows[0]
-        if (animeRow !== undefined) {
-          title = animeRow.title || animeRow.titleEnglish || undefined
-          if (animeRow.titleEnglish && animeRow.titleEnglish !== title) {
-            synonyms.push(animeRow.titleEnglish)
-          }
-        }
-      }
-
-      try {
-        const synonymRows = await this.db
-          .select({ title: animeTitleSynonym.title })
-          .from(animeTitleSynonym)
-          .where(eq(animeTitleSynonym.animeId, request.malId))
-          .limit(MAX_SYNONYMS)
-        for (const row of synonymRows) {
-          if (row.title && !synonyms.includes(row.title)) {
-            synonyms.push(row.title)
-          }
-        }
-      } catch (error) {
-        if (!isUndefinedTableError(error)) {
-          throw error
-        }
-      }
-
-      let episodeNeedsMetadata = false
-      if (episodeId === undefined) {
-        const episodeRows = await this.db
-          .select({
-            id: episode.id,
-            title: episode.title,
-            synopsis: episode.synopsis,
-          })
-          .from(episode)
-          .where(
-            and(
-              eq(episode.animeId, request.malId),
-              eq(episode.number, request.episodeNumber)
-            )
-          )
-          .limit(1)
-        const episodeRow = episodeRows[0]
-        episodeId = episodeRow?.id
-        if (episodeRow !== undefined) {
-          episodeNeedsMetadata = isEpisodeRowMissingMetadata(episodeRow)
-        }
-      } else {
-        try {
-          const episodeRows = await this.db
-            .select({
-              title: episode.title,
-              synopsis: episode.synopsis,
-            })
-            .from(episode)
-            .where(eq(episode.id, episodeId))
-            .limit(1)
-          const episodeRow = episodeRows[0]
-          if (episodeRow !== undefined) {
-            episodeNeedsMetadata = isEpisodeRowMissingMetadata(episodeRow)
-          }
-        } catch {
-          // Best-effort metadata check must never block video resolution
-        }
-      }
-
-      if (episodeNeedsMetadata && !this.enrichInFlight.has(request.malId)) {
+    if (db !== null) {
+      const context = await loadPreResolveContext(db, request)
+      anilistId = context.anilistId ?? anilistId
+      title = context.title ?? title
+      episodeId = context.episodeId
+      synonyms = context.synonyms
+      if (
+        context.episodeNeedsMetadata &&
+        !this.enrichInFlight.has(request.malId)
+      ) {
         this.enrichInFlight.add(request.malId)
-        void enrichAnimeEpisodesFromAniZip(this.db, request.malId)
+        void enrichAnimeEpisodesFromAniZip(db, request.malId)
           .catch(() => {})
           .finally(() => {
             this.enrichInFlight.delete(request.malId)
           })
       }
-    }
-
-    if (this.db !== null && episodeId === undefined) {
-      return {
-        resolved: false,
-        sourcesPromoted: 0,
-        subtitlesPromoted: 0,
-        providers: [],
+      if (episodeId === undefined) {
+        return {
+          resolved: false,
+          sourcesPromoted: 0,
+          subtitlesPromoted: 0,
+          providers: [],
+          complete: true,
+          pendingProviders: [],
+        }
       }
     }
 
-    const { sources, subtitles, providers } = await this.resolveAll({
+    const lookup: VideoProviderLookup = {
       anilistId: anilistId ?? null,
       malId: request.malId,
       episodeNumber: request.episodeNumber,
       title,
-      ...(synonyms.length > 0 ? { synonyms } : {}),
-    })
-
-    if (sources.length === 0) {
-      return {
-        resolved: false,
-        sourcesPromoted: 0,
-        subtitlesPromoted: 0,
-        providers: [],
-      }
+      ...(synonyms.length > 0 ? { synonyms: [...synonyms] } : {}),
+    }
+    const subtitleLookup: SubtitleProviderLookup = {
+      malId: request.malId,
+      anilistId: lookup.anilistId,
+      episodeNumber: request.episodeNumber,
+      title,
     }
 
+    const pending = new Set(this.providers.map((provider) => provider.id))
+    let pendingSubtitleCount = this.subtitleProviders.length
+    const contributing = new Map<string, number>()
+    const seenSubtitles = new Set<string>()
     let sourcesPromoted = 0
     let subtitlesPromoted = 0
+    let persistError: unknown
+    let hasPersistError = false
+    let signaled = false
 
-    if (this.db !== null && episodeId !== undefined) {
-      for (const source of sources) {
-        const headers = source.headers ? { ...source.headers } : null
-        await this.db
-          .insert(episodeSource)
-          .values({
-            episodeId,
-            src: source.src,
-            provider: source.provider,
-            serverName: source.serverName,
-            format: source.format,
-            quality: source.quality,
-            audio: source.audio,
-            headers,
-            priority: source.priority,
-            audioLanguage: source.audioLanguage,
-            hardsubLanguage: source.hardsubLanguage,
-          })
-          .onConflictDoUpdate({
-            target: [
-              episodeSource.episodeId,
-              episodeSource.provider,
-              episodeSource.audio,
-            ],
-            set: {
-              src: source.src,
-              serverName: source.serverName,
-              format: source.format,
-              quality: source.quality,
-              headers,
-              priority: source.priority,
-              audioLanguage: source.audioLanguage,
-              hardsubLanguage: source.hardsubLanguage,
-            },
-          })
-        sourcesPromoted += 1
-      }
-
-      for (const subtitle of subtitles) {
-        await this.db
-          .insert(episodeSubtitle)
-          .values({
-            episodeId,
-            language: subtitle.language,
-            src: subtitle.src,
-          })
-          .onConflictDoNothing({
-            target: [
-              episodeSubtitle.episodeId,
-              episodeSubtitle.language,
-              episodeSubtitle.src,
-            ],
-          })
-        subtitlesPromoted += 1
-      }
-    } else {
-      sourcesPromoted = sources.length
-      subtitlesPromoted = subtitles.length
-    }
-
-    return {
+    const snapshot = (): ResolveAndPromoteResult => ({
       resolved: sourcesPromoted > 0,
       sourcesPromoted,
       subtitlesPromoted,
-      providers,
+      providers: [...contributing.entries()]
+        .sort((a, b) => a[1] - b[1])
+        .map(([id]) => id),
+      complete: pending.size === 0 && pendingSubtitleCount === 0,
+      pendingProviders: [...pending],
+    })
+
+    const persist = async (
+      sources: NormalizedVideoSource[],
+      subtitles: NormalizedSubtitleTrack[]
+    ): Promise<void> => {
+      if (db !== null && episodeId !== undefined) {
+        await upsertSources(db, episodeId, sources)
+        await upsertSubtitles(db, episodeId, subtitles)
+      }
+      sourcesPromoted += sources.length
+      subtitlesPromoted += subtitles.length
     }
+
+    const warn = (label: string, error: unknown): void => {
+      console.warn(
+        `[providers] ${label} failed: ${error instanceof Error ? error.message : String(error)}`
+      )
+    }
+
+    const persistSafely = async (
+      label: string,
+      sources: NormalizedVideoSource[],
+      subtitles: NormalizedSubtitleTrack[]
+    ): Promise<boolean> => {
+      try {
+        await persist(sources, subtitles)
+        return true
+      } catch (error) {
+        if (!hasPersistError) {
+          hasPersistError = true
+          persistError = error
+        }
+        warn(label, error)
+        return false
+      }
+    }
+
+    const settleVideo = async (
+      provider: VideoSourceProvider,
+      index: number
+    ): Promise<void> => {
+      let sources: NormalizedVideoSource[] = []
+      let subtitles: NormalizedSubtitleTrack[] = []
+      try {
+        const result = await withDeadline(
+          provider.id,
+          this.providerDeadlineMs,
+          Promise.resolve().then(() => provider.resolveEpisode(lookup))
+        )
+        sources = dedupeSources(result.sources)
+        subtitles = dedupeSubtitles(result.subtitles, seenSubtitles)
+      } catch (error) {
+        if (!(error instanceof ProviderDeadlineError)) {
+          warn(provider.id, error)
+        }
+      }
+      const persisted = await persistSafely(provider.id, sources, subtitles)
+      pending.delete(provider.id)
+      if (persisted && sources.length > 0) {
+        contributing.set(provider.id, index)
+        if (!signaled) {
+          signaled = true
+          signalFirst(snapshot())
+        }
+      }
+    }
+
+    const settleSubtitle = async (
+      provider: SubtitleProvider
+    ): Promise<void> => {
+      let subtitles: NormalizedSubtitleTrack[] = []
+      try {
+        const tracks = await withDeadline(
+          provider.id,
+          this.providerDeadlineMs,
+          Promise.resolve().then(() =>
+            provider.resolveSubtitles(subtitleLookup)
+          )
+        )
+        subtitles = dedupeSubtitles(tracks, seenSubtitles)
+      } catch (error) {
+        if (!(error instanceof ProviderDeadlineError)) {
+          warn(`${provider.id} subtitles`, error)
+        }
+      }
+      await persistSafely(`${provider.id} subtitles`, [], subtitles)
+      pendingSubtitleCount -= 1
+    }
+
+    await Promise.all([
+      ...this.providers.map(settleVideo),
+      ...this.subtitleProviders.map(settleSubtitle),
+    ])
+
+    // Persistence failing with nothing promoted must surface, not look empty.
+    if (hasPersistError && sourcesPromoted === 0) {
+      throw persistError
+    }
+    return snapshot()
   }
 }

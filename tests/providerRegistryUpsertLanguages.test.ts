@@ -6,7 +6,7 @@ import { ProviderRegistry } from '../src/libs/video-providers/registry.js'
 import type { VideoSourceProvider } from '../src/libs/video-providers/types.js'
 
 interface Captured {
-  values: Record<string, unknown>[]
+  values: Record<string, unknown>[][]
   sets: Record<string, unknown>[]
 }
 
@@ -21,7 +21,7 @@ const fakeDb = (): { db: NodePgDatabase; captured: Captured } => {
   const db = {
     select: () => selectChain,
     insert: () => ({
-      values: (value: Record<string, unknown>) => {
+      values: (value: Record<string, unknown>[]) => {
         captured.values.push(value)
         return {
           onConflictDoUpdate: (config: { set: Record<string, unknown> }) => {
@@ -74,14 +74,12 @@ describe('episode_source language columns', () => {
     await new ProviderRegistry([provider('ja', 'es')], db).resolveAndPromote(
       request
     )
-    expect(captured.values[0]).toMatchObject({
+    expect(captured.values[0]?.[0]).toMatchObject({
       audioLanguage: 'ja',
       hardsubLanguage: 'es',
     })
-    expect(captured.sets[0]).toMatchObject({
-      audioLanguage: 'ja',
-      hardsubLanguage: 'es',
-    })
+    expect(captured.sets[0]).toHaveProperty('audioLanguage')
+    expect(captured.sets[0]).toHaveProperty('hardsubLanguage')
   })
 
   test('refresh overwrites previous values, including with null', async () => {
@@ -89,8 +87,11 @@ describe('episode_source language columns', () => {
     await new ProviderRegistry([provider(null, null)], db).resolveAndPromote(
       request
     )
-    expect(captured.sets[0]).toHaveProperty('audioLanguage', null)
-    expect(captured.sets[0]).toHaveProperty('hardsubLanguage', null)
+    expect(captured.values[0]?.[0]).toHaveProperty('audioLanguage', null)
+    expect(captured.values[0]?.[0]).toHaveProperty('hardsubLanguage', null)
+    // The refresh overwrites via excluded.*, so null replaces the old value.
+    expect(captured.sets[0]).toHaveProperty('audioLanguage')
+    expect(captured.sets[0]).toHaveProperty('hardsubLanguage')
   })
 
   test('mapMiruroEpisodeToSource sets ja for sub and en for dub, no hardsub', () => {

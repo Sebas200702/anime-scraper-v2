@@ -6,6 +6,8 @@ import type { NormalizedMusicSource } from '../libs/music-providers/types.js'
 import type {
   ResolveAndPromoteRequest,
   ResolveAndPromoteResult,
+  ResolveHandle,
+  ResolveMode,
 } from '../libs/video-providers/registry.js'
 
 const DEFAULT_NEGATIVE_CACHE_TTL_MS = 5 * 60 * 1000
@@ -20,6 +22,11 @@ export interface ProviderServerDeps {
   readonly resolve: (
     request: ResolveAndPromoteRequest
   ) => Promise<ResolveAndPromoteResult>
+  /**
+   * Starts one incremental resolve exposing a first-promotion signal and the
+   * full completion. When omitted, `resolve` is used for both.
+   */
+  readonly start?: (request: ResolveAndPromoteRequest) => ResolveHandle
   /** `null` = the music id does not exist. Omit to disable the endpoint. */
   readonly resolveMusic?: (
     musicId: number
@@ -36,6 +43,7 @@ export interface ProviderServerDeps {
 
 interface ParsedResolveBody extends ResolveAndPromoteRequest {
   readonly forceRefresh: boolean
+  readonly mode: ResolveMode
 }
 
 const jsonResponse = (body: unknown, status = 200): Response =>
@@ -92,6 +100,13 @@ const parseResolveBody = (
   ) {
     return { ok: false, error: 'forceRefresh must be a boolean' }
   }
+  if (
+    record.mode !== undefined &&
+    record.mode !== 'first' &&
+    record.mode !== 'all'
+  ) {
+    return { ok: false, error: "mode must be 'first' or 'all'" }
+  }
 
   return {
     ok: true,
@@ -102,6 +117,7 @@ const parseResolveBody = (
       title: record.title,
       episodeId: record.episodeId,
       forceRefresh: record.forceRefresh ?? false,
+      mode: record.mode ?? 'all',
     },
   }
 }
@@ -112,8 +128,14 @@ export const createProviderServerHandler = (
   const negativeCacheTtlMs =
     deps.negativeCacheTtlMs ?? DEFAULT_NEGATIVE_CACHE_TTL_MS
   const now = deps.now ?? (() => Date.now())
-  const inFlight = new Map<string, Promise<ResolveAndPromoteResult>>()
+  const inFlight = new Map<string, ResolveHandle>()
   const negativeCache = new Map<string, number>()
+  const startResolve =
+    deps.start ??
+    ((request: ResolveAndPromoteRequest): ResolveHandle => {
+      const promise = deps.resolve(request)
+      return { first: promise, full: promise }
+    })
   const isAuthorized = (request: Request): boolean =>
     !deps.secret ||
     deps.secret.length === 0 ||
@@ -192,7 +214,7 @@ export const createProviderServerHandler = (
         return jsonResponse({ error: parsed.error }, 400)
       }
 
-      const { forceRefresh, ...resolveReq } = parsed.value
+      const { forceRefresh, mode, ...resolveReq } = parsed.value
       const cacheKey = `${resolveReq.malId}:${resolveReq.episodeNumber}`
 
       if (forceRefresh) {
@@ -206,33 +228,45 @@ export const createProviderServerHandler = (
               cached: true,
               sourcesPromoted: 0,
               subtitlesPromoted: 0,
+              complete: true,
+              pendingProviders: [],
             })
           }
           negativeCache.delete(cacheKey)
         }
       }
 
-      let promise = inFlight.get(cacheKey)
-      if (promise === undefined) {
-        promise = deps.resolve(resolveReq).finally(() => {
-          inFlight.delete(cacheKey)
-        })
-        inFlight.set(cacheKey, promise)
+      let handle = inFlight.get(cacheKey)
+      if (handle === undefined) {
+        const started = startResolve(resolveReq)
+        const entry: ResolveHandle = started
+        // Negative cache and in-flight cleanup happen once, on full completion.
+        started.full.then(
+          (result) => {
+            if (inFlight.get(cacheKey) === entry) inFlight.delete(cacheKey)
+            if (!result.resolved) {
+              negativeCache.set(cacheKey, now() + negativeCacheTtlMs)
+            } else {
+              negativeCache.delete(cacheKey)
+            }
+          },
+          () => {
+            if (inFlight.get(cacheKey) === entry) inFlight.delete(cacheKey)
+          }
+        )
+        inFlight.set(cacheKey, entry)
+        handle = entry
       }
 
       try {
-        const result = await promise
-        if (!result.resolved) {
-          negativeCache.set(cacheKey, now() + negativeCacheTtlMs)
-        } else {
-          negativeCache.delete(cacheKey)
-        }
-
+        const result = await (mode === 'first' ? handle.first : handle.full)
         return jsonResponse({
           resolved: result.resolved,
           sourcesPromoted: result.sourcesPromoted,
           subtitlesPromoted: result.subtitlesPromoted,
           providers: [...result.providers],
+          complete: result.complete,
+          pendingProviders: [...result.pendingProviders],
         })
       } catch (error) {
         const message =

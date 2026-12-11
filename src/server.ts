@@ -206,6 +206,7 @@ const providerHandler = createProviderServerHandler({
   resolvePreview: (musicId) => previewResolver.resolve(musicId),
   resolveLyrics: (musicId) => lyricsResolver.resolve(musicId),
   resolve: (request) => providerRegistry.resolveAndPromote(request),
+  start: (request) => providerRegistry.startResolveAndPromote(request),
   secret: process.env.PROVIDER_SERVICE_SECRET,
   providerIds: providerRegistry.providerIds,
   subtitleProviderIds: providerRegistry.subtitleProviderIds,
