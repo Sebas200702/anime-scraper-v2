@@ -1,0 +1,30 @@
+# Lyric worker: aligns lyrics to TV-size cuts, adds romaji + ES/EN translation.
+# Deploy on Dokploy (Compose) next to the app; build context is this directory.
+services:
+  lyric-worker:
+    build: .
+    container_name: anidev-lyric-worker
+    restart: unless-stopped
+    cpus: 2
+    mem_limit: 2.5g
+    environment:
+      DATABASE_URL: ${DATABASE_URL:?set DATABASE_URL}
+      ALIGN_THRESHOLD: ${ALIGN_THRESHOLD:-0.6}
+      MIN_MATCHED_LINES: ${MIN_MATCHED_LINES:-3}
+      MAX_ATTEMPTS: ${MAX_ATTEMPTS:-3}
+      WHISPER_MODEL: ${WHISPER_MODEL:-small}
+      WHISPER_THREADS: ${WHISPER_THREADS:-2}
+      TRANSLATE_REPO: ${TRANSLATE_REPO:-JustFrederik/nllb-200-distilled-600M-ct2-int8}
+      TRANSLATE_LANGS: ${TRANSLATE_LANGS:-es,en}
+      LOG_LEVEL: ${LOG_LEVEL:-INFO}
+    volumes:
+      - lyric_worker_models:/models
+    networks:
+      - dokploy-network
+
+volumes:
+  lyric_worker_models:
+
+networks:
+  dokploy-network:
+    external: true
