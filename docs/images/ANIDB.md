@@ -15,4 +15,7 @@
   AniList 10), URL `https://cdn.anidb.net/images/main/{picture}`, through
   `saveMedia` (placeholder detector applies). `character_external.anidb_id` is set
   only when NULL and unused by another character. Nothing is overwritten or deleted.
-- Local DB only: the script refuses to write when `DATABASE_URL` is not local.
+- Local DB by default: the script refuses to write when `DATABASE_URL` is not
+  local. Pass `--allow-remote` to opt in (e.g. production through a Tailscale TCP
+  forward, `DATABASE_URL=postgres://...@anidev-db:5432/...`); the target host
+  (never the password) is printed at start. `--dry` never writes and needs no flag.

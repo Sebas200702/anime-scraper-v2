@@ -25,6 +25,10 @@ export const PLACEHOLDER_URL_PATTERNS: readonly string[] = [
   '^https?://[^/]*myanimelist[^/]*/([^?#]*/)?img/sp/icon/',
   // AniList: `default.jpg|png` bajo anilistcdn (portadas, personajes, staff).
   `^https?://[^/]*anilist\\.co/([^?#]*/)?anilistcdn/([^?#]*/)?default\\.(jpg|png)${TAIL}`,
+  // TheTVDB: series icons (`banners/series/<id>/icons/<n>.jpg`, a face/avatar
+  // thumbnail) that ani.zip lists as clearlogo. Real clearlogos live under
+  // `banners/v4/series/<id>/clearlogo/`.
+  `^https?://[^/]*thetvdb\\.com/([^?#]*/)?icons/[^?#]*${TAIL}`,
 ]
 
 const COMPILED = PLACEHOLDER_URL_PATTERNS.map((p) => new RegExp(p, 'i'))

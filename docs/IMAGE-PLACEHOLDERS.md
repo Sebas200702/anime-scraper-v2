@@ -12,6 +12,7 @@ TypeScript checks and the SQL cleanup read the same patterns.
 | MAL | `*myanimelist*/**/images/qm_50.gif`, `na.gif`, `na_series.gif` (watch-list, not stored today) |
 | MAL | `*myanimelist*/**/img/sp/icon/*` (site logo, e.g. `apple-touch-icon-256.png`, seen as `og:image` of people without a photo) |
 | AniList | `*anilist.co/**/anilistcdn/**/default.jpg|png` (anime cover, character, staff, manga) |
+| TheTVDB | `*thetvdb.com/**/icons/*` (series icon thumbnails that ani.zip lists as `clearlogo`; real clearlogos are `.../banners/v4/series/<id>/clearlogo/<hash>.png`) |
 
 A real file whose name or folder merely contains `default` (for example
 `.../character/large/my-default.jpg` or `.../default/b123-xyz.png`) is not a
