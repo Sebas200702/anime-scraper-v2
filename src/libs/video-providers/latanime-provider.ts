@@ -1,6 +1,10 @@
 import { orderEmbeds, resolveEmbed } from './embed-resolvers.js'
 import { createProviderFetch } from './provider-proxy.js'
 import {
+  type SpanishDubLanguage,
+  spanishSourceLanguages,
+} from './source-languages.js'
+import {
   decodeHtmlEntities,
   normalizeTitle,
   pickSeries,
@@ -31,6 +35,7 @@ export interface LatanimeProviderOptions {
 }
 
 interface Target {
+  readonly dubLanguage?: SpanishDubLanguage
   readonly language: SiteLanguage
   readonly audio: VideoAudioTrack
   readonly serverName: string
@@ -229,6 +234,7 @@ abstract class LatanimeBase implements VideoSourceProvider {
         src: resolved.src,
         headers: resolved.headers,
         priority: this.config.priority,
+        ...spanishSourceLanguages(target.audio, target.dubLanguage ?? 'es-419'),
       }
     }
     return null
@@ -279,7 +285,12 @@ export class LatanimeProvider extends LatanimeBase {
         id: 'latanime',
         priority: LATANIME_PRIORITY,
         targets: [
-          { language: 'lat', audio: 'dub', serverName: 'Latanime (LAT)' },
+          {
+            language: 'lat',
+            audio: 'dub',
+            dubLanguage: 'es-419',
+            serverName: 'Latanime (LAT)',
+          },
           { language: 'sub', audio: 'sub', serverName: 'Latanime (SUB ES)' },
         ],
       },
@@ -298,7 +309,12 @@ export class LatanimeEsProvider extends LatanimeBase {
         id: 'latanime-es',
         priority: LATANIME_ES_PRIORITY,
         targets: [
-          { language: 'esp', audio: 'dub', serverName: 'Latanime (CAST)' },
+          {
+            language: 'esp',
+            audio: 'dub',
+            dubLanguage: 'es',
+            serverName: 'Latanime (CAST)',
+          },
         ],
       },
       options

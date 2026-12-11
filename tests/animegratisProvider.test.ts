@@ -75,8 +75,12 @@ describe('AnimeGratisProvider', () => {
       format: 'mp4',
       src: 'https://vidcache.example/ja1.mp4',
       priority: 28,
+      audioLanguage: 'ja',
+      hardsubLanguage: 'es',
     })
     expect(dub).toMatchObject({
+      audioLanguage: 'es-419',
+      hardsubLanguage: null,
       provider: 'animegratis',
       serverName: 'AnimeGratis (LAT)',
       src: 'https://a4.mp4upload.example/lat1.mp4',
@@ -170,6 +174,8 @@ describe('AnimeGratisEsProvider', () => {
       audio: 'dub',
       src: 'https://m1.uqload.example/cast1.mp4',
       priority: 29,
+      audioLanguage: 'es',
+      hardsubLanguage: null,
     })
   })
 

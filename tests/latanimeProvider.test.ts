@@ -66,9 +66,13 @@ describe('LatanimeProvider (LAT + SUB ES)', () => {
       format: 'mp4',
       src: 'https://cdn.example.com/lat1.mp4',
       priority: LATANIME_PRIORITY,
+      audioLanguage: 'es-419',
+      hardsubLanguage: null,
       headers: { Referer: 'https://yourupload.com' },
     })
     expect(sub).toMatchObject({
+      audioLanguage: 'ja',
+      hardsubLanguage: 'es',
       serverName: 'Latanime (SUB ES)',
       src: 'https://cdn.example.com/sub1.mp4',
     })
@@ -166,6 +170,8 @@ describe('LatanimeEsProvider (CAST)', () => {
       serverName: 'Latanime (CAST)',
       src: 'https://cdn.example.com/cast1.mp4',
       priority: LATANIME_ES_PRIORITY,
+      audioLanguage: 'es',
+      hardsubLanguage: null,
     })
     expect(urls.some((u) => u.includes('latino'))).toBe(false)
     expect(urls.some((u) => u.includes('catalan'))).toBe(false)

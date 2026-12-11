@@ -8,6 +8,10 @@ import {
   episodeSubtitle,
 } from '../../schemas/episode.js'
 import { enrichAnimeEpisodesFromAniZip } from '../episodes/anizip-enrich.js'
+import {
+  normalizeSourceLanguages,
+  normalizeSubtitleTrack,
+} from './normalize-languages.js'
 import type {
   NormalizedSubtitleTrack,
   NormalizedVideoSource,
@@ -39,6 +43,52 @@ export interface ResolveAndPromoteResult {
 }
 
 const MAX_SYNONYMS = 10
+
+/**
+ * Default per-provider budget for `resolveAll`. Playback audit: every provider
+ * but tatakai/Toko answers in under 4 s, while Toko takes 70-85 s and used to
+ * hold the whole resolve.
+ */
+export const DEFAULT_PROVIDER_DEADLINE_MS = 12_000
+
+export interface ProviderRegistryOptions {
+  /** Max wait per provider in `resolveAll`; late providers contribute nothing. */
+  readonly providerDeadlineMs?: number
+}
+
+class ProviderDeadlineError extends Error {
+  constructor(id: string, deadlineMs: number) {
+    super(`provider ${id} exceeded ${deadlineMs}ms`)
+    this.name = 'ProviderDeadlineError'
+  }
+}
+
+/**
+ * Races `work` against a deadline. The late promise is observed so its
+ * eventual rejection never surfaces as unhandled.
+ */
+const withDeadline = <T>(
+  id: string,
+  deadlineMs: number,
+  work: Promise<T>
+): Promise<T> => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const deadline = new Promise<never>((_, reject) => {
+    timer = setTimeout(
+      () => reject(new ProviderDeadlineError(id, deadlineMs)),
+      deadlineMs
+    )
+  })
+  work.catch(() => undefined)
+  return Promise.race([work, deadline])
+    .catch((error: unknown) => {
+      if (error instanceof ProviderDeadlineError) {
+        console.warn(`[providers] ${error.message}: skipped`)
+      }
+      throw error
+    })
+    .finally(() => clearTimeout(timer))
+}
 const PLACEHOLDER_TITLE_RE = /^Episode \d+$/i
 
 const isEpisodeRowMissingMetadata = (row: {
@@ -73,12 +123,18 @@ export class ProviderRegistry {
   readonly subtitleProviders: readonly SubtitleProvider[]
   private readonly db: NodePgDatabase | null
   private readonly enrichInFlight = new Set<number>()
+  private readonly providerDeadlineMs: number
 
   constructor(
     providers: readonly VideoSourceProvider[],
     db: NodePgDatabase | null = null,
-    subtitleProviders: readonly SubtitleProvider[] = []
+    subtitleProviders: readonly SubtitleProvider[] = [],
+    options: ProviderRegistryOptions = {}
   ) {
+    this.providerDeadlineMs =
+      options.providerDeadlineMs !== undefined && options.providerDeadlineMs > 0
+        ? options.providerDeadlineMs
+        : DEFAULT_PROVIDER_DEADLINE_MS
     this.providers = [...providers]
     this.db = db
     this.subtitleProviders = [...subtitleProviders]
@@ -107,13 +163,23 @@ export class ProviderRegistry {
       Promise.allSettled(
         this.providers.map(async (provider) => ({
           id: provider.id,
-          result: await provider.resolveEpisode(lookup),
+          result: await withDeadline(
+            provider.id,
+            this.providerDeadlineMs,
+            Promise.resolve().then(() => provider.resolveEpisode(lookup))
+          ),
         }))
       ),
       subtitleLookup !== null && this.subtitleProviders.length > 0
         ? Promise.allSettled(
             this.subtitleProviders.map((provider) =>
-              provider.resolveSubtitles(subtitleLookup)
+              withDeadline(
+                provider.id,
+                this.providerDeadlineMs,
+                Promise.resolve().then(() =>
+                  provider.resolveSubtitles(subtitleLookup)
+                )
+              )
             )
           )
         : Promise.resolve([]),
@@ -123,6 +189,16 @@ export class ProviderRegistry {
     const subtitleByKey = new Map<string, NormalizedSubtitleTrack>()
     const contributingProviders: string[] = []
 
+    // Canonical code + src is the dedup key; unknown languages are dropped.
+    const addSubtitle = (rawSubtitle: NormalizedSubtitleTrack): void => {
+      const subtitle = normalizeSubtitleTrack(rawSubtitle)
+      if (subtitle === null) return
+      const key = `${subtitle.language}\0${subtitle.src}`
+      if (!subtitleByKey.has(key)) {
+        subtitleByKey.set(key, subtitle)
+      }
+    }
+
     for (const entry of settled) {
       if (entry.status !== 'fulfilled') continue
       const { id, result } = entry.value
@@ -131,7 +207,8 @@ export class ProviderRegistry {
         contributingProviders.push(id)
       }
 
-      for (const source of result.sources) {
+      for (const rawSource of result.sources) {
+        const source = normalizeSourceLanguages(rawSource)
         const key = `${source.provider}\0${source.audio}`
         const existing = bestSourceByKey.get(key)
         if (existing === undefined || source.priority < existing.priority) {
@@ -139,21 +216,15 @@ export class ProviderRegistry {
         }
       }
 
-      for (const subtitle of result.subtitles) {
-        const key = `${subtitle.language}\0${subtitle.src}`
-        if (!subtitleByKey.has(key)) {
-          subtitleByKey.set(key, subtitle)
-        }
+      for (const rawSubtitle of result.subtitles) {
+        addSubtitle(rawSubtitle)
       }
     }
 
     for (const entry of subtitleSettled) {
       if (entry.status !== 'fulfilled') continue
-      for (const subtitle of entry.value) {
-        const key = `${subtitle.language}\0${subtitle.src}`
-        if (!subtitleByKey.has(key)) {
-          subtitleByKey.set(key, subtitle)
-        }
+      for (const rawSubtitle of entry.value) {
+        addSubtitle(rawSubtitle)
       }
     }
 
@@ -314,6 +385,8 @@ export class ProviderRegistry {
             audio: source.audio,
             headers,
             priority: source.priority,
+            audioLanguage: source.audioLanguage,
+            hardsubLanguage: source.hardsubLanguage,
           })
           .onConflictDoUpdate({
             target: [
@@ -328,6 +401,8 @@ export class ProviderRegistry {
               quality: source.quality,
               headers,
               priority: source.priority,
+              audioLanguage: source.audioLanguage,
+              hardsubLanguage: source.hardsubLanguage,
             },
           })
         sourcesPromoted += 1

@@ -1,5 +1,6 @@
 import { orderEmbeds, resolveEmbed } from './embed-resolvers.js'
 import { createProviderFetch } from './provider-proxy.js'
+import { spanishSourceLanguages } from './source-languages.js'
 import {
   type SlugCandidate,
   decodeHtmlEntities,
@@ -179,6 +180,7 @@ export class TioAnimeProvider implements VideoSourceProvider {
               src: resolved.src,
               headers: resolved.headers,
               priority: TIOANIME_PRIORITY,
+              ...spanishSourceLanguages('sub', 'es-419'),
             },
           ],
           subtitles: [],

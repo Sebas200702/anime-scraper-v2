@@ -1,5 +1,6 @@
 import { orderEmbeds, resolveEmbed } from './embed-resolvers.js'
 import { createProviderFetch } from './provider-proxy.js'
+import { spanishSourceLanguages } from './source-languages.js'
 import {
   type SlugCandidate,
   decodeHtmlEntities,
@@ -179,6 +180,7 @@ export class AnimeAv1Provider implements VideoSourceProvider {
         src: direct,
         headers: { Referer: `${this.origin}/`, Origin: this.origin },
         priority: ANIMEAV1_PRIORITY,
+        ...spanishSourceLanguages(audio, 'es-419'),
       }
     }
     for (const embedUrl of orderEmbeds(urls)) {
@@ -197,6 +199,7 @@ export class AnimeAv1Provider implements VideoSourceProvider {
         src: resolved.src,
         headers: resolved.headers,
         priority: ANIMEAV1_PRIORITY,
+        ...spanishSourceLanguages(audio, 'es-419'),
       }
     }
     return null

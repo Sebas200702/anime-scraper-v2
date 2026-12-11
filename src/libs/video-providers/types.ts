@@ -32,11 +32,21 @@ export interface NormalizedVideoSource {
   readonly refererCandidates?: readonly string[]
   /** Lower number = higher playback priority (e.g. 10 for primary, 100 default). */
   readonly priority: number
+  /**
+   * Spoken language of the stream, BCP-47 (`ja`, `en`, `es-419`, `es`).
+   * Providers set it; `ProviderRegistry.resolveAll` canonicalizes it and
+   * nulls values it cannot recognize.
+   */
+  readonly audioLanguage: string | null
+  /** Burned-in subtitle language (hardsub), same canonical form; null if none. */
+  readonly hardsubLanguage: string | null
 }
 
 export interface NormalizedSubtitleTrack {
   readonly provider: string
   readonly language: string
+  /** Upstream label, kept to disambiguate truncated codes (`po` + `POL`). */
+  readonly label?: string
   readonly src: string
 }
 

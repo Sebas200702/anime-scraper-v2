@@ -22,6 +22,15 @@ export type MiruroEpisodeRow = typeof miruroEpisode.$inferSelect
 export type MiruroEpisodeSubtitleInsert =
   typeof miruroEpisodeSubtitle.$inferInsert
 
+/**
+ * Staging subtitle row plus the upstream label. The label has no staging
+ * column: it only travels in memory so `canonicalizeLanguage` can tell
+ * `po` + `POL` (Polish) from `po` + `POR` (Brazilian Portuguese).
+ */
+export type MiruroEpisodeSubtitleBuilt = MiruroEpisodeSubtitleInsert & {
+  readonly label: string | null
+}
+
 /** Row of `miruro_episode_subtitle` as stored. */
 export type MiruroEpisodeSubtitleRow = typeof miruroEpisodeSubtitle.$inferSelect
 

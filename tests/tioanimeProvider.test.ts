@@ -63,6 +63,8 @@ describe('TioAnimeProvider', () => {
         src: 'https://vidcache.net:8161/a20260101/frieren-1.mp4',
         headers: { Referer: 'https://yourupload.com' },
         priority: TIOANIME_PRIORITY,
+        audioLanguage: 'ja',
+        hardsubLanguage: 'es',
       },
     ])
     expect(result.subtitles).toEqual([])

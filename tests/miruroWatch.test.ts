@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import { readFileSync } from 'node:fs'
-import { MiruroFetchError } from '../src/libs/miruro/miruro-fetch.js'
 import { MiruroParseError } from '../src/libs/miruro/miruro-error.js'
+import { MiruroFetchError } from '../src/libs/miruro/miruro-fetch.js'
 import type { MiruroEpisodeInsert } from '../src/libs/miruro/miruro-types.js'
 import {
   MIRURO_SEAL_KEY,
@@ -410,11 +410,14 @@ describe('buildMiruroEpisodeRows: parse → staging rows (sealedSrc = seal(strea
     )
   })
 
-  test('hop stages its Referer header verbatim; headers come from the server level', () => {
+  test('hop stages its Referer plus a matching Origin (segments 403 with Referer only)', () => {
     const hop = built.rows.filter((row) => row.provider === 'hop')
     expect(hop).toHaveLength(1)
     expect(hop[0]?.serverName).toBe('Vid')
-    expect(hop[0]?.headers).toEqual({ Referer: 'https://krussdomi.com/' })
+    expect(hop[0]?.headers).toEqual({
+      Referer: 'https://krussdomi.com/',
+      Origin: 'https://krussdomi.com',
+    })
   })
 
   test('subtitle rows carry the per-provider language files verbatim', () => {
@@ -425,9 +428,16 @@ describe('buildMiruroEpisodeRows: parse → staging rows (sealedSrc = seal(strea
       episodeNumber: 1179,
       provider: 'sun',
       language: 'en',
+      label: 'English',
       src: 'https://echomeadow.glowmoon.top/a/49f17c664335f66a2b8e3a625d58955e14dd7d41b57570d3d508de0355b08c146.jpeg',
       fetchedAt,
     })
+    expect(sun.map((row) => row.label)).toEqual([
+      'English',
+      'Portuguese (Brazilian)',
+      'Spanish (European)',
+      'Spanish (Latin American)',
+    ])
     const knob = built.subs.filter((row) => row.provider === 'knob')
     expect(knob).toHaveLength(13)
     expect(knob[0]?.src.endsWith('.srt')).toBe(true)
