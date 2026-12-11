@@ -250,7 +250,7 @@ describe('MiruroProvider', () => {
     expect(byProvider.get('hop')?.priority).toBe(40)
     expect(byProvider.get('bee')?.priority).toBe(50)
     expect(byProvider.get('bee')?.audio).toBe('dub')
-    expect(byProvider.get('knob')?.priority).toBe(60)
+    expect(byProvider.get('knob')?.priority).toBe(200)
     expect(result.subtitles).toEqual([
       {
         provider: 'sun',
@@ -787,6 +787,8 @@ describe('ProviderRegistry', () => {
               src: 'sealed-token',
               headers: null,
               priority: 10,
+              audioLanguage: 'ja',
+              hardsubLanguage: null,
             },
           ],
           subtitles: [

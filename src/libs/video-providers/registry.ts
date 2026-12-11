@@ -8,6 +8,10 @@ import {
   episodeSubtitle,
 } from '../../schemas/episode.js'
 import { enrichAnimeEpisodesFromAniZip } from '../episodes/anizip-enrich.js'
+import {
+  normalizeSourceLanguages,
+  normalizeSubtitleTrack,
+} from './normalize-languages.js'
 import type {
   NormalizedSubtitleTrack,
   NormalizedVideoSource,
@@ -123,6 +127,16 @@ export class ProviderRegistry {
     const subtitleByKey = new Map<string, NormalizedSubtitleTrack>()
     const contributingProviders: string[] = []
 
+    // Canonical code + src is the dedup key; unknown languages are dropped.
+    const addSubtitle = (rawSubtitle: NormalizedSubtitleTrack): void => {
+      const subtitle = normalizeSubtitleTrack(rawSubtitle)
+      if (subtitle === null) return
+      const key = `${subtitle.language}\0${subtitle.src}`
+      if (!subtitleByKey.has(key)) {
+        subtitleByKey.set(key, subtitle)
+      }
+    }
+
     for (const entry of settled) {
       if (entry.status !== 'fulfilled') continue
       const { id, result } = entry.value
@@ -131,7 +145,8 @@ export class ProviderRegistry {
         contributingProviders.push(id)
       }
 
-      for (const source of result.sources) {
+      for (const rawSource of result.sources) {
+        const source = normalizeSourceLanguages(rawSource)
         const key = `${source.provider}\0${source.audio}`
         const existing = bestSourceByKey.get(key)
         if (existing === undefined || source.priority < existing.priority) {
@@ -139,21 +154,15 @@ export class ProviderRegistry {
         }
       }
 
-      for (const subtitle of result.subtitles) {
-        const key = `${subtitle.language}\0${subtitle.src}`
-        if (!subtitleByKey.has(key)) {
-          subtitleByKey.set(key, subtitle)
-        }
+      for (const rawSubtitle of result.subtitles) {
+        addSubtitle(rawSubtitle)
       }
     }
 
     for (const entry of subtitleSettled) {
       if (entry.status !== 'fulfilled') continue
-      for (const subtitle of entry.value) {
-        const key = `${subtitle.language}\0${subtitle.src}`
-        if (!subtitleByKey.has(key)) {
-          subtitleByKey.set(key, subtitle)
-        }
+      for (const rawSubtitle of entry.value) {
+        addSubtitle(rawSubtitle)
       }
     }
 

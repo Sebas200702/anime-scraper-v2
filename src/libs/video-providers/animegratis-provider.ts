@@ -1,6 +1,10 @@
 import { orderEmbeds, resolveEmbed } from './embed-resolvers.js'
 import { createProviderFetch } from './provider-proxy.js'
 import {
+  type SpanishDubLanguage,
+  spanishSourceLanguages,
+} from './source-languages.js'
+import {
   type SlugCandidate,
   decodeHtmlEntities,
   normalizeTitle,
@@ -33,6 +37,7 @@ export interface AnimeGratisProviderOptions {
 }
 
 interface LanguageTrack {
+  readonly dubLanguage?: SpanishDubLanguage
   /** Language group key used by the site (`ja`, `lat`, `cast`). */
   readonly group: string
   readonly audio: VideoAudioTrack
@@ -242,6 +247,7 @@ class AnimeGratisBase implements VideoSourceProvider {
         src: resolved.src,
         headers: resolved.headers,
         priority: this.config.priority,
+        ...spanishSourceLanguages(track.audio, track.dubLanguage ?? 'es-419'),
       }
     }
     return null
@@ -294,7 +300,12 @@ export class AnimeGratisProvider extends AnimeGratisBase {
         priority: ANIMEGRATIS_PRIORITY,
         tracks: [
           { group: 'ja', audio: 'sub', serverName: 'AnimeGratis (SUB ES)' },
-          { group: 'lat', audio: 'dub', serverName: 'AnimeGratis (LAT)' },
+          {
+            group: 'lat',
+            audio: 'dub',
+            dubLanguage: 'es-419',
+            serverName: 'AnimeGratis (LAT)',
+          },
         ],
       },
       options
@@ -310,7 +321,12 @@ export class AnimeGratisEsProvider extends AnimeGratisBase {
         id: 'animegratis-es',
         priority: ANIMEGRATIS_ES_PRIORITY,
         tracks: [
-          { group: 'cast', audio: 'dub', serverName: 'AnimeGratis (CAST)' },
+          {
+            group: 'cast',
+            audio: 'dub',
+            dubLanguage: 'es',
+            serverName: 'AnimeGratis (CAST)',
+          },
         ],
       },
       options

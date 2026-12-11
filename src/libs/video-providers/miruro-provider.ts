@@ -1,12 +1,16 @@
 import { eq, sql } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
-import { fetchMiruroHtml, type MiruroFetchText } from '../miruro/miruro-fetch.js'
 import { miruroTitle } from '../../schemas/miruro.js'
 import { extractMiruroCards } from '../miruro/miruro-cards.js'
 import { extractMiruroInlinePayloads } from '../miruro/miruro-extract.js'
+import {
+  type MiruroFetchText,
+  fetchMiruroHtml,
+} from '../miruro/miruro-fetch.js'
 import { parseAnimeInfo } from '../miruro/miruro-info.js'
 import {
   DEFAULT_SOURCE_PRIORITY,
+  MIRURO_AUDIO_LANGUAGE,
   resolveEffectivePriority,
   selectBestSourcesPerProviderAudio,
 } from '../miruro/miruro-promote.js'
@@ -423,46 +427,48 @@ export class MiruroProvider implements VideoSourceProvider {
     const seenSubKeys = new Set<string>()
     let syntheticId = 1
 
-    for (const audio of audios) {
-      const watchUrl = `${this.miruroOrigin}/watch/${resolvedTitle.token}/${resolvedTitle.slug}?ep=${lookup.episodeNumber}&audio=${audio}`
-      try {
+    // Sub and dub watch pages are independent: fetch them together and keep
+    // per-audio failure isolation (a failed audio contributes nothing).
+    const settled = await Promise.allSettled(
+      audios.map(async (audio) => {
+        const watchUrl = `${this.miruroOrigin}/watch/${resolvedTitle.token}/${resolvedTitle.slug}?ep=${lookup.episodeNumber}&audio=${audio}`
         const html = await this.fetchText(watchUrl)
         const watch = parseMiruroWatch(html, audio)
-        const { rows, subs } = buildMiruroEpisodeRows(
-          watch,
-          resolvedTitle.token,
-          now
-        )
+        return buildMiruroEpisodeRows(watch, resolvedTitle.token, now)
+      })
+    )
 
-        for (const row of rows) {
-          stagedRows.push({
-            id: syntheticId++,
-            token: row.token,
-            episodeNumber: row.episodeNumber,
-            audio: row.audio,
-            provider: row.provider,
-            serverName: row.serverName ?? null,
-            format: row.format,
-            quality: row.quality ?? null,
-            headers: row.headers ?? null,
-            sealedSrc: row.sealedSrc,
-            priority: row.priority ?? DEFAULT_SOURCE_PRIORITY,
-            fetchedAt: row.fetchedAt ?? now,
-          })
-        }
+    for (const entry of settled) {
+      if (entry.status !== 'fulfilled') continue
+      const { rows, subs } = entry.value
 
-        for (const sub of subs) {
-          const subKey = `${sub.provider}\0${sub.language}\0${sub.src}`
-          if (seenSubKeys.has(subKey)) continue
-          seenSubKeys.add(subKey)
-          subtitles.push({
-            provider: sub.provider,
-            language: sub.language,
-            src: sub.src,
-          })
-        }
-      } catch {
-        // Partial audio resilience: if one audio fails, continue with others.
+      for (const row of rows) {
+        stagedRows.push({
+          id: syntheticId++,
+          token: row.token,
+          episodeNumber: row.episodeNumber,
+          audio: row.audio,
+          provider: row.provider,
+          serverName: row.serverName ?? null,
+          format: row.format,
+          quality: row.quality ?? null,
+          headers: row.headers ?? null,
+          sealedSrc: row.sealedSrc,
+          priority: row.priority ?? DEFAULT_SOURCE_PRIORITY,
+          fetchedAt: row.fetchedAt ?? now,
+        })
+      }
+
+      for (const sub of subs) {
+        const subKey = `${sub.provider}\0${sub.language}\0${sub.src}`
+        if (seenSubKeys.has(subKey)) continue
+        seenSubKeys.add(subKey)
+        subtitles.push({
+          provider: sub.provider,
+          language: sub.language,
+          ...(sub.label !== null ? { label: sub.label } : {}),
+          src: sub.src,
+        })
       }
     }
 
@@ -476,6 +482,8 @@ export class MiruroProvider implements VideoSourceProvider {
       src: row.sealedSrc,
       headers: row.headers,
       priority: resolveEffectivePriority(row.provider, row.priority),
+      audioLanguage: MIRURO_AUDIO_LANGUAGE[row.audio as VideoAudioTrack],
+      hardsubLanguage: null,
     }))
 
     return { sources, subtitles }

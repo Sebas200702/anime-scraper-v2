@@ -260,6 +260,44 @@ describe('row mapping', () => {
       src: 'https://cdn.example/track-es.jpeg',
     })
   })
+
+  test('mapMiruroSubtitleToEpisodeSubtitle canonicalizes the staged code with the shared util', () => {
+    expect(
+      mapMiruroSubtitleToEpisodeSubtitle(
+        makeSubtitleRow({ language: 'ge', src: 'https://cdn.example/de.vtt' }),
+        77
+      )
+    ).toEqual({
+      episodeId: 77,
+      language: 'de',
+      src: 'https://cdn.example/de.vtt',
+    })
+    expect(
+      mapMiruroSubtitleToEpisodeSubtitle(
+        makeSubtitleRow({ language: 'sp', src: 'https://cdn.example/sp.vtt' }),
+        77
+      )?.language
+    ).toBe('es')
+  })
+
+  test('mapMiruroSubtitleToEpisodeSubtitle returns null for unknown codes', () => {
+    expect(
+      mapMiruroSubtitleToEpisodeSubtitle(
+        makeSubtitleRow({ language: 'xx', src: 'https://cdn.example/x.vtt' }),
+        77
+      )
+    ).toBeNull()
+  })
+
+  test('knob sorts after every other Miruro provider', async () => {
+    const { MIRURO_PROVIDER_PRIORITY } = await import(
+      '../src/libs/miruro/miruro-promote.js'
+    )
+    const { knob, ...others } = MIRURO_PROVIDER_PRIORITY
+    for (const priority of Object.values(others)) {
+      expect(knob).toBeGreaterThan(priority ?? 0)
+    }
+  })
 })
 
 describe('resolveTitleAnimeId', () => {

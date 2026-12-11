@@ -11,6 +11,10 @@
 import { orderEmbeds, resolveEmbed } from './embed-resolvers.js'
 import { createProviderFetch } from './provider-proxy.js'
 import {
+  type SpanishDubLanguage,
+  spanishSourceLanguages,
+} from './source-languages.js'
+import {
   type SlugCandidate,
   decodeHtmlEntities,
   normalizeTitle,
@@ -37,14 +41,23 @@ const EMPTY_RESULT: VideoProviderResult = { sources: [], subtitles: [] }
 type Variant = 'sub' | 'latino' | 'castellano'
 
 interface VariantSpec {
+  readonly dubLanguage?: SpanishDubLanguage
   readonly audio: VideoAudioTrack
   readonly serverName: string
 }
 
 const VARIANTS: Readonly<Record<Variant, VariantSpec>> = {
   sub: { audio: 'sub', serverName: 'Henaojara (SUB ES)' },
-  latino: { audio: 'dub', serverName: 'Henaojara (LAT)' },
-  castellano: { audio: 'dub', serverName: 'Henaojara (CAST)' },
+  latino: {
+    audio: 'dub',
+    dubLanguage: 'es-419',
+    serverName: 'Henaojara (LAT)',
+  },
+  castellano: {
+    audio: 'dub',
+    dubLanguage: 'es',
+    serverName: 'Henaojara (CAST)',
+  },
 }
 
 export interface HenaojaraProviderOptions {
@@ -259,6 +272,7 @@ class HenaojaraProvider implements VideoSourceProvider {
         src: resolved.src,
         headers: resolved.headers,
         priority: this.config.priority,
+        ...spanishSourceLanguages(spec.audio, spec.dubLanguage ?? 'es-419'),
       }
     }
     return null

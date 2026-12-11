@@ -60,8 +60,12 @@ describe('AnimeAv1Provider', () => {
       format: 'mp4',
       src: 'https://vidcache.net/sub/video.mp4',
       priority: ANIMEAV1_PRIORITY,
+      audioLanguage: 'ja',
+      hardsubLanguage: 'es',
     })
     expect(dub).toMatchObject({
+      audioLanguage: 'es-419',
+      hardsubLanguage: null,
       serverName: 'AnimeAV1 (LAT)',
       src: 'https://a4.mp4upload.com:183/d/dub/video.mp4',
     })

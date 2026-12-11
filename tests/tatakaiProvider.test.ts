@@ -1,8 +1,12 @@
 import { describe, expect, test } from 'bun:test'
 import { CONFIG } from '../src/config/config.js'
+import { MIRURO_PROVIDER_PRIORITY } from '../src/libs/miruro/miruro-promote.js'
+import { ANIMEAV1_PRIORITY } from '../src/libs/video-providers/animeav1-provider.js'
+import { JKANIME_PRIORITY } from '../src/libs/video-providers/jkanime-provider.js'
 import { ProviderRegistry } from '../src/libs/video-providers/registry.js'
 import {
   DEFAULT_TOKO_TIMEOUT_MS,
+  TATAKAI_PRIORITY,
   TatakaiProvider,
 } from '../src/libs/video-providers/tatakai-provider.js'
 import type {
@@ -222,7 +226,9 @@ describe('TatakaiProvider', () => {
             'https://animepahe.ru/',
             'https://animepahe.ru/watch',
           ],
-          priority: 5,
+          priority: TATAKAI_PRIORITY,
+          audioLanguage: 'ja',
+          hardsubLanguage: null,
         },
         {
           provider: 'tatakai',
@@ -232,18 +238,22 @@ describe('TatakaiProvider', () => {
           quality: '1080p',
           src: 'https://ya-cdn.example.com/dub-es.mp4',
           headers: { 'User-Agent': 'UA/2.0' },
-          priority: 5,
+          priority: TATAKAI_PRIORITY,
+          audioLanguage: 'es',
+          hardsubLanguage: null,
         },
       ],
       subtitles: [
         {
           provider: 'tatakai',
           language: 'en',
+          label: 'English',
           src: 'https://cdn.example.com/en.vtt',
         },
         {
           provider: 'tatakai',
           language: 'es',
+          label: 'Spanish',
           src: 'https://cdn.example.com/es.vtt',
         },
       ],
@@ -452,7 +462,7 @@ describe('TatakaiProvider', () => {
     ])
   })
 
-  test('registers in ProviderRegistry and its priority 5 beats a priority-30 sibling', async () => {
+  test('registers in ProviderRegistry and sorts after a priority-30 sibling', async () => {
     const sourcesUrl =
       'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
 
@@ -486,6 +496,8 @@ describe('TatakaiProvider', () => {
               src: 'https://playmudos.example.com/hls/master.m3u8',
               headers: null,
               priority: 30,
+              audioLanguage: 'ja',
+              hardsubLanguage: 'es',
             },
           ],
           subtitles: [],
@@ -504,13 +516,13 @@ describe('TatakaiProvider', () => {
 
     expect(result.providers).toEqual(['jkanime', 'tatakai'])
     // Distinct providers coexist under the (episode_id, provider, audio) key;
-    // priority 5 must place tatakai ahead of the priority-30 jkanime row.
+    // tatakai must sort after the priority-30 jkanime row.
     expect(result.sources).toHaveLength(2)
     const tatakaiRow = result.sources.find((s) => s.provider === 'tatakai')
     const jkanimeRow = result.sources.find((s) => s.provider === 'jkanime')
-    expect(tatakaiRow?.priority).toBe(5)
+    expect(tatakaiRow?.priority).toBe(TATAKAI_PRIORITY)
     expect(
-      (tatakaiRow?.priority ?? Infinity) < (jkanimeRow?.priority ?? 0)
+      (tatakaiRow?.priority ?? 0) > (jkanimeRow?.priority ?? Infinity)
     ).toBe(true)
   })
 
@@ -797,5 +809,96 @@ describe('TatakaiProvider', () => {
       expect(result).toEqual({ sources: [], subtitles: [] })
     }
     expect(requests).toHaveLength(0)
+  })
+})
+
+describe('TatakaiProvider priority and broken hosts', () => {
+  const sourcesUrl =
+    'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=7&episode=1&stream=0'
+
+  test('sorts after miruro (sun/hop/bee), jkanime and the Spanish direct sources', () => {
+    const miruroRanked = Object.entries(MIRURO_PROVIDER_PRIORITY)
+      .filter(([name]) => name !== 'knob')
+      .map(([, priority]) => priority)
+    for (const priority of [
+      ...miruroRanked,
+      JKANIME_PRIORITY,
+      ANIMEAV1_PRIORITY,
+    ]) {
+      expect(TATAKAI_PRIORITY).toBeGreaterThan(priority)
+    }
+  })
+
+  test('drops nebula-animegg rows so the next best source wins', async () => {
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            tokoSource({
+              source: 'nebula-animegg',
+              providerKey: 'nebula-animegg',
+              server: 'Nebula',
+              url: 'https://nebula.example.com/broken.mp4',
+              sourceType: 'mp4',
+              type: 'mp4',
+              providerPriority: 0,
+            }),
+            tokoSource({
+              url: 'https://eu-cdn.example.com/ok.m3u8',
+              providerPriority: 4,
+            }),
+          ],
+        }),
+    })
+    const result = await new TatakaiProvider({ fetchImpl }).resolveEpisode({
+      anilistId: 7,
+      episodeNumber: 1,
+    })
+    expect(result.sources.map((source) => source.src)).toEqual([
+      'https://eu-cdn.example.com/ok.m3u8',
+    ])
+  })
+
+  test('returns no source when nebula-animegg is the only candidate', async () => {
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            tokoSource({
+              source: 'Nebula-AnimeGG',
+              url: 'https://nebula.example.com/broken.mp4',
+              sourceType: 'mp4',
+              type: 'mp4',
+            }),
+          ],
+        }),
+    })
+    const result = await new TatakaiProvider({ fetchImpl }).resolveEpisode({
+      anilistId: 7,
+      episodeNumber: 1,
+    })
+    expect(result.sources).toEqual([])
+  })
+
+  test('canonicalizes the real audio language it computes', async () => {
+    const { fetchImpl } = createMockFetch({
+      [sourcesUrl]: () =>
+        jsonResponse({
+          sources: [
+            tokoSource({ audioLanguage: 'ja' }),
+            tokoSource({
+              audioLanguage: 'pt',
+              url: 'https://pt-cdn.example.com/dub.m3u8',
+            }),
+          ],
+        }),
+    })
+    const result = await new TatakaiProvider({ fetchImpl }).resolveEpisode({
+      anilistId: 7,
+      episodeNumber: 1,
+    })
+    const byAudio = new Map(result.sources.map((s) => [s.audio, s]))
+    expect(byAudio.get('sub')?.audioLanguage).toBe('ja')
+    expect(byAudio.get('dub')?.audioLanguage).toBe('pt')
   })
 })

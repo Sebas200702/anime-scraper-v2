@@ -12,6 +12,7 @@ import {
   miruroEpisodeSubtitle,
   miruroTitle,
 } from '../../schemas/miruro.js'
+import { canonicalizeLanguage } from '../languages/canonical.js'
 import type {
   EpisodeSourceInsert,
   EpisodeSubtitleInsert,
@@ -97,7 +98,15 @@ export const MIRURO_PROVIDER_PRIORITY: Readonly<Record<string, number>> = {
   sun: 10,
   hop: 40,
   bee: 50,
-  knob: 60,
+  // Demoted while its upstream origin is down (playback audit): it must sort
+  // after every other Miruro provider and every direct source.
+  knob: 200,
+}
+
+/** Spoken language of a Miruro stream: `sub` keeps the Japanese audio, `dub` is English. */
+export const MIRURO_AUDIO_LANGUAGE: Readonly<Record<'sub' | 'dub', string>> = {
+  sub: 'ja',
+  dub: 'en',
 }
 
 /**
@@ -134,15 +143,20 @@ export const mapMiruroEpisodeToSource = (
   priority: resolveEffectivePriority(row.provider, row.priority),
 })
 
-/** Maps a `miruro_episode_subtitle` row to an `episode_subtitle` insert payload. */
+/**
+ * Maps a `miruro_episode_subtitle` row to an `episode_subtitle` insert payload
+ * with the canonical language code (same util as `ProviderRegistry`).
+ * Returns null for unknown codes: the track is dropped. Staged rows carry no
+ * upstream label, so label-dependent truncations such as `po` are unknown here.
+ */
 export const mapMiruroSubtitleToEpisodeSubtitle = (
   row: MiruroEpisodeSubtitleRow,
   episodeId: number
-): EpisodeSubtitleInsert => ({
-  episodeId,
-  language: row.language,
-  src: row.src,
-})
+): EpisodeSubtitleInsert | null => {
+  const canonical = canonicalizeLanguage(row.language)
+  if (canonical === null) return null
+  return { episodeId, language: canonical.code, src: row.src }
+}
 
 export interface ResolvedTitleAnime {
   readonly animeId: number
@@ -444,11 +458,12 @@ export const promoteMiruroToCatalog = async <
     for (const sub of stagedSubtitles) {
       const episodeId = episodeIdByNumber.get(sub.episodeNumber)
       if (episodeId === undefined) continue
-      const key = `${episodeId}\0${sub.language}\0${sub.src}`
+      const payload = mapMiruroSubtitleToEpisodeSubtitle(sub, episodeId)
+      if (payload === null) continue
+      const key = `${episodeId}\0${payload.language}\0${sub.src}`
       if (seenSubKeys.has(key)) continue
       seenSubKeys.add(key)
 
-      const payload = mapMiruroSubtitleToEpisodeSubtitle(sub, episodeId)
       if (!dry) {
         await database
           .insert(episodeSubtitle)

@@ -115,6 +115,12 @@ describe('HenaojaraSubLatProvider', () => {
       format: 'mp4',
       src: 'https://vidcache.net:8161/a20260101/episode-1.mp4',
       priority: HENAOJARA_PRIORITY,
+      audioLanguage: 'ja',
+      hardsubLanguage: 'es',
+    })
+    expect(result.sources[1]).toMatchObject({
+      audioLanguage: 'es-419',
+      hardsubLanguage: null,
     })
     expect(result.sources[0]?.headers).toEqual({
       Referer: 'https://yourupload.com',
@@ -199,6 +205,8 @@ describe('HenaojaraEsProvider', () => {
       serverName: 'Henaojara (CAST)',
       format: 'mp4',
       priority: HENAOJARA_ES_PRIORITY,
+      audioLanguage: 'es',
+      hardsubLanguage: null,
     })
   })
 

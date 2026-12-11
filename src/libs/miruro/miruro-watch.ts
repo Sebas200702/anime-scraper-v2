@@ -31,7 +31,7 @@ import { MiruroParseError } from './miruro-error.js'
 import { extractChunks, extractMiruroInlinePayloads } from './miruro-extract.js'
 import type {
   MiruroEpisodeInsert,
-  MiruroEpisodeSubtitleInsert,
+  MiruroEpisodeSubtitleBuilt,
   MiruroWatchAudio,
   MiruroWatchInfo,
   MiruroWatchProvider,
@@ -378,7 +378,7 @@ export const parseMiruroWatch = (
  */
 export interface MiruroEpisodeRows {
   readonly rows: readonly MiruroEpisodeInsert[]
-  readonly subs: readonly MiruroEpisodeSubtitleInsert[]
+  readonly subs: readonly MiruroEpisodeSubtitleBuilt[]
   readonly duplicateVariants: readonly string[]
 }
 
@@ -407,7 +407,7 @@ export const buildMiruroEpisodeRows = (
     )
   }
   const rows: MiruroEpisodeInsert[] = []
-  const subs: MiruroEpisodeSubtitleInsert[] = []
+  const subs: MiruroEpisodeSubtitleBuilt[] = []
   const duplicateVariants = new Set<string>()
   const rowKeys = new Set<string>()
   const subKeys = new Set<string>()
@@ -452,6 +452,7 @@ export const buildMiruroEpisodeRows = (
         episodeNumber: watch.episodeNumber,
         provider: provider.provider,
         language: subtitle.language,
+        label: subtitle.label,
         src: subtitle.url,
         fetchedAt,
       })
