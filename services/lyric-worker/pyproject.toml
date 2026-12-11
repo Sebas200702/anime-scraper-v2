@@ -1,0 +1,39 @@
+[project]
+name = "lyric-worker"
+version = "0.1.0"
+description = "On-demand lyric alignment, romaji and translation worker for AniDev music cuts"
+requires-python = ">=3.11"
+dependencies = [
+  "faster-whisper==1.2.1",
+  "ctranslate2==4.9.2",
+  "pykakasi==2.3.0",
+  "rapidfuzz==3.14.7",
+  "psycopg[binary]==3.3.10",
+  "httpx==0.29.0",
+  "sentencepiece==0.2.3",
+  "huggingface-hub>=1.0,<3",
+]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.8"]
+
+[project.scripts]
+lyric-worker = "lyric_worker.__main__:main"
+
+[build-system]
+requires = ["setuptools>=68"]
+build-backend = "setuptools.build_meta"
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+pythonpath = ["src"]
+testpaths = ["tests"]
+
+[tool.ruff]
+line-length = 88
+src = ["src", "tests"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "B", "UP"]

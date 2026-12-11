@@ -111,3 +111,14 @@ proxy-aware fetch:
 (`lrc` only when `synced`). Not persisted by the scraper, and no TV-size
 alignment here (that is the lyric worker, task T2b). Auth and 400/401/404/500
 shapes match `/v1/resolve-music`.
+
+## TV-size alignment: lyric worker
+
+The resolver above returns full-song lyrics. Synced karaoke for the TV-size cut
+AnimeThemes serves is produced by a separate on-demand service,
+[`services/lyric-worker`](../services/lyric-worker/README.md) (Python,
+faster-whisper + rapidfuzz + pykakasi + CTranslate2 NLLB). It polls
+`music_lyric_cut` rows with `status='pending'` (the app's queue), aligns the
+stored lyrics to the cut audio, adds romaji and ES/EN translations, and writes
+`lines`/`confidence`/`status` (`aligned`, `plain` or `failed`) back. It is
+deployed on the VPS with `cpus: 2` / `mem_limit: 2.5g`; see its README.
