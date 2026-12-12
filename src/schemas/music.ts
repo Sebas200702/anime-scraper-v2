@@ -5,18 +5,31 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { date, index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { check, date, index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
 
-export const music = pgTable('music', {
-  id: integer('id').primaryKey().notNull(),
-  title: text('title'),
-  type: text('type').notNull(),
-  album: text('album'),
-  duration: integer('duration'),
-  releaseDate: date('release_date'),
-  lyrics: text('lyrics'),
-  source: text('source'),
-})
+export const music = pgTable(
+  'music',
+  {
+    id: integer('id').primaryKey().notNull(),
+    title: text('title'),
+    type: text('type').notNull(),
+    album: text('album'),
+    duration: integer('duration'),
+    releaseDate: date('release_date'),
+    lyrics: text('lyrics'),
+    source: text('source'),
+  },
+  (t) => [
+    check('music_type_check', sql`${t.type} IN ('OP', 'ED')`),
+    // Backs the music title search, which matches the title lower-cased and
+    // without spaces (`musicTitleMatchSql`): the expression must stay equal.
+    index('music_title_search_trgm_idx').using(
+      'gin',
+      sql`replace(lower(coalesce(${t.title}, '')), ' ', '') gin_trgm_ops`
+    ),
+  ]
+)
 export const musicVersion = pgTable(
   'music_version',
   {

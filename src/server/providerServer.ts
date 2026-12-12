@@ -1,5 +1,10 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import type { ResolvedLyrics } from '../libs/music-providers/lyrics-types.js'
+import type {
+  MangaPages,
+  MangaResolveHandle,
+  MangaResolveRequest,
+} from '../libs/manga-providers/types.js'
 import { createMusicIdRoute } from '../libs/music-providers/music-id-route.js'
 import type { MusicPreview } from '../libs/music-providers/preview-types.js'
 import type { NormalizedMusicSource } from '../libs/music-providers/types.js'
@@ -9,6 +14,7 @@ import type {
   ResolveHandle,
   ResolveMode,
 } from '../libs/video-providers/registry.js'
+import { createMangaRoutes } from './mangaRoutes.js'
 
 const DEFAULT_NEGATIVE_CACHE_TTL_MS = 5 * 60 * 1000
 const DEFAULT_PORT = 8098
@@ -39,6 +45,16 @@ export interface ProviderServerDeps {
   readonly resolveLyrics?: (
     musicId: number
   ) => Promise<{ readonly lyrics: ResolvedLyrics | null } | null>
+  /** Starts one on-demand manga chapter resolve. Omit to disable the route. */
+  readonly startMangaResolve?: (
+    request: MangaResolveRequest
+  ) => MangaResolveHandle
+  /** Stateless page lookup for one chapter. Omit to disable the route. */
+  readonly resolveMangaPages?: (
+    provider: string,
+    ref: string,
+    language?: string
+  ) => Promise<MangaPages | undefined>
 }
 
 interface ParsedResolveBody extends ResolveAndPromoteRequest {
@@ -174,6 +190,15 @@ export const createProviderServerHandler = (
     )
   }
 
+  const mangaRoutes = createMangaRoutes({
+    startResolve: deps.startMangaResolve,
+    resolvePages: deps.resolveMangaPages,
+    isAuthorized,
+    json: jsonResponse,
+    negativeCacheTtlMs,
+    now,
+  })
+
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
 
@@ -190,6 +215,10 @@ export const createProviderServerHandler = (
     const musicRoute =
       request.method === 'POST' ? musicRoutes.get(url.pathname) : undefined
     if (musicRoute) return musicRoute(request)
+
+    const mangaRoute =
+      request.method === 'POST' ? mangaRoutes.get(url.pathname) : undefined
+    if (mangaRoute) return mangaRoute(request)
 
     if (request.method === 'POST' && url.pathname === '/v1/resolve') {
       if (deps.secret && deps.secret.length > 0) {

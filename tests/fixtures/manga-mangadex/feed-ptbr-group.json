@@ -1,0 +1,149 @@
+{
+ "result": "ok",
+ "response": "collection",
+ "data": [
+  {
+   "id": "03ec3cae-76b5-4bc8-b85c-90033148fb5d",
+   "type": "chapter",
+   "attributes": {
+    "volume": null,
+    "chapter": "214",
+    "title": "bwosh, plim, porta",
+    "translatedLanguage": "pt-br",
+    "externalUrl": null,
+    "isUnavailable": false,
+    "publishAt": "2025-09-16T15:44:16+00:00",
+    "readableAt": "2025-09-16T15:44:16+00:00",
+    "createdAt": "2025-09-16T15:44:15+00:00",
+    "updatedAt": "2025-09-16T15:44:48+00:00",
+    "version": 3,
+    "pages": 14
+   },
+   "relationships": [
+    {
+     "id": "ddd2776a-c49e-41ec-8f01-7fc5a98d21cf",
+     "type": "scanlation_group",
+     "attributes": {
+      "name": "Eleven Scanlator ",
+      "altNames": [],
+      "locked": false,
+      "website": null,
+      "ircServer": null,
+      "ircChannel": null,
+      "discord": "5466cstWNk",
+      "contactEmail": null,
+      "description": null,
+      "twitter": null,
+      "mangaUpdates": null,
+      "focusedLanguages": [
+       "pt-br"
+      ],
+      "official": false,
+      "verified": false,
+      "inactive": false,
+      "publishDelay": null,
+      "exLicensed": false,
+      "createdAt": "2022-04-29T02:35:07+00:00",
+      "updatedAt": "2025-11-03T02:41:53+00:00",
+      "version": 11
+     }
+    },
+    {
+     "id": "a77742b1-befd-49a4-bff5-1ad4e6b0ef7b",
+     "type": "manga"
+    },
+    {
+     "id": "17c72d69-4a81-4dde-999d-9fe451371240",
+     "type": "user"
+    }
+   ]
+  },
+  {
+   "id": "1f73384e-fef1-45fe-91a6-da4890b919de",
+   "type": "chapter",
+   "attributes": {
+    "volume": "6",
+    "chapter": "51",
+    "title": "Dark Diving",
+    "translatedLanguage": "pt-br",
+    "externalUrl": null,
+    "isUnavailable": false,
+    "publishAt": "2020-09-27T06:10:16+00:00",
+    "readableAt": "2020-09-27T06:10:16+00:00",
+    "createdAt": "2020-09-27T06:10:16+00:00",
+    "updatedAt": "2020-09-27T06:10:16+00:00",
+    "version": 1,
+    "pages": 20
+   },
+   "relationships": [
+    {
+     "id": "75c81b96-f763-4d30-b4f2-c3cbc9827f4c",
+     "type": "scanlation_group",
+     "attributes": {
+      "name": "SS-Clube",
+      "altNames": [],
+      "locked": false,
+      "website": "http://ss-clube.com/",
+      "ircServer": null,
+      "ircChannel": null,
+      "discord": null,
+      "contactEmail": null,
+      "description": null,
+      "twitter": null,
+      "mangaUpdates": null,
+      "focusedLanguages": [
+       "pt-br"
+      ],
+      "official": false,
+      "verified": false,
+      "inactive": false,
+      "publishDelay": null,
+      "exLicensed": false,
+      "createdAt": "2021-04-19T21:45:59+00:00",
+      "updatedAt": "2021-04-19T21:45:59+00:00",
+      "version": 1
+     }
+    },
+    {
+     "id": "7ba2fe98-0206-4a1b-b054-c910c9324974",
+     "type": "scanlation_group",
+     "attributes": {
+      "name": "Nakama Mangás",
+      "altNames": [],
+      "locked": false,
+      "website": null,
+      "ircServer": null,
+      "ircChannel": null,
+      "discord": null,
+      "contactEmail": null,
+      "description": null,
+      "twitter": null,
+      "mangaUpdates": null,
+      "focusedLanguages": [
+       "pt-br"
+      ],
+      "official": false,
+      "verified": false,
+      "inactive": true,
+      "publishDelay": null,
+      "exLicensed": false,
+      "createdAt": "2021-04-19T21:45:59+00:00",
+      "updatedAt": "2024-02-04T10:56:59+00:00",
+      "version": 5
+     }
+    },
+    {
+     "id": "a77742b1-befd-49a4-bff5-1ad4e6b0ef7b",
+     "type": "manga"
+    },
+    {
+     "id": "74942714-c1aa-4431-a2cd-1a97cd8ced33",
+     "type": "user"
+    }
+   ]
+  }
+ ],
+ "limit": 2,
+ "offset": 0,
+ "total": 354
+}
