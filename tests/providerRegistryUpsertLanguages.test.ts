@@ -1,6 +1,4 @@
 import { describe, expect, test } from 'bun:test'
-import { mapMiruroEpisodeToSource } from '../src/libs/miruro/miruro-promote.js'
-import type { MiruroEpisodeRow } from '../src/libs/miruro/miruro-types.js'
 import { ProviderRegistry } from '../src/libs/video-providers/registry.js'
 import type { VideoSourceProvider } from '../src/libs/video-providers/types.js'
 
@@ -53,31 +51,5 @@ describe('resolved source language fields', () => {
     ]).resolveAndPromote(request)
     expect(result.sources[0]).toHaveProperty('audioLanguage', null)
     expect(result.sources[0]).toHaveProperty('hardsubLanguage', null)
-  })
-
-  test('mapMiruroEpisodeToSource sets ja for sub and en for dub, no hardsub', () => {
-    const row = (audio: string): MiruroEpisodeRow =>
-      ({
-        id: 1,
-        token: 't',
-        episodeNumber: 1,
-        audio,
-        provider: 'sun',
-        serverName: 's',
-        format: 'hls',
-        quality: null,
-        headers: null,
-        sealedSrc: 'sealed',
-        priority: 100,
-        fetchedAt: new Date(),
-      }) as MiruroEpisodeRow
-    expect(mapMiruroEpisodeToSource(row('sub'), 7)).toMatchObject({
-      audioLanguage: 'ja',
-      hardsubLanguage: null,
-    })
-    expect(mapMiruroEpisodeToSource(row('dub'), 7)).toMatchObject({
-      audioLanguage: 'en',
-      hardsubLanguage: null,
-    })
   })
 })

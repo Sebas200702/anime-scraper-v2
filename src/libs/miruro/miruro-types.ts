@@ -1,4 +1,3 @@
-import type { episodeSource, episodeSubtitle } from '../../schemas/episode.js'
 import type {
   miruroEpisode,
   miruroEpisodeSubtitle,
@@ -30,9 +29,6 @@ export type MiruroEpisodeSubtitleInsert =
 export type MiruroEpisodeSubtitleBuilt = MiruroEpisodeSubtitleInsert & {
   readonly label: string | null
 }
-
-/** Row of `miruro_episode_subtitle` as stored. */
-export type MiruroEpisodeSubtitleRow = typeof miruroEpisodeSubtitle.$inferSelect
 
 /** `external_ids` del SSR: cada fuente es un array de ids como strings. */
 export interface MiruroExternalIds {
@@ -159,50 +155,4 @@ export interface MiruroWatchInfo {
   readonly episodeTitle: string | null
   readonly providers: readonly MiruroWatchProvider[]
   readonly providerOrder: readonly string[]
-}
-
-/** Insert shape for mirrored catalog `episode_source`. */
-export type EpisodeSourceInsert = typeof episodeSource.$inferInsert
-
-/** Insert shape for mirrored catalog `episode_subtitle`. */
-export type EpisodeSubtitleInsert = typeof episodeSubtitle.$inferInsert
-
-/** Options for promoting staged Miruro sources and subtitles into the catalog. */
-export interface MiruroPromoteOptions {
-  readonly dry?: boolean
-  readonly limit?: number
-  readonly token?: string
-  readonly anilistId?: number
-  readonly createMissingEpisodes?: boolean
-}
-
-/** A `miruro_title` row that could not be resolved to any catalog `anime`. */
-export interface UnresolvedMiruroTitle {
-  readonly token: string
-  readonly slug: string
-  readonly anilistId: number
-  readonly malId: number | null
-}
-
-/** A staged episode number that has no matching `episode(anime_id, number)` row. */
-export interface MissingMiruroEpisode {
-  readonly token: string
-  readonly slug: string
-  readonly animeId: number
-  readonly episodeNumber: number
-}
-
-/** Typed summary report of a Miruro-to-catalog promotion run. */
-export interface MiruroPromoteReport {
-  readonly dry: boolean
-  readonly scannedTitles: number
-  readonly matchedTitles: number
-  readonly matchedByAnilistId: number
-  readonly matchedByMalId: number
-  readonly promotedSources: number
-  readonly promotedSubtitles: number
-  readonly collapsedDuplicateServers: number
-  readonly createdEpisodes: number
-  readonly missingAnime: readonly UnresolvedMiruroTitle[]
-  readonly missingEpisodes: readonly MissingMiruroEpisode[]
 }
