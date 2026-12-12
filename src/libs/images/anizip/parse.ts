@@ -15,7 +15,11 @@ export const COVER_TYPE_TO_MEDIA_TYPE: Record<string, string> = {
 }
 
 export interface AnizipPayload {
-  mappings?: { mal_id?: number | string | null } | null
+  mappings?: {
+    mal_id?: number | string | null
+    thetvdb_id?: number | string | null
+    themoviedb_id?: number | string | null
+  } | null
   images?: { coverType?: string; url?: string }[] | null
 }
 
@@ -34,7 +38,11 @@ export const trimPayload = (
 ): AnizipCacheEntry => ({
   status: 'ok',
   mal_id: malId,
-  mappings: { mal_id: payload.mappings?.mal_id ?? null },
+  mappings: {
+    mal_id: payload.mappings?.mal_id ?? null,
+    thetvdb_id: payload.mappings?.thetvdb_id ?? null,
+    themoviedb_id: payload.mappings?.themoviedb_id ?? null,
+  },
   images: payload.images ?? [],
 })
 

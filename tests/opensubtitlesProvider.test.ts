@@ -479,6 +479,8 @@ describe('ProviderRegistry with SubtitleProvider', () => {
         providers: [],
         complete: true,
         pendingProviders: [],
+        sources: [],
+        subtitles: [],
       }),
     })
 

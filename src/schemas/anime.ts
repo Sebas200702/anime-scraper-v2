@@ -5,6 +5,7 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
+import { sql } from 'drizzle-orm'
 import { index, integer, pgTable, real, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 export const anime = pgTable(
@@ -50,6 +51,13 @@ export const anime = pgTable(
     index('anime_type_idx').on(t.type),
     index('anime_rating_idx').on(t.rating),
     index('anime_broadcast_day_idx').on(t.broadcastDay),
+    // Covering lookup for joins that only need the parental floor and the
+    // popularity of an anime (search filters, ranking, enrichment): an
+    // index-only nested loop instead of a hash over the whole (wide) table.
+    index('anime_mal_id_rating_members_idx').on(t.malId, t.rating, t.members),
+    // Case-insensitive title equality (manga preview adaptation lookup).
+    index('anime_title_lower_idx').on(sql`lower(${t.title})`),
+    index('anime_title_english_lower_idx').on(sql`lower(${t.titleEnglish})`),
   ]
 )
 export const animeTitleSynonym = pgTable(

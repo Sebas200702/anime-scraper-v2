@@ -1,0 +1,205 @@
+{
+ "result": "ok",
+ "response": "collection",
+ "data": [
+  {
+   "id": "e896c48c-3150-437d-ba57-d8567eb399ae",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "en": "Chainsaw Man (Official Colored)"
+    },
+    "altTitles": [
+     {
+      "en": "Chainsaw Man - Digital Colored Comics"
+     },
+     {
+      "fr": "Chainsaw Man (Couleur Officielle)"
+     },
+     {
+      "kk": "Шынжыра адам (Түрлі Түсті)"
+     }
+    ],
+    "isLocked": false,
+    "links": {
+     "bw": "series/333770/list",
+     "mu": "ylx5wzn"
+    },
+    "originalLanguage": "ja",
+    "lastVolume": "",
+    "lastChapter": "",
+    "publicationDemographic": "shounen",
+    "status": "ongoing",
+    "year": 2021,
+    "contentRating": "suggestive",
+    "state": "published",
+    "chapterNumbersResetOnNewVolume": false,
+    "createdAt": "2020-12-29T07:39:30+00:00",
+    "updatedAt": "2026-08-10T03:28:47+00:00",
+    "version": 32,
+    "availableTranslatedLanguages": [
+     "pt-br",
+     "it",
+     "en",
+     "tr",
+     "es-la",
+     "pl",
+     "la",
+     "fr",
+     "kk",
+     "fa",
+     "ro",
+     "uk",
+     "sr",
+     "ta",
+     "id"
+    ]
+   },
+   "relationships": []
+  },
+  {
+   "id": "991e9f15-8368-4843-a78a-5605918f9c3e",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "en": "Tatsuki Fujimoto Short Story Collection"
+    },
+    "altTitles": [
+     {
+      "en": "Tatsuki Fujimoto Short Stories"
+     },
+     {
+      "ja-ro": "Fujimoto Tatsuki Tanpenshuu: 17-21"
+     },
+     {
+      "ja-ro": "Fujimoto Tatsuki Tanpenshuu: 22-26"
+     }
+    ],
+    "isLocked": false,
+    "links": {
+     "al": "139855",
+     "kt": "65687",
+     "mu": "2fnistt",
+     "mal": "141214",
+     "engtl": "https://www.viz.com/tatsuki-fujimoto-before-chainsaw-man"
+    },
+    "originalLanguage": "ja",
+    "lastVolume": "2",
+    "lastChapter": "4",
+    "publicationDemographic": "shounen",
+    "status": "completed",
+    "year": 2021,
+    "contentRating": "suggestive",
+    "state": "published",
+    "chapterNumbersResetOnNewVolume": false,
+    "createdAt": "2022-02-12T10:14:03+00:00",
+    "updatedAt": "2025-11-15T17:59:23+00:00",
+    "version": 18,
+    "availableTranslatedLanguages": [
+     "en",
+     "it",
+     "uk",
+     "pt-br",
+     "fr",
+     "ro",
+     "ru",
+     "zh",
+     "zh-hk",
+     "id",
+     "pl",
+     "sr",
+     "ar",
+     "es-la",
+     "kk",
+     "tr"
+    ]
+   },
+   "relationships": []
+  },
+  {
+   "id": "a77742b1-befd-49a4-bff5-1ad4e6b0ef7b",
+   "type": "manga",
+   "attributes": {
+    "title": {
+     "ja-ro": "Chainsaw Man"
+    },
+    "altTitles": [
+     {
+      "uk": "Людина-бензопила"
+     },
+     {
+      "ru": "Человек-бензопила"
+     },
+     {
+      "ja": "チェンソーマン"
+     }
+    ],
+    "isLocked": true,
+    "links": {
+     "al": "105778",
+     "ap": "chainsaw-man",
+     "bl": "582763",
+     "bw": "series/191172/list",
+     "kt": "54139",
+     "mu": "ylx5wzn",
+     "amz": "https://www.amazon.co.jp/dp/B07MX551PW",
+     "cdj": "https://www.cdjapan.co.jp/product/NEOBK-2326199",
+     "ebj": "https://ebookjapan.yahoo.co.jp/books/527520",
+     "mal": "116778",
+     "raw": "https://www.shonenjump.com/j/rensai/chainsaw.html",
+     "engtl": "https://mangaplus.shueisha.co.jp/titles/100037"
+    },
+    "originalLanguage": "ja",
+    "lastVolume": "",
+    "lastChapter": "232",
+    "publicationDemographic": "shounen",
+    "status": "completed",
+    "year": 2018,
+    "contentRating": "suggestive",
+    "state": "published",
+    "chapterNumbersResetOnNewVolume": false,
+    "createdAt": "2019-09-10T13:07:45+00:00",
+    "updatedAt": "2026-10-08T19:53:07+00:00",
+    "version": 122,
+    "availableTranslatedLanguages": [
+     "fa",
+     "hu",
+     "cs",
+     "en",
+     "it",
+     "pt-br",
+     "es-la",
+     "uk",
+     "vi",
+     "es",
+     "ru",
+     "pl",
+     "id",
+     "th",
+     "fi",
+     "kk",
+     "fr",
+     "zh-hk",
+     "mn",
+     "ro",
+     "tr",
+     "bg",
+     "de",
+     "sr",
+     "ms",
+     "la",
+     "ar",
+     "hr",
+     "tl",
+     "el",
+     "ur",
+     "sv"
+    ]
+   },
+   "relationships": []
+  }
+ ],
+ "limit": 3,
+ "offset": 0,
+ "total": 10
+}

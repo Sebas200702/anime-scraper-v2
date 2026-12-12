@@ -20,5 +20,7 @@ export const artist = pgTable(
   (t) => [
     uniqueIndex('artist_name_unique').on(t.name),
     index('artist_mal_id_idx').on(t.malId),
+    // Backs the artist name search (`ILIKE '%q%'`).
+    index('artist_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
   ]
 )

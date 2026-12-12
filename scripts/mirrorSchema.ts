@@ -29,6 +29,7 @@ const TARGETS: Record<string, string> = {
   'anime-media': 'media.ts',
   'external-link': 'externalLink.ts',
   manga: 'manga.ts',
+  'manga-chapter': 'mangaChapter.ts',
   'manga-external': 'mangaExternal.ts',
   'manga-media': 'media.ts',
   'manga-relations': 'mangaRelations.ts',
@@ -59,6 +60,7 @@ const IMPORT_MAP: Record<string, string> = {
   'anime-media': './media.js',
   'external-link': './externalLink.js',
   manga: './manga.js',
+  'manga-chapter': './mangaChapter.js',
   'manga-external': './mangaExternal.js',
   'manga-media': './media.js',
   'manga-relations': './mangaRelations.js',
@@ -89,7 +91,7 @@ const HEADER = `/**
 
 const rewriteImports = (source: string): string =>
   source.replace(
-    /from '@db\/schemas\/([a-z-]+)'/g,
+    /from '(?:@db\/schemas\/|\.\/)([a-z-]+)'/g,
     (_match, name: string) => `from '${IMPORT_MAP[name] ?? `./${name}.js`}'`
   )
 

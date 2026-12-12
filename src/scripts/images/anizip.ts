@@ -21,6 +21,8 @@ import {
 
 export interface AnizipArgs {
   dry: boolean
+  /** Every anime (and every series / TMDB id), not only those with gaps. */
+  all: boolean
   limit: number
   /** Workers; 0 = one per proxy (the pool size). */
   concurrency: number
@@ -30,6 +32,7 @@ export interface AnizipArgs {
 export const parseAnizipArgs = (argv: readonly string[]): AnizipArgs => {
   const args: AnizipArgs = {
     dry: false,
+    all: false,
     limit: 500,
     concurrency: 0,
     malIds: [],
@@ -42,6 +45,7 @@ export const parseAnizipArgs = (argv: readonly string[]): AnizipArgs => {
   for (let i = 0; i < argv.length; i++) {
     const arg = argv[i]
     if (arg === '--dry') args.dry = true
+    else if (arg === '--all') args.all = true
     else if (arg === '--limit') args.limit = int(argv[++i], arg, 1)
     else if (arg === '--concurrency') args.concurrency = int(argv[++i], arg, 1)
     else if (arg === '--mal-id')
@@ -81,7 +85,7 @@ const main = async () => {
         LEFT JOIN anime_media m ON m.anime_id = a.mal_id
           AND m.media_type IN ('poster', 'banner', 'background', 'clearlogo')
         GROUP BY a.mal_id, a.members, e.tvdb_id
-        HAVING count(DISTINCT m.media_type) < 4
+        HAVING ${args.all} OR count(DISTINCT m.media_type) < 4
         ORDER BY (e.tvdb_id IS NOT NULL) DESC,
           4 - count(DISTINCT m.media_type) DESC,
           a.members DESC NULLS LAST, a.mal_id

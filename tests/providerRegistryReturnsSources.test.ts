@@ -21,6 +21,7 @@ const source = (provider: string, priority = 10): NormalizedVideoSource => ({
 })
 
 const track: NormalizedSubtitleTrack = {
+  provider: 'stub',
   language: 'es',
   src: 'https://cdn.example.com/es.vtt',
 }
