@@ -114,7 +114,7 @@ describe('tmdbArtItems', () => {
     }))
     const capped = tmdbArtItems(1, { posters }, ['poster'])
     expect(capped).toHaveLength(4)
-    expect(capped[0].src).toBe('https://image.tmdb.org/t/p/original/p5.jpg')
+    expect(capped[0]?.src).toBe('https://image.tmdb.org/t/p/original/p5.jpg')
     expect(tmdbArtItems(1, { posters }, ['poster'], false)).toHaveLength(6)
   })
 

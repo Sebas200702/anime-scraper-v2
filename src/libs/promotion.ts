@@ -184,30 +184,6 @@ export const PROMOTION_PLAN: PromotionPlan[] = [
     key: ['anime_id', 'number'],
   },
   {
-    table: 'episode_source',
-    strategy: 'upsert',
-    key: ['episode_id', 'src'],
-    remaps: [
-      {
-        column: 'episode_id',
-        parent: 'episode',
-        parentKey: ['anime_id', 'number'],
-      },
-    ],
-  },
-  {
-    table: 'episode_subtitle',
-    strategy: 'upsert',
-    key: ['episode_id', 'language', 'src'],
-    remaps: [
-      {
-        column: 'episode_id',
-        parent: 'episode',
-        parentKey: ['anime_id', 'number'],
-      },
-    ],
-  },
-  {
     table: 'episode_media',
     strategy: 'insert-missing',
     key: ['episode_id', 'media_type', 'src'],

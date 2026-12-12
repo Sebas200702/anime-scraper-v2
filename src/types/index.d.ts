@@ -15,7 +15,7 @@ import { demographic, genre, theme } from '../schemas/animeTaxonomy.js'
 import { artist } from '../schemas/artist.js'
 import { character, characterNickname } from '../schemas/character.js'
 import { characterVoiceActor } from '../schemas/characterRelations.js'
-import { episode, episodeSource, episodeSubtitle } from '../schemas/episode.js'
+import { episode } from '../schemas/episode.js'
 import { ingestTask } from '../schemas/ingest.js'
 import { music, musicResolution, musicVersion } from '../schemas/music.js'
 import { musicArtist } from '../schemas/musicRelations.js'
@@ -50,10 +50,6 @@ export type MusicVersion = InferSelectModel<typeof musicVersion>
 export type NewMusicVersion = InferInsertModel<typeof musicVersion>
 export type Episode = InferSelectModel<typeof episode>
 export type NewEpisode = InferInsertModel<typeof episode>
-export type EpisodeSource = InferSelectModel<typeof episodeSource>
-export type NewEpisodeSource = InferInsertModel<typeof episodeSource>
-export type EpisodeSubtitle = InferSelectModel<typeof episodeSubtitle>
-export type NewEpisodeSubtitle = InferInsertModel<typeof episodeSubtitle>
 export type BbScrapingTask = InferSelectModel<typeof ingestTask>
 export type NewBbScrapingTask = InferInsertModel<typeof ingestTask>
 export type Genre = InferSelectModel<typeof genre>

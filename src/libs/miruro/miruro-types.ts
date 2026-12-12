@@ -1,9 +1,4 @@
-import type { episodeSource, episodeSubtitle } from '../../schemas/episode.js'
-import type {
-  miruroEpisode,
-  miruroEpisodeSubtitle,
-  miruroTitle,
-} from '../../schemas/miruro.js'
+import type { miruroTitle } from '../../schemas/miruro.js'
 
 /** Forma de inserción de `miruro_title` (schema staging de la fuente). */
 export type MiruroTitleInsert = typeof miruroTitle.$inferInsert
@@ -11,16 +6,52 @@ export type MiruroTitleInsert = typeof miruroTitle.$inferInsert
 /** Row of `miruro_title` as stored (staging source shape). */
 export type MiruroTitleRow = typeof miruroTitle.$inferSelect
 
-/** Forma de inserción de `miruro_episode` (staging de video por server). */
-export type MiruroEpisodeInsert = typeof miruroEpisode.$inferInsert
+/**
+ * One video stream of a `/watch` page, as built in memory (nothing is stored:
+ * sources are resolved on demand). Optional fields default when collapsed
+ * into a {@link MiruroEpisodeRow}.
+ */
+export interface MiruroEpisodeInsert {
+  readonly token: string
+  readonly episodeNumber: number
+  readonly audio: string
+  readonly provider: string
+  readonly serverName?: string | null
+  readonly format: string
+  readonly quality?: string | null
+  readonly headers?: Record<string, string> | null
+  readonly sealedSrc: string
+  readonly priority?: number
+  readonly fetchedAt?: Date
+}
 
-/** Row of `miruro_episode` as stored. Named `Row` because the existing
+/** A {@link MiruroEpisodeInsert} with every default applied and a synthetic
+ * `id` for deterministic tie-breaking. Named `Row` because the existing
  * `MiruroEpisode` type is the `/info` episode shape (T8 parser). */
-export type MiruroEpisodeRow = typeof miruroEpisode.$inferSelect
+export interface MiruroEpisodeRow {
+  readonly id: number
+  readonly token: string
+  readonly episodeNumber: number
+  readonly audio: string
+  readonly provider: string
+  readonly serverName: string | null
+  readonly format: string
+  readonly quality: string | null
+  readonly headers: Record<string, string> | null
+  readonly sealedSrc: string
+  readonly priority: number
+  readonly fetchedAt: Date
+}
 
-/** Forma de inserción de `miruro_episode_subtitle` (staging de subtítulos). */
-export type MiruroEpisodeSubtitleInsert =
-  typeof miruroEpisodeSubtitle.$inferInsert
+/** One subtitle track of a `/watch` page, built in memory. */
+export interface MiruroEpisodeSubtitleInsert {
+  readonly token: string
+  readonly episodeNumber: number
+  readonly provider: string
+  readonly language: string
+  readonly src: string
+  readonly fetchedAt?: Date
+}
 
 /**
  * Staging subtitle row plus the upstream label. The label has no staging
@@ -30,9 +61,6 @@ export type MiruroEpisodeSubtitleInsert =
 export type MiruroEpisodeSubtitleBuilt = MiruroEpisodeSubtitleInsert & {
   readonly label: string | null
 }
-
-/** Row of `miruro_episode_subtitle` as stored. */
-export type MiruroEpisodeSubtitleRow = typeof miruroEpisodeSubtitle.$inferSelect
 
 /** `external_ids` del SSR: cada fuente es un array de ids como strings. */
 export interface MiruroExternalIds {
@@ -159,50 +187,4 @@ export interface MiruroWatchInfo {
   readonly episodeTitle: string | null
   readonly providers: readonly MiruroWatchProvider[]
   readonly providerOrder: readonly string[]
-}
-
-/** Insert shape for mirrored catalog `episode_source`. */
-export type EpisodeSourceInsert = typeof episodeSource.$inferInsert
-
-/** Insert shape for mirrored catalog `episode_subtitle`. */
-export type EpisodeSubtitleInsert = typeof episodeSubtitle.$inferInsert
-
-/** Options for promoting staged Miruro sources and subtitles into the catalog. */
-export interface MiruroPromoteOptions {
-  readonly dry?: boolean
-  readonly limit?: number
-  readonly token?: string
-  readonly anilistId?: number
-  readonly createMissingEpisodes?: boolean
-}
-
-/** A `miruro_title` row that could not be resolved to any catalog `anime`. */
-export interface UnresolvedMiruroTitle {
-  readonly token: string
-  readonly slug: string
-  readonly anilistId: number
-  readonly malId: number | null
-}
-
-/** A staged episode number that has no matching `episode(anime_id, number)` row. */
-export interface MissingMiruroEpisode {
-  readonly token: string
-  readonly slug: string
-  readonly animeId: number
-  readonly episodeNumber: number
-}
-
-/** Typed summary report of a Miruro-to-catalog promotion run. */
-export interface MiruroPromoteReport {
-  readonly dry: boolean
-  readonly scannedTitles: number
-  readonly matchedTitles: number
-  readonly matchedByAnilistId: number
-  readonly matchedByMalId: number
-  readonly promotedSources: number
-  readonly promotedSubtitles: number
-  readonly collapsedDuplicateServers: number
-  readonly createdEpisodes: number
-  readonly missingAnime: readonly UnresolvedMiruroTitle[]
-  readonly missingEpisodes: readonly MissingMiruroEpisode[]
 }

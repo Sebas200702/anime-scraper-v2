@@ -1,7 +1,10 @@
 import { MiruroParseError } from './miruro-error.js'
 import { parseMiruroHydration, parseMiruroLiteral } from './miruro-literal.js'
 
-const CHUNK_BODY_RE = /^__sveltekit_jjd15k\.resolve\((\d+),\s*\(\)\s*=>\s*/
+const CHUNK_BODY_RE = /^__sveltekit_[a-z0-9]+\.resolve\((\d+),\s*\(\)\s*=>\s*/
+
+/** SvelteKit's global is a per-build hash (`__sveltekit_<hash>`), never fixed. */
+const SVELTEKIT_RESOLVE_PREFIX_RE = /^__sveltekit_[a-z0-9]+\.resolve\(/
 
 /** Los payloads pueden venir en forma uneval: `(function(params){...}(args))`. */
 const UNEVAL_PAYLOAD_RE =
@@ -30,7 +33,7 @@ export const extractChunks = (html: string): Map<number, unknown> => {
     const script = scriptRe.exec(html)
     if (script === null) return chunks
     const body = (script[1] ?? '').trim()
-    if (!body.startsWith('__sveltekit_jjd15k.resolve(')) continue
+    if (!SVELTEKIT_RESOLVE_PREFIX_RE.test(body)) continue
     const header = CHUNK_BODY_RE.exec(body)
     if (header === null) continue
     const idText = header[1]

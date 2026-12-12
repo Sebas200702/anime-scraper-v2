@@ -4,11 +4,11 @@ import type {
   MangaResolveRequest,
   MangaResolveResult,
 } from '../src/libs/manga-providers/types.js'
-import { createProviderServerHandler } from '../src/server/providerServer.js'
 import type {
   ResolveAndPromoteRequest,
   ResolveAndPromoteResult,
 } from '../src/libs/video-providers/registry.js'
+import { createProviderServerHandler } from '../src/server/providerServer.js'
 
 const SECRET = 's3cret'
 const RESOLVED: MangaResolveResult = {
@@ -32,6 +32,8 @@ const VIDEO: ResolveAndPromoteResult = {
   providers: ['x'],
   complete: true,
   pendingProviders: [],
+  sources: [],
+  subtitles: [],
 }
 
 const post = (path: string, body: unknown, token?: string): Request =>
@@ -351,6 +353,8 @@ describe('manga routes are optional and do not disturb /v1/resolve', () => {
       providers: ['x'],
       complete: true,
       pendingProviders: [],
+      sources: [],
+      subtitles: [],
     })
     expect(videoCalls).toHaveLength(1)
     expect(started).toHaveLength(0)
