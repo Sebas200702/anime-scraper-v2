@@ -88,7 +88,7 @@ beforeAll(async () => {
     [ANIME_A]
   )
   await source.query(
-    `INSERT INTO episode_source (episode_id, src) VALUES ($1, 'http://x/1.mp4')`,
+    `INSERT INTO episode_media (episode_id, media_type, src) VALUES ($1, 'thumbnail', 'http://x/1.jpg')`,
     [episodes.rows[0].id]
   )
 
@@ -154,8 +154,8 @@ describe.skipIf(!RUN)('promoción diff-upsert (Modo A → prod)', () => {
     ).toBe(880001)
 
     // episode: el destino ya tenía (anime_id=990001, number=1) con otro id;
-    // episode_source debe colgar del id del destino.
-    const sources = await target.query('SELECT episode_id FROM episode_source')
+    // episode_media debe colgar del id del destino.
+    const sources = await target.query('SELECT episode_id FROM episode_media')
     expect(sources.rows[0]?.episode_id).toBe(880003)
   })
 
