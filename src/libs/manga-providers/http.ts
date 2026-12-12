@@ -35,3 +35,25 @@ export const asRecord = (value: unknown): Record<string, unknown> | null =>
 
 export const asString = (value: unknown): string | undefined =>
   typeof value === 'string' && value.trim() !== '' ? value : undefined
+
+/**
+ * Spaces requests to one host at least `intervalMs` apart. Slots are reserved
+ * synchronously, so concurrent callers queue instead of bursting.
+ */
+export class MinIntervalGate {
+  private nextSlot = 0
+
+  constructor(
+    private readonly intervalMs: number,
+    private readonly now: () => number = () => Date.now(),
+    private readonly sleep: (ms: number) => Promise<void> = (ms) =>
+      new Promise((resolve) => setTimeout(resolve, ms))
+  ) {}
+
+  async wait(): Promise<void> {
+    const current = this.now()
+    const slot = Math.max(current, this.nextSlot)
+    this.nextSlot = slot + this.intervalMs
+    if (slot > current) await this.sleep(slot - current)
+  }
+}
