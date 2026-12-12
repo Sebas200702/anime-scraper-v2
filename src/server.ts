@@ -11,6 +11,9 @@
 import { sql } from 'drizzle-orm'
 import { CONFIG } from './config/config.js'
 import { closeDb, db, pool } from './libs/db.js'
+import { createMangaDbStore } from './libs/manga-providers/db-store.js'
+import { MangaDexProvider } from './libs/manga-providers/mangadex-provider.js'
+import { MangaProviderRegistry } from './libs/manga-providers/registry.js'
 import { AnimeThemesMusicProvider } from './libs/music-providers/animethemes-provider.js'
 import { createMusicDbStore } from './libs/music-providers/db-store.js'
 import { DeezerPreviewProvider } from './libs/music-providers/deezer-preview-provider.js'
@@ -201,10 +204,19 @@ const lyricsResolver = new MusicLyricsResolver(
   musicStore
 )
 
+// Manga source plugins (on-demand, silent): add new providers to this array.
+const mangaRegistry = new MangaProviderRegistry(
+  [new MangaDexProvider()],
+  createMangaDbStore()
+)
+
 const providerHandler = createProviderServerHandler({
   resolveMusic: (musicId) => musicRegistry.resolve(musicId),
   resolvePreview: (musicId) => previewResolver.resolve(musicId),
   resolveLyrics: (musicId) => lyricsResolver.resolve(musicId),
+  startMangaResolve: (request) => mangaRegistry.startResolve(request),
+  resolveMangaPages: (provider, ref, language) =>
+    mangaRegistry.resolvePages(provider, ref, language),
   resolve: (request) => providerRegistry.resolveAndPromote(request),
   start: (request) => providerRegistry.startResolveAndPromote(request),
   secret: process.env.PROVIDER_SERVICE_SECRET,
@@ -223,7 +235,9 @@ const server = Bun.serve({
       url.pathname === '/v1/resolve' ||
       url.pathname === '/v1/resolve-music' ||
       url.pathname === '/v1/resolve-preview' ||
-      url.pathname === '/v1/resolve-lyrics'
+      url.pathname === '/v1/resolve-lyrics' ||
+      url.pathname === '/v1/resolve-manga' ||
+      url.pathname === '/v1/resolve-manga-pages'
     ) {
       return await providerHandler(request)
     }
