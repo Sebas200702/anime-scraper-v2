@@ -81,6 +81,8 @@ describe('Spanish providers in the registry', () => {
         sourcesPromoted: 0,
         subtitlesPromoted: 0,
         providers: [],
+        complete: true,
+        pendingProviders: [],
       }),
     })
     const response = await handler(new Request('http://localhost/health'))
