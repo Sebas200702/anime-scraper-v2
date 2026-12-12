@@ -2,11 +2,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { anime, animeTitleSynonym } from '../../schemas/anime.js'
 import { animeExternalIds } from '../../schemas/animeExternal.js'
-import {
-  episode,
-  episodeSource,
-  episodeSubtitle,
-} from '../../schemas/episode.js'
+import { episode } from '../../schemas/episode.js'
 import {
   normalizeSourceLanguages,
   normalizeSubtitleTrack,

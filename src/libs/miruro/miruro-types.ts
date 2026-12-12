@@ -1,8 +1,4 @@
-import type {
-  miruroEpisode,
-  miruroEpisodeSubtitle,
-  miruroTitle,
-} from '../../schemas/miruro.js'
+import type { miruroTitle } from '../../schemas/miruro.js'
 
 /** Forma de inserción de `miruro_title` (schema staging de la fuente). */
 export type MiruroTitleInsert = typeof miruroTitle.$inferInsert
@@ -10,16 +6,52 @@ export type MiruroTitleInsert = typeof miruroTitle.$inferInsert
 /** Row of `miruro_title` as stored (staging source shape). */
 export type MiruroTitleRow = typeof miruroTitle.$inferSelect
 
-/** Forma de inserción de `miruro_episode` (staging de video por server). */
-export type MiruroEpisodeInsert = typeof miruroEpisode.$inferInsert
+/**
+ * One video stream of a `/watch` page, as built in memory (nothing is stored:
+ * sources are resolved on demand). Optional fields default when collapsed
+ * into a {@link MiruroEpisodeRow}.
+ */
+export interface MiruroEpisodeInsert {
+  readonly token: string
+  readonly episodeNumber: number
+  readonly audio: string
+  readonly provider: string
+  readonly serverName?: string | null
+  readonly format: string
+  readonly quality?: string | null
+  readonly headers?: Record<string, string> | null
+  readonly sealedSrc: string
+  readonly priority?: number
+  readonly fetchedAt?: Date
+}
 
-/** Row of `miruro_episode` as stored. Named `Row` because the existing
+/** A {@link MiruroEpisodeInsert} with every default applied and a synthetic
+ * `id` for deterministic tie-breaking. Named `Row` because the existing
  * `MiruroEpisode` type is the `/info` episode shape (T8 parser). */
-export type MiruroEpisodeRow = typeof miruroEpisode.$inferSelect
+export interface MiruroEpisodeRow {
+  readonly id: number
+  readonly token: string
+  readonly episodeNumber: number
+  readonly audio: string
+  readonly provider: string
+  readonly serverName: string | null
+  readonly format: string
+  readonly quality: string | null
+  readonly headers: Record<string, string> | null
+  readonly sealedSrc: string
+  readonly priority: number
+  readonly fetchedAt: Date
+}
 
-/** Forma de inserción de `miruro_episode_subtitle` (staging de subtítulos). */
-export type MiruroEpisodeSubtitleInsert =
-  typeof miruroEpisodeSubtitle.$inferInsert
+/** One subtitle track of a `/watch` page, built in memory. */
+export interface MiruroEpisodeSubtitleInsert {
+  readonly token: string
+  readonly episodeNumber: number
+  readonly provider: string
+  readonly language: string
+  readonly src: string
+  readonly fetchedAt?: Date
+}
 
 /**
  * Staging subtitle row plus the upstream label. The label has no staging
