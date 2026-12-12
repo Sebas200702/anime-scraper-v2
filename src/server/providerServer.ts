@@ -18,6 +18,8 @@ export interface ProviderServerDeps {
   readonly subtitleProviderIds?: readonly string[]
   readonly secret?: string
   readonly negativeCacheTtlMs?: number
+  /** How long a completed resolve stays joinable. Default 30 s. */
+  readonly resultRetentionMs?: number
   readonly now?: () => number
   readonly resolve: (
     request: ResolveAndPromoteRequest
@@ -122,11 +124,27 @@ const parseResolveBody = (
   }
 }
 
+const PENDING_RESULT: ResolveAndPromoteResult = {
+  resolved: false,
+  sourcesPromoted: 0,
+  subtitlesPromoted: 0,
+  providers: [],
+  complete: false,
+  pendingProviders: [],
+  sources: [],
+  subtitles: [],
+}
+
+/** How long a finished resolve stays joinable so a retry reads its result. */
+const DEFAULT_RESULT_RETENTION_MS = 30_000
+
 export const createProviderServerHandler = (
   deps: ProviderServerDeps
 ): ((request: Request) => Promise<Response>) => {
   const negativeCacheTtlMs =
     deps.negativeCacheTtlMs ?? DEFAULT_NEGATIVE_CACHE_TTL_MS
+  const resultRetentionMs =
+    deps.resultRetentionMs ?? DEFAULT_RESULT_RETENTION_MS
   const now = deps.now ?? (() => Date.now())
   const inFlight = new Map<string, ResolveHandle>()
   const negativeCache = new Map<string, number>()
@@ -134,7 +152,18 @@ export const createProviderServerHandler = (
     deps.start ??
     ((request: ResolveAndPromoteRequest): ResolveHandle => {
       const promise = deps.resolve(request)
-      return { first: promise, full: promise }
+      let latest: ResolveAndPromoteResult | undefined
+      promise.then(
+        (result) => {
+          latest = result
+        },
+        () => undefined
+      )
+      return {
+        first: promise,
+        full: promise,
+        current: () => latest ?? PENDING_RESULT,
+      }
     })
   const isAuthorized = (request: Request): boolean =>
     !deps.secret ||
@@ -230,6 +259,8 @@ export const createProviderServerHandler = (
               subtitlesPromoted: 0,
               complete: true,
               pendingProviders: [],
+              sources: [],
+              subtitles: [],
             })
           }
           negativeCache.delete(cacheKey)
@@ -237,13 +268,26 @@ export const createProviderServerHandler = (
       }
 
       let handle = inFlight.get(cacheKey)
+      if (forceRefresh && handle?.current().complete) {
+        inFlight.delete(cacheKey)
+        handle = undefined
+      }
       if (handle === undefined) {
         const started = startResolve(resolveReq)
         const entry: ResolveHandle = started
         // Negative cache and in-flight cleanup happen once, on full completion.
         started.full.then(
           (result) => {
-            if (inFlight.get(cacheKey) === entry) inFlight.delete(cacheKey)
+            // Empty results are governed by the negative cache; only a
+            // resolved handle stays joinable so a retry can read it.
+            if (result.resolved) {
+              const timer = setTimeout(() => {
+                if (inFlight.get(cacheKey) === entry) inFlight.delete(cacheKey)
+              }, resultRetentionMs)
+              timer.unref?.()
+            } else if (inFlight.get(cacheKey) === entry) {
+              inFlight.delete(cacheKey)
+            }
             if (!result.resolved) {
               negativeCache.set(cacheKey, now() + negativeCacheTtlMs)
             } else {
@@ -259,7 +303,8 @@ export const createProviderServerHandler = (
       }
 
       try {
-        const result = await (mode === 'first' ? handle.first : handle.full)
+        const settled = await (mode === 'first' ? handle.first : handle.full)
+        const result = mode === 'first' ? handle.current() : settled
         return jsonResponse({
           resolved: result.resolved,
           sourcesPromoted: result.sourcesPromoted,
@@ -267,6 +312,8 @@ export const createProviderServerHandler = (
           providers: [...result.providers],
           complete: result.complete,
           pendingProviders: [...result.pendingProviders],
+          sources: [...result.sources],
+          subtitles: [...result.subtitles],
         })
       } catch (error) {
         const message =
