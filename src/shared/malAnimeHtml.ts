@@ -285,8 +285,6 @@ export const parseMalThemes = (html: string): ParsedTheme[] => {
   return themes
 }
 
-
-
 /**
  * Taxonomía exacta de MAL por anime: géneros, temas y demográficas con su id.
  *
@@ -318,7 +316,9 @@ export const parseMalTaxonomy = (html: string): ParsedTaxonomy => {
       if (title !== `${label}:`) return
       $row.find('a[href*="/anime/genre/"]').each((__, a) => {
         const $a = $(a)
-        const malId = Number($a.attr('href')?.match(/\/anime\/genre\/(\d+)/)?.[1])
+        const malId = Number(
+          $a.attr('href')?.match(/\/anime\/genre\/(\d+)/)?.[1]
+        )
         const name = $a.text().trim()
         if (!Number.isInteger(malId) || !name) return
         out[kind].push({ malId, name })
@@ -341,17 +341,45 @@ export interface ParsedRelation {
   title: string | null
 }
 
+const MAL_ANIME_ID = /\/anime\/(\d+)/
+
+/**
+ * MAL parte "Related Entries" en dos bloques: los tiles (`div.entry`, p. ej.
+ * Prequel/Sequel/Adaptation) y una tabla (`table.entries-table`: Side Story,
+ * Alternative Version, Character, Other…). Se leen ambos; las entradas que no
+ * son anime (adaptaciones de manga) se descartan.
+ */
 export const parseMalRelations = (html: string): ParsedRelation[] => {
   const $ = cheerio.load(html)
   const out: ParsedRelation[] = []
+  const push = (type: string | undefined, link: cheerio.Cheerio<any>) => {
+    const relatedMalId = Number(link.attr('href')?.match(MAL_ANIME_ID)?.[1])
+    if (!type || !Number.isInteger(relatedMalId)) return
+    out.push({ type, relatedMalId, title: link.text().trim() || null })
+  }
+
   $('div.related-entries div.entry').each((_, el) => {
     const $entry = $(el)
-    const type = $entry.find('div.relation').text().trim().split(' (')[0]?.trim()
-    const $link = $entry.find('div.title a[href*="/anime/"]').first()
-    const href = $link.attr('href')
-    const relatedMalId = Number(href?.match(/\/anime\/(\d+)/)?.[1])
-    if (!type || !Number.isInteger(relatedMalId)) return
-    out.push({ type, relatedMalId, title: $link.text().trim() || null })
+    const type = $entry
+      .find('div.relation')
+      .text()
+      .replace(/\s+/g, ' ')
+      .split(' (')[0]
+      ?.trim()
+    push(type, $entry.find('div.title a[href*="/anime/"]').first())
+  })
+
+  $('div.related-entries table.entries-table tr').each((_, row) => {
+    const $row = $(row)
+    const type = $row
+      .find('td')
+      .first()
+      .text()
+      .replace(/[:\s]+$/g, '')
+      .trim()
+    $row
+      .find('ul.entries a[href*="/anime/"]')
+      .each((__, link) => push(type, $(link)))
   })
   return out
 }
