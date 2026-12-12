@@ -1,8 +1,11 @@
 /**
- * TMDB clear logos and backdrops for anime missing them.
+ * TMDB clear logos, backdrops and posters for anime missing them.
  *
- * Usage: bun src/scripts/images/tmdbArt.ts [--dry] [--limit N]
+ * Usage: bun src/scripts/images/tmdbArt.ts [--dry] [--all] [--limit N]
  *   [--concurrency N] [--mal-id 1,2]
+ *
+ * `--all` refreshes every anime with a `tmdb_id` and keeps every English,
+ * Japanese and language-less image (no caps); rows already stored are skipped.
  *
  * Targets anime with a `tmdb_id` (see anizipIds.ts) and no clear logo or no
  * background, most members first. TMDB is keyed (`TMDB_API_KEY`), so no
@@ -56,15 +59,17 @@ const main = async () => {
   const { db, closeDb } = await import('../../libs/db.js')
   try {
     const processed = await createProcessedSet(
-      createJsonStore('.cache/images/tmdb')
+      createJsonStore(
+        args.all ? '.cache/images/tmdb-all' : '.cache/images/tmdb'
+      )
     )
     const only = args.malIds.length > 0
     const ids = sql.raw(args.malIds.join(', ') || 'NULL')
     const rows = await db.execute(sql`
       SELECT * FROM (
         SELECT e.anime_id AS "animeId", e.tmdb_id AS "tmdbId", a.type, a.members,
-          ARRAY(SELECT t FROM unnest(ARRAY['clearlogo', 'background']) t
-            WHERE NOT EXISTS (SELECT 1 FROM anime_media m
+          ARRAY(SELECT t FROM unnest(ARRAY['clearlogo', 'background', 'poster']) t
+            WHERE ${args.all} OR NOT EXISTS (SELECT 1 FROM anime_media m
               WHERE m.anime_id = e.anime_id AND m.media_type = t)) AS missing
         FROM anime_external_ids e JOIN anime a ON a.mal_id = e.anime_id
         WHERE e.tmdb_id IS NOT NULL
@@ -93,7 +98,12 @@ const main = async () => {
           const payload = await fetchImages(target)
           if (payload) {
             report.fetched++
-            const items = tmdbArtItems(target.animeId, payload, target.missing)
+            const items = tmdbArtItems(
+              target.animeId,
+              payload,
+              target.missing,
+              !args.all
+            )
             addReport(
               total,
               await insertFresh(items, TMDB_ART_SOURCE, writer, args.dry)

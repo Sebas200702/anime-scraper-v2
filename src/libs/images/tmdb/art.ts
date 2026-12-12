@@ -13,7 +13,7 @@ export const TMDB_ART_SOURCE = 'tmdb'
 export const TMDB_ART_PRIORITY = 55
 
 /** Rows kept per media type. */
-export const TMDB_ART_CAPS = { clearlogo: 6, background: 8 } as const
+export const TMDB_ART_CAPS = { clearlogo: 6, background: 8, poster: 4 } as const
 
 export interface TmdbArtImage {
   file_path: string
@@ -24,6 +24,7 @@ export interface TmdbArtImage {
 export interface TmdbArtPayload {
   logos?: TmdbArtImage[]
   backdrops?: TmdbArtImage[]
+  posters?: TmdbArtImage[]
 }
 
 const ISO_639_2: Readonly<Record<string, string>> = { en: 'eng', ja: 'jpn' }
@@ -36,7 +37,7 @@ const rank = (order: readonly (string | null)[]) => (image: TmdbArtImage) => {
 const pick = (
   images: TmdbArtImage[] | undefined,
   order: readonly (string | null)[],
-  cap: number
+  cap: number | undefined
 ) => {
   const byRank = rank(order)
   return [...(images ?? [])]
@@ -53,22 +54,24 @@ const pick = (
  *
  * @param animeId - MAL id
  * @param payload - TMDB `/images` answer
- * @param missing - Media types the anime has no row of
+ * @param missing - Media types to return (the ones the anime lacks, or all)
+ * @param capped - `false` keeps every image instead of {@link TMDB_ART_CAPS}
  */
 export const tmdbArtItems = (
   animeId: number,
   payload: TmdbArtPayload,
-  missing: readonly string[]
+  missing: readonly string[],
+  capped = true
 ): NewMedia[] => {
+  const cap = (type: keyof typeof TMDB_ART_CAPS) =>
+    capped ? TMDB_ART_CAPS[type] : undefined
   const chosen: [string, TmdbArtImage[]][] = [
-    [
-      'clearlogo',
-      pick(payload.logos, ['en', 'ja', null], TMDB_ART_CAPS.clearlogo),
-    ],
+    ['clearlogo', pick(payload.logos, ['en', 'ja', null], cap('clearlogo'))],
     [
       'background',
-      pick(payload.backdrops, [null, 'en', 'ja'], TMDB_ART_CAPS.background),
+      pick(payload.backdrops, [null, 'en', 'ja'], cap('background')),
     ],
+    ['poster', pick(payload.posters, ['ja', 'en', null], cap('poster'))],
   ]
   return chosen
     .filter(([mediaType]) => missing.includes(mediaType))

@@ -69,6 +69,20 @@ describe('artworksForSeries', () => {
     expect(items.filter((i) => i.entityId === 25777)).toHaveLength(2)
     expect(items.some((i) => i.mediaType === 'poster')).toBe(false)
   })
+
+  test('keeps every row of every listed type without caps (--all)', () => {
+    const items = artworksForSeries(
+      raw,
+      {
+        tvdbId: 267440,
+        type: null,
+        missing: { 16498: ['clearlogo', 'background', 'poster'] },
+      },
+      null
+    )
+    expect(items.filter((i) => i.mediaType === 'background')).toHaveLength(12)
+    expect(items.filter((i) => i.mediaType === 'poster')).toHaveLength(1)
+  })
 })
 
 describe('tmdbArtItems', () => {
@@ -91,6 +105,17 @@ describe('tmdbArtItems', () => {
       ['background', 'https://image.tmdb.org/t/p/original/clean.jpg', null],
       ['background', 'https://image.tmdb.org/t/p/original/text.jpg', 'eng'],
     ])
+  })
+
+  test('adds posters, Japanese first, and drops caps when asked', () => {
+    const posters = Array.from({ length: 6 }, (_, i) => ({
+      file_path: `/p${i}.jpg`,
+      iso_639_1: i === 5 ? 'ja' : 'en',
+    }))
+    const capped = tmdbArtItems(1, { posters }, ['poster'])
+    expect(capped).toHaveLength(4)
+    expect(capped[0].src).toBe('https://image.tmdb.org/t/p/original/p5.jpg')
+    expect(tmdbArtItems(1, { posters }, ['poster'], false)).toHaveLength(6)
   })
 
   test('only returns the media types the anime is missing', () => {

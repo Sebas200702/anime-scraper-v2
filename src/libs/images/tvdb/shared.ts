@@ -36,13 +36,27 @@ export const SHARED_TYPE_CAPS: Readonly<Record<string, number>> = {
   clearart: 4,
 }
 
+/** Every media type the catalogue stores, for full (`--all`) runs. */
+export const ALL_MEDIA_TYPES = [
+  'poster',
+  'banner',
+  'background',
+  'clearlogo',
+  'clearart',
+  'icon',
+] as const
+
 const LANGUAGE_RANK: Readonly<Record<string, number>> = { eng: 0, jpn: 1 }
 const languageRank = (item: NewMedia) => LANGUAGE_RANK[item.language ?? ''] ?? 2
 
-/** Fills each anime's missing types, English then Japanese art first. */
+/**
+ * Artwork of the series for each anime's listed types, English then Japanese
+ * first; `caps` limits rows per type (`null`: keep every row).
+ */
 export const artworksForSeries = (
   raw: TvdbSeriesResponse | TvdbMovieResponse,
-  series: SharedSeries
+  series: SharedSeries,
+  caps: Readonly<Record<string, number>> | null = SHARED_TYPE_CAPS
 ): NewMedia[] => {
   const type = series.type === 'Movie' ? 'movie' : 'series'
   return Object.entries(series.missing).flatMap(([animeId, types]) => {
@@ -54,7 +68,7 @@ export const artworksForSeries = (
       artworks
         .filter((item) => item.mediaType === mediaType)
         .sort((a, b) => languageRank(a) - languageRank(b))
-        .slice(0, SHARED_TYPE_CAPS[mediaType] ?? 0)
+        .slice(0, caps ? (caps[mediaType] ?? 0) : undefined)
     )
   })
 }

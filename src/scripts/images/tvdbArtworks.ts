@@ -1,8 +1,11 @@
 /**
  * TheTVDB logos / backgrounds / clear art for every anime sharing a series.
  *
- * Usage: bun src/scripts/images/tvdbArtworks.ts [--dry] [--limit N]
+ * Usage: bun src/scripts/images/tvdbArtworks.ts [--dry] [--all] [--limit N]
  *   [--concurrency N]
+ *
+ * `--all` refreshes every series and offers all of its artwork (every media
+ * type, no caps) to each anime mapped to it; rows already stored are skipped.
  *
  * Targets TVDB series with at least one mapped anime missing a clear logo, a
  * background or clear art, most-watched first; each series is fetched once
@@ -22,6 +25,7 @@ import {
   createProcessedSet,
 } from '../../libs/images/anizip/state.js'
 import {
+  ALL_MEDIA_TYPES,
   SHARED_TYPE_CAPS,
   type SharedSeries,
   TVDB_SOURCE,
@@ -36,18 +40,17 @@ const main = async () => {
   const { db, closeDb } = await import('../../libs/db.js')
   try {
     const processed = await createProcessedSet(
-      createJsonStore('.cache/images/tvdb')
+      createJsonStore(
+        args.all ? '.cache/images/tvdb-all' : '.cache/images/tvdb'
+      )
     )
-    const types = sql.raw(
-      Object.keys(SHARED_TYPE_CAPS)
-        .map((type) => `'${type}'`)
-        .join(', ')
-    )
+    const wanted = args.all ? ALL_MEDIA_TYPES : Object.keys(SHARED_TYPE_CAPS)
+    const types = sql.raw(wanted.map((type) => `'${type}'`).join(', '))
     const rows = await db.execute(sql`
       WITH gaps AS (
         SELECT e.tvdb_id, e.anime_id, a.type, a.members,
           ARRAY(SELECT t FROM unnest(ARRAY[${types}]) t
-            WHERE NOT EXISTS (SELECT 1 FROM anime_media m
+            WHERE ${args.all} OR NOT EXISTS (SELECT 1 FROM anime_media m
               WHERE m.anime_id = e.anime_id AND m.media_type = t)) AS missing
         FROM anime_external_ids e JOIN anime a ON a.mal_id = e.anime_id
         WHERE e.tvdb_id IS NOT NULL
@@ -81,7 +84,11 @@ const main = async () => {
             undefined as never
           )
           report.fetched++
-          const items = artworksForSeries(raw, series)
+          const items = artworksForSeries(
+            raw,
+            series,
+            args.all ? null : SHARED_TYPE_CAPS
+          )
           addReport(
             total,
             await insertFresh(items, TVDB_SOURCE, writer, args.dry)
