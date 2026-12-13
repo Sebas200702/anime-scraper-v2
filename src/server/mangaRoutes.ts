@@ -198,6 +198,7 @@ const createResolveRoute = (
         providers: [...result.providers],
         complete: result.complete,
         pendingProviders: [...result.pendingProviders],
+        ...(result.languages ? { languages: [...result.languages] } : {}),
       })
     } catch (error) {
       return json({ error: errorMessage(error) }, 500)
