@@ -11,9 +11,11 @@ import {
   FINISH_SQL,
   RELEASE_SQL,
   SELECT_AUDIO_SQL,
+  SELECT_CUTS_OF_MUSIC_SQL,
   SELECT_CUT_SQL,
   SELECT_LYRICS_SQL,
   SWEEP_SQL,
+  UPDATE_CUT_LINES_SQL,
 } from './sql.js'
 
 /** A stored cut row. */
@@ -29,6 +31,8 @@ export interface Store {
   getCut(cutKey: string): Promise<CutRow | null>
   lyrics(musicId: number): Promise<LyricsRecord | null>
   audioUrl(versionId: number, musicId: number): Promise<string | null>
+  cutsOfMusic(musicId: number): Promise<CutRow[]>
+  saveCutLines(id: number, lines: OutputLine[]): Promise<void>
   finish(id: number, outcome: Outcome): Promise<void>
   release(id: number, status: string, error: string): Promise<void>
   close(): Promise<void>
@@ -62,6 +66,13 @@ export function createStore(
     async audioUrl(versionId, musicId) {
       const { rows } = await pool.query(SELECT_AUDIO_SQL, [versionId, musicId])
       return (rows[0] as { url: string } | undefined)?.url ?? null
+    },
+    async cutsOfMusic(musicId) {
+      const { rows } = await pool.query(SELECT_CUTS_OF_MUSIC_SQL, [musicId])
+      return rows as CutRow[]
+    },
+    async saveCutLines(id, lines) {
+      await pool.query(UPDATE_CUT_LINES_SQL, [id, JSON.stringify(lines)])
     },
     async finish(id, outcome) {
       const lines =

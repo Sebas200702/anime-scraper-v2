@@ -4,6 +4,7 @@ import { translateIndices } from './translate/cut.js'
  * Output lines of a cut: translations mapped by `sourceIndex`. Romaji is
  * left to the web app, which derives it on read.
  */
+import type { SongTranslator } from './translate/gemini-translate.js'
 import type {
   AlignedLine,
   LyricsRecord,
@@ -19,6 +20,8 @@ export interface BuildOutputInput {
   texts: string[]
   times: number[]
   translator: Translator | null
+  /** Whole-song translator tried first (Gemini). */
+  song?: SongTranslator | null
   warn?: (message: string) => void
 }
 
@@ -28,7 +31,7 @@ export async function buildOutput(
 ): Promise<OutputLine[]> {
   const { lines, lang, targets, lyrics, texts, times, translator } = input
   let translations: Awaited<ReturnType<typeof translateIndices>> = {}
-  if (translator) {
+  if (translator || input.song) {
     try {
       translations = await translateIndices(
         lines.map((line) => line.sourceIndex),
@@ -37,7 +40,12 @@ export async function buildOutput(
         lyrics,
         lang,
         targets,
-        translator
+        translator,
+        {
+          song: input.song,
+          info: { title: lyrics.title },
+          warn: input.warn,
+        }
       ) // prettier-ignore
     } catch (error) {
       input.warn?.(`translation failed: ${(error as Error).message}`)

@@ -15,6 +15,7 @@ import {
   parseCutKey,
   sourceLines,
 } from './lrc.js'
+import type { SongTranslator } from './translate/gemini-translate.js'
 import type { Job, Outcome, Transcriber, Translator } from './types.js'
 
 export interface ProcessDeps {
@@ -22,6 +23,8 @@ export interface ProcessDeps {
   store: Pick<Store, 'lyrics' | 'audioUrl'>
   engines: Transcriber[]
   translator: Translator | null
+  /** Whole-song translator (Gemini), tried before `translator`. */
+  songTranslator?: SongTranslator | null
   fetchAudio?: typeof fetchWav
   log?: (message: string) => void
 }
@@ -89,6 +92,7 @@ export async function processCut(
       texts,
       times,
       translator: deps.translator,
+      song: deps.songTranslator,
       warn: deps.log,
     }) // prettier-ignore
     return {

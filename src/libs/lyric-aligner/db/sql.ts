@@ -65,3 +65,15 @@ WHERE id = $1`
 export const RELEASE_SQL = `
 UPDATE music_lyric_cut SET status = $2, error = $3, updated_at = now()
 WHERE id = $1`
+
+/** Aligned cuts of a track. Param: `$1` music id. */
+export const SELECT_CUTS_OF_MUSIC_SQL = `
+SELECT id, music_id AS "musicId", cut_key AS "cutKey", status, attempts,
+       confidence, lines
+FROM music_lyric_cut
+WHERE music_id = $1 AND status = 'aligned' AND lines IS NOT NULL ORDER BY id`
+
+/** Replace the lines of a cut, nothing else. Params: id, lines (json text). */
+export const UPDATE_CUT_LINES_SQL = `
+UPDATE music_lyric_cut SET lines = $2::jsonb, updated_at = now()
+WHERE id = $1`

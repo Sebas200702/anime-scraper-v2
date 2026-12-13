@@ -13,6 +13,7 @@
 import { writeFileSync } from 'node:fs'
 import {
   makeEngines,
+  makeSongTranslator,
   makeTranslator,
 } from '../src/libs/lyric-aligner/asr/select.js'
 import {
@@ -78,6 +79,7 @@ async function main() {
       onUsage: (u) => usage.push(u),
     }),
     translator: makeTranslator(config),
+    songTranslator: makeSongTranslator(),
   } // prettier-ignore
   try {
     if (args.cut) {

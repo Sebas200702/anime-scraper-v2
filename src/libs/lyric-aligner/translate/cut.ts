@@ -6,6 +6,7 @@
  */
 import { parseLrc } from '../lrc.js'
 import type { LrcLine, LyricsRecord, Translator } from '../types.js'
+import type { SongInfo, SongTranslator } from './gemini-translate.js'
 
 /** `zh` (Han, no kana), `en` (plain ascii) or null when unclear. */
 export function scriptLang(text: string): 'zh' | 'en' | null {
@@ -61,6 +62,13 @@ function storedByIndex(
   return out
 }
 
+/** Optional whole-song (Gemini) translation tried before `translator`. */
+export interface SongOptions {
+  song?: SongTranslator | null
+  info?: SongInfo
+  warn?: (message: string) => void
+}
+
 /** `{ target or 'translation': {sourceIndex: text} }` for unique `indices`. */
 export async function translateIndices(
   indices: number[],
@@ -69,14 +77,16 @@ export async function translateIndices(
   lyrics: LyricsRecord,
   lang: string,
   targets: string[],
-  translator: Translator
+  translator: Translator | null,
+  options: SongOptions = {}
 ): Promise<ByIndex> {
   const unique = [...new Set(indices)].sort((a, b) => a - b)
   const stored = storedByIndex(lyrics, times, unique)
   const out: ByIndex = {}
   if (stored.zh) out.translation = stored.zh
-  for (const target of targets) {
-    if (target === lang) continue
+  const wanted = targets.filter((target) => target !== lang)
+  const results = new Map<string, Map<number, string>>()
+  for (const target of wanted) {
     const result = new Map(target === 'en' ? (stored.en ?? []) : [])
     for (const i of unique) {
       if (
@@ -87,8 +97,33 @@ export async function translateIndices(
         result.set(i, texts[i] as string) // already readable, nothing to translate
       }
     }
-    const todo = unique.filter((i) => !result.has(i))
-    if (todo.length > 0) {
+    results.set(target, result)
+  }
+  const missing = (target: string) =>
+    unique.filter((i) => !results.get(target)?.has(i))
+  const needed = wanted.filter((target) => missing(target).length > 0)
+  if (needed.length > 0 && options.song) {
+    try {
+      const whole = await options.song.translate(
+        texts,
+        lang,
+        needed,
+        options.info
+      )
+      for (const target of needed) {
+        for (const i of missing(target)) {
+          const text = whole[target]?.[i]
+          if (text) results.get(target)?.set(i, text)
+        }
+      }
+    } catch (error) {
+      options.warn?.(`Gemini translation failed: ${(error as Error).message}`)
+    }
+  }
+  for (const target of wanted) {
+    const result = results.get(target) as Map<number, string>
+    const todo = missing(target)
+    if (todo.length > 0 && translator) {
       const done = await translator.translate(
         todo.map((i) => texts[i] as string),
         lang,

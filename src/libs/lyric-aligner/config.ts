@@ -34,7 +34,7 @@ export interface AlignerConfig {
 
 type Env = Record<string, string | undefined>
 
-const CACHE = join(homedir(), '.cache', 'opencode-voice')
+export const CACHE_DIR = join(homedir(), '.cache', 'opencode-voice')
 
 function num(env: Env, name: string, fallback: number): number {
   const parsed = Number(env[name])
@@ -60,9 +60,9 @@ export function loadConfig(env: Env = process.env): AlignerConfig {
     pollMaxS: num(env, 'POLL_MAX_S', 60),
     whisperCli:
       env.WHISPER_CLI_PATH ||
-      join(CACHE, 'engines/whisper.cpp/linux-x64/whisper-cli'),
+      join(CACHE_DIR, 'engines/whisper.cpp/linux-x64/whisper-cli'),
     whisperModel:
-      env.WHISPER_MODEL_PATH || join(CACHE, 'models/ggml-small.bin'),
+      env.WHISPER_MODEL_PATH || join(CACHE_DIR, 'models/ggml-small.bin'),
     whisperModelLarge: env.WHISPER_MODEL_PATH_LARGE ?? '',
     whisperThreads: num(env, 'WHISPER_THREADS', 2),
     whisperBeam: Math.max(num(env, 'WHISPER_BEAM_SIZE', 5), 5),
