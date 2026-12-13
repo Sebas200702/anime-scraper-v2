@@ -65,6 +65,7 @@
     "images:mangadex": "bun src/scripts/images/mangadex.ts",
     "images:music": "bun src/scripts/images/music.ts",
     "images:deezer": "bun src/scripts/images/deezer.ts",
+    "images:tmdb-live-action": "bun src/scripts/images/tmdbLiveActionAudit.ts",
     "music:dedupe": "bun src/scripts/music/dedupeTracks.ts",
     "music:animethemes": "bun src/scripts/music/animethemesBackfill.ts",
     "mapping:load-reference": "bun src/scripts/loadAnimeMappingReference.ts"
