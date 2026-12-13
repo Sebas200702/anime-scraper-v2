@@ -146,7 +146,7 @@ describe('NovelCoolProvider', () => {
 
   test('getPages loads 10-image batches with a Referer and dedupes', async () => {
     const { provider, calls } = make()
-    const pages = await provider.getPages('www:/chapter/Ch-210/13645299', 'en')
+    const pages = await provider.getPages('www:/chapter/Ch-210/13645299')
     expect(calls.map((c) => c.url)).toEqual([
       `${WWW}/chapter/Ch-210/13645299-10-1.html`,
       `${WWW}/chapter/Ch-210/13645299-10-2.html`,
