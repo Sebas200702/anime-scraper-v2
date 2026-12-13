@@ -7,16 +7,22 @@ import { type EngineTrace, runEngines } from './align-stage.js'
 import { buildPrompt, whisperLanguage } from './asr/whisper-parse.js'
 import { PermanentError, fetchWav } from './audio.js'
 import type { AlignerConfig } from './config.js'
-import { buildOutput } from './cut-output.js'
 import type { Store } from './db/store.js'
+import { detectLanguage, parseCutKey, sourceLines } from './lrc.js'
+import { lyricsOutcome } from './lyrics-outcome.js'
 import {
-  decideStatus,
-  detectLanguage,
-  parseCutKey,
-  sourceLines,
-} from './lrc.js'
+  type TranscriptLyricsMode,
+  useTranscriptLyrics,
+} from './transcript-lines.js'
+import { transcriptOutcome } from './transcript-output.js'
 import type { SongTranslator } from './translate/gemini-translate.js'
-import type { Job, Outcome, Transcriber, Translator } from './types.js'
+import type {
+  Job,
+  Outcome,
+  Transcriber,
+  TranscriptWord,
+  Translator,
+} from './types.js'
 
 export interface ProcessDeps {
   config: AlignerConfig
@@ -25,6 +31,8 @@ export interface ProcessDeps {
   translator: Translator | null
   /** Whole-song translator (Gemini), tried before `translator`. */
   songTranslator?: SongTranslator | null
+  /** Default `auto`: transcript lines when the lyrics explain < 50%. */
+  transcriptLyrics?: TranscriptLyricsMode
   fetchAudio?: typeof fetchWav
   log?: (message: string) => void
 }
@@ -36,6 +44,9 @@ export interface ProcessResult {
   explained: number
   matched: number
   words: number
+  /** Where the stored lines came from. */
+  source: 'lyrics' | 'transcript'
+  transcript: TranscriptWord[]
   trace: EngineTrace[]
 }
 
@@ -74,40 +85,49 @@ export async function processCut(
         language: e.name === 'whispercpp' ? whisperLanguage(texts) : language,
       }) // prettier-ignore
     )
-    const status = decideStatus(
-      result.confidence,
-      result.matched,
-      result.threshold,
-      config.minMatchedLines
-    )
-    const lines =
-      status === 'aligned'
-        ? result.lines
-        : texts.map((text, i) => ({ timeMs: 0, text, sourceIndex: i })) // prettier-ignore
-    const out = await buildOutput({
-      lines,
-      lang: language,
-      targets: config.translateLangs,
-      lyrics,
-      texts,
-      times,
-      translator: deps.translator,
-      song: deps.songTranslator,
-      warn: deps.log,
-    }) // prettier-ignore
-    return {
-      outcome: {
-        status,
-        lines: out,
-        confidence: result.confidence,
-        durationMs: audio.durationMs,
-      },
+    const base = {
       engine,
       explained: result.explained,
       matched: result.matched,
       words: result.words,
+      transcript: result.transcript,
       trace,
     }
+    const mode = deps.transcriptLyrics ?? 'auto'
+    // `auto` trusts only the Gemini transcript; whisper-small text is noisy
+    const trusted = mode !== 'auto' || engine === 'gemini'
+    if (
+      trusted &&
+      result.transcript.length > 0 &&
+      useTranscriptLyrics(mode, result.explained)
+    ) {
+      const outcome = await transcriptOutcome({
+        words: result.transcript,
+        title: lyrics.title,
+        targets: config.translateLangs,
+        durationMs: audio.durationMs,
+        translator: deps.translator,
+        song: deps.songTranslator,
+        warn: deps.log,
+      })
+      return { outcome, source: 'transcript', ...base }
+    }
+    const outcome = await lyricsOutcome({
+      result,
+      alignThreshold: result.threshold,
+      minMatched: config.minMatchedLines,
+      mode: trusted ? mode : 'never',
+      lyrics,
+      texts,
+      times,
+      lang: language,
+      targets: config.translateLangs,
+      durationMs: audio.durationMs,
+      translator: deps.translator,
+      song: deps.songTranslator,
+      warn: deps.log,
+    })
+    return { outcome, source: 'lyrics', ...base }
   } finally {
     await rm(audio.dir, { recursive: true, force: true })
   }

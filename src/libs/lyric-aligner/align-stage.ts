@@ -16,6 +16,8 @@ export interface Aligned {
   threshold: number
   explained: number
   words: number
+  /** The ASR words this result was aligned against. */
+  transcript: TranscriptWord[]
 }
 
 export interface Source {
@@ -47,6 +49,7 @@ function align(
     threshold: config.alignThreshold,
     explained: result.explained,
     words: words.length,
+    transcript: words,
   }
 }
 

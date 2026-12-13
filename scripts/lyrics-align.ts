@@ -7,10 +7,17 @@
  *
  * Flags: `--engine whispercpp|gemini|auto`, `--force` (overwrite a finished
  * row), `--if-better` (overwrite only when the result is better), `--out
- * <file>` (save the candidate lines as JSON). Without `--force`/`--if-better`
+ * <file>` (save the candidate lines as JSON), `--transcript-lyrics
+ * auto|never|always` (build lines from the transcript when the lyrics do not
+ * match the audio; default auto), `--transcript-out <file>` (save the ASR
+ * words) and `--transcript-in <file>` (replay them, no ASR call). Without `--force`/`--if-better`
  * a finished row is never touched (dry run + comparison).
  */
 import { writeFileSync } from 'node:fs'
+import {
+  createReplay,
+  readTranscript,
+} from '../src/libs/lyric-aligner/asr/replay.js'
 import {
   makeEngines,
   makeSongTranslator,
@@ -21,6 +28,10 @@ import {
   loadConfig,
 } from '../src/libs/lyric-aligner/config.js'
 import { createStore } from '../src/libs/lyric-aligner/db/store.js'
+import {
+  TRANSCRIPT_LYRICS_MODES,
+  type TranscriptLyricsMode,
+} from '../src/libs/lyric-aligner/transcript-lines.js'
 import {
   runCut,
   runNext,
@@ -35,6 +46,9 @@ export interface CliArgs {
   ifBetter: boolean
   engine?: EngineChoice
   out?: string
+  transcriptLyrics?: TranscriptLyricsMode
+  transcriptOut?: string
+  transcriptIn?: string
 }
 
 /** Parse argv (`--flag` or `--flag value` / `--flag=value`). */
@@ -51,7 +65,14 @@ export function parseArgs(argv: string[]): CliArgs {
     if (flag === '--cut') args.cut = value()
     else if (flag === '--engine') args.engine = value() as EngineChoice
     else if (flag === '--out') args.out = value()
-    else if (flag === '--once') args.once = true
+    else if (flag === '--transcript-out') args.transcriptOut = value()
+    else if (flag === '--transcript-in') args.transcriptIn = value()
+    else if (flag === '--transcript-lyrics') {
+      const mode = value() as TranscriptLyricsMode
+      if (!TRANSCRIPT_LYRICS_MODES.includes(mode))
+        throw new Error('--transcript-lyrics must be auto|never|always')
+      args.transcriptLyrics = mode
+    } else if (flag === '--once') args.once = true
     else if (flag === '--watch') args.watch = true
     else if (flag === '--force') args.force = true
     else if (flag === '--if-better') args.ifBetter = true
@@ -75,9 +96,12 @@ async function main() {
     config,
     store,
     log,
-    engines: makeEngines(config, args.engine ?? config.engine, {
-      onUsage: (u) => usage.push(u),
-    }),
+    transcriptLyrics: args.transcriptLyrics,
+    engines: args.transcriptIn
+      ? [createReplay(readTranscript(args.transcriptIn))]
+      : makeEngines(config, args.engine ?? config.engine, {
+          onUsage: (u) => usage.push(u),
+        }),
     translator: makeTranslator(config),
     songTranslator: makeSongTranslator(),
   } // prettier-ignore
@@ -85,7 +109,9 @@ async function main() {
     if (args.cut) {
       const t0 = Date.now()
       const report = await runCut(store, deps, args.cut, args)
-      const { outcome, ...rest } = report.result
+      const { outcome, transcript, ...rest } = report.result
+      if (args.transcriptOut)
+        writeFileSync(args.transcriptOut, JSON.stringify(transcript))
       if (args.out) writeFileSync(args.out, JSON.stringify(outcome))
       console.log(
         JSON.stringify({
