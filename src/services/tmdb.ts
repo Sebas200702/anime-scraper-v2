@@ -1,3 +1,4 @@
+import type { ScrapingTask } from 'types/index.js'
 /**
  * API de TMDB (v3) para banners (backdrops) y miniaturas de episodio (stills).
  *
@@ -15,7 +16,6 @@ import { CONFIG } from '../config/config.js'
 import { fetcher } from '../libs/fetcher.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
 import type { ProxyTarget } from '../libs/transport.js'
-import type { ScrapingTask } from 'types/index.js'
 
 export const TMDB_BASE = 'https://api.themoviedb.org/3'
 
@@ -69,6 +69,7 @@ export const searchTmdbSeries = async (
     originalName: string
     firstAirDate: string | null
     mediaType: 'tv' | 'movie' | null
+    isAnimation: boolean
   }[]
 > => {
   const key = tmdbApiKey()
@@ -87,6 +88,7 @@ export const searchTmdbSeries = async (
       first_air_date?: string
       release_date?: string
       media_type?: string
+      genre_ids?: number[]
     }[]
   }>({
     url,
@@ -106,6 +108,8 @@ export const searchTmdbSeries = async (
       originalName: r.original_name ?? r.original_title ?? '',
       firstAirDate: r.first_air_date ?? r.release_date ?? null,
       mediaType: (r.media_type as 'tv' | 'movie') ?? null,
+      // Género 16 = Animation: descarta la acción real con el mismo título.
+      isAnimation: (r.genre_ids ?? []).includes(16),
     }))
 }
 
@@ -186,7 +190,10 @@ export const fetchTmdbSeasonStills = async (
 ): Promise<TmdbStill[]> => {
   const key = tmdbApiKey()
   if (!key) throw new SkippedTaskError('missing:TMDB_API_KEY')
-  const response = await fetcher<{ stills?: TmdbStill[]; status_message?: string }>({
+  const response = await fetcher<{
+    stills?: TmdbStill[]
+    status_message?: string
+  }>({
     url:
       `${TMDB_BASE}/${mediaType}/${tmdbId}/season/${seasonNumber}/images` +
       `?api_key=${encodeURIComponent(key)}&include_image_language=en,null`,
