@@ -12,8 +12,12 @@ import { sql } from 'drizzle-orm'
 import { CONFIG } from './config/config.js'
 import { closeDb, db, pool } from './libs/db.js'
 import { createMangaDbStore } from './libs/manga-providers/db-store.js'
+import { InMangaProvider } from './libs/manga-providers/inmanga-provider.js'
 import { MangaDexProvider } from './libs/manga-providers/mangadex-provider.js'
+import { MangaFlixProvider } from './libs/manga-providers/mangaflix-provider.js'
+import { MangaKatanaProvider } from './libs/manga-providers/mangakatana-provider.js'
 import { MangaLivreProvider } from './libs/manga-providers/mangalivre-provider.js'
+import { MangaPillProvider } from './libs/manga-providers/mangapill-provider.js'
 import { ManhwaWebProvider } from './libs/manga-providers/manhwaweb-provider.js'
 import { NovelCoolProvider } from './libs/manga-providers/novelcool-provider.js'
 import { MangaProviderRegistry } from './libs/manga-providers/registry.js'
@@ -216,6 +220,10 @@ const mangaRegistry = new MangaProviderRegistry(
     new WeebCentralProvider(),
     new ManhwaWebProvider(),
     new NovelCoolProvider(),
+    new MangaPillProvider(),
+    new MangaKatanaProvider(),
+    new InMangaProvider(),
+    new MangaFlixProvider(),
   ],
   createMangaDbStore()
 )

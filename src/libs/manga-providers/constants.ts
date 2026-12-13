@@ -45,11 +45,11 @@ export const PRIORITY_STEP = 10
  */
 export const MANGA_PROVIDER_CHAIN: Readonly<Record<string, readonly string[]>> =
   {
-    en: ['weebcentral', 'mangadex', 'mangapill', 'novelcool'],
-    es: ['manhwaweb', 'mangadex', 'inmanga', 'novelcool'],
+    en: ['weebcentral', 'mangadex', 'novelcool', 'mangapill', 'mangakatana'],
+    es: ['manhwaweb', 'mangadex', 'novelcool', 'inmanga'],
     'es-419': ['mangadex'],
-    'pt-BR': ['mangalivre', 'mangadex', 'mangaflix', 'novelcool'],
-    fr: ['mangadex', 'mangaoni', 'novelcool'],
+    'pt-BR': ['mangalivre', 'mangadex', 'novelcool', 'mangaflix'],
+    fr: ['mangadex', 'novelcool'],
     it: ['mangadex', 'novelcool'],
     id: ['mangadex'],
     // MangaDex is the only (or first) source for these; NovelCool covers de.
