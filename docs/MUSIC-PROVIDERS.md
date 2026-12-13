@@ -109,16 +109,35 @@ proxy-aware fetch:
 200 body: `{ "lyrics": null }` when nothing was found, else
 `{ "lyrics": { source, synced, lrc?, plain?, translation?, matchScore } }`
 (`lrc` only when `synced`). Not persisted by the scraper, and no TV-size
-alignment here (that is the lyric worker, task T2b). Auth and 400/401/404/500
+alignment here (that is the lyric aligner, `bun run lyrics:align`). Auth and 400/401/404/500
 shapes match `/v1/resolve-music`.
 
 ## TV-size alignment: lyric worker
 
 The resolver above returns full-song lyrics. Synced karaoke for the TV-size cut
-AnimeThemes serves is produced by a separate on-demand service,
-[`services/lyric-worker`](../services/lyric-worker/README.md) (Python,
-faster-whisper + rapidfuzz + pykakasi + CTranslate2 NLLB). It polls
-`music_lyric_cut` rows with `status='pending'` (the app's queue), aligns the
-stored lyrics to the cut audio, adds romaji and ES/EN translations, and writes
-`lines`/`confidence`/`status` (`aligned`, `plain` or `failed`) back. It is
-deployed on the VPS with `cpus: 2` / `mem_limit: 2.5g`; see its README.
+AnimeThemes serves is produced by the TypeScript aligner in
+[`src/libs/lyric-aligner/`](../src/libs/lyric-aligner/) (CLI
+`scripts/lyrics-align.ts`). It polls `music_lyric_cut` rows with
+`status='pending'` (the app's queue, most recently requested first), aligns the
+stored lyrics to the cut audio with a free-jump Viterbi over ASR words, adds
+ES/EN/provider translations by `sourceIndex`, and writes
+`lines`/`confidence`/`status` (`aligned`, `plain` or `failed`) back. Romaji is
+derived by the web app on read.
+
+```bash
+bun run lyrics:align --cut version:15105 --once   # one cut (dry run if the row is finished)
+bun run lyrics:align --cut version:15105 --once --force      # overwrite a finished row
+bun run lyrics:align --cut version:15105 --once --engine gemini --if-better
+bun run lyrics:align --watch                      # poll the queue
+```
+
+ASR engines (`--engine whispercpp|gemini|auto`, default `auto`): whisper.cpp
+(`WHISPER_CLI_PATH`, `WHISPER_MODEL_PATH`, optional `WHISPER_MODEL_PATH_LARGE`;
+one process at a time through a lock file) first, then Gemini
+(`@google/genai`, model `gemini-3.5-transcribe`, word timestamps) when whisper
+fails, explains under 60% of its words or the result would be `plain`. The key
+comes from `GEMINI_API_KEY` or the file `GEMINI_API_KEY_FILE` (default
+`~/.config/anidev/gemini-api-key`) and is never logged; `GEMINI_MAX_CALLS`
+(200 per run) and `GEMINI_MIN_INTERVAL_S` (4) cap usage. Machine translation
+uses a LibreTranslate-compatible server at `LYRICS_TRANSLATION_URL` (default
+`http://127.0.0.1:5000`). Database: `LYRICS_DATABASE_URL` or `DATABASE_URL`.

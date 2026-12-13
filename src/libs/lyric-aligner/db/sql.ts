@@ -1,0 +1,67 @@
+/**
+ * @module lyric-aligner/db/sql
+ * SQL statements (node-postgres `$n` parameters). Claim is one atomic
+ * statement.
+ */
+
+/**
+ * Claim one pending cut; a retry waits `retryDelayS` since its last attempt.
+ * Fresh rows go first, the most recently requested on top: the web app bumps
+ * `updated_at` of a pending, never-attempted cut each time it is asked for.
+ * Params: `$1` max attempts, `$2` retry delay seconds.
+ */
+export const CLAIM_SQL = `
+UPDATE music_lyric_cut
+SET attempts = attempts + 1, updated_at = now()
+WHERE id = (
+  SELECT id FROM music_lyric_cut
+  WHERE status = 'pending'
+    AND attempts < $1
+    AND (attempts = 0
+         OR updated_at <= now() - make_interval(secs => $2::double precision))
+  ORDER BY (attempts > 0), updated_at DESC, id DESC
+  FOR UPDATE SKIP LOCKED
+  LIMIT 1
+)
+RETURNING id, music_id AS "musicId", cut_key AS "cutKey", attempts`
+
+/** Fail pending rows that exhausted their attempts. Param: `$1` max. */
+export const SWEEP_SQL = `
+UPDATE music_lyric_cut
+SET status = 'failed', error = coalesce(error, 'max attempts exceeded'),
+    updated_at = now()
+WHERE status = 'pending' AND attempts >= $1`
+
+/** One specific cut row. Param: `$1` cut key. */
+export const SELECT_CUT_SQL = `
+SELECT id, music_id AS "musicId", cut_key AS "cutKey", status, attempts,
+       confidence, lines
+FROM music_lyric_cut WHERE cut_key = $1 ORDER BY id LIMIT 1`
+
+/** Lyrics of a track. Param: `$1` music id. */
+export const SELECT_LYRICS_SQL = `
+SELECT l.lrc, l.plain, l.translation_lrc AS "translationLrc", m.title
+FROM music_lyrics l LEFT JOIN music m ON m.id = l.music_id
+WHERE l.music_id = $1`
+
+/** Audio URL of a cut version. Params: `$1` version id, `$2` music id. */
+export const SELECT_AUDIO_SQL = `
+SELECT coalesce(r.audio_url, r.video_url) AS url
+FROM music_version v
+JOIN music_resolution r ON r.music_version_id = v.version_id
+WHERE v.version_id = $1 AND v.music_id = $2
+  AND (r.audio_url IS NOT NULL OR r.video_url IS NOT NULL)
+ORDER BY (r.audio_url IS NULL), r.id
+LIMIT 1`
+
+/** Store a result. Params: id, status, lines (json text), confidence, ms, error. */
+export const FINISH_SQL = `
+UPDATE music_lyric_cut
+SET status = $2, lines = $3::jsonb, confidence = $4, duration_ms = $5,
+    error = $6, updated_at = now()
+WHERE id = $1`
+
+/** Release a row with an error. Params: id, status, error. */
+export const RELEASE_SQL = `
+UPDATE music_lyric_cut SET status = $2, error = $3, updated_at = now()
+WHERE id = $1`

@@ -19,6 +19,7 @@
     "db:seed-task-history": "bun src/scripts/seedTaskHistory.ts",
     "db:seed-producer-pages": "bun src/scripts/seedProducerPages.ts",
     "test": "bun test",
+    "lyrics:align": "bun scripts/lyrics-align.ts",
     "proxies:probe": "bun src/scripts/probeProxies.ts",
     "test:integration": "RUN_DB_TESTS=1 bun test tests/queue.integration.test.ts tests/promotion.integration.test.ts tests/fkFilter.integration.test.ts tests/incremental.integration.test.ts tests/castHydration.integration.test.ts tests/hotRearm.integration.test.ts tests/mangaMalCharacters.integration.test.ts tests/malDiscovery.integration.test.ts tests/promoteInsertOnly.integration.test.ts tests/malMangaDiscovery.integration.test.ts tests/malMangaSweep.integration.test.ts tests/anilistMangaLink.integration.test.ts tests/anilistMediaBatch.integration.test.ts tests/missingTasks.integration.test.ts tests/peopleAbout.integration.test.ts tests/musicConflicts.integration.test.ts",
     "db:generate": "drizzle-kit generate",
@@ -70,6 +71,7 @@
     "mapping:load-reference": "bun src/scripts/loadAnimeMappingReference.ts"
   },
   "dependencies": {
+    "@google/genai": "^3.9.0",
     "@libsql/client": "^0.15.15",
     "cheerio": "^1.2.0",
     "dotenv": "^17.2.3",
