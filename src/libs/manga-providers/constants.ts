@@ -24,13 +24,15 @@ export const PRIORITY_STEP = 10
  */
 export const MANGA_PROVIDER_CHAIN: Readonly<Record<string, readonly string[]>> =
   {
-    en: ['weebcentral', 'mangadex', 'mangapill'],
-    es: ['manhwaweb', 'mangadex', 'inmanga'],
+    en: ['weebcentral', 'mangadex', 'mangapill', 'novelcool'],
+    es: ['manhwaweb', 'mangadex', 'inmanga', 'novelcool'],
     'es-419': ['mangadex'],
-    'pt-BR': ['mangalivre', 'mangadex', 'mangaflix'],
+    'pt-BR': ['mangalivre', 'mangadex', 'mangaflix', 'novelcool'],
     fr: ['mangadex', 'mangaoni', 'novelcool'],
     it: ['mangadex', 'novelcool'],
     id: ['mangadex'],
+    // Only NovelCool covers German; not in SUPPORTED_MANGA_LANGUAGES (opt-in).
+    de: ['novelcool'],
   }
 
 /** `manga_chapter.number` is numeric(8,2). */

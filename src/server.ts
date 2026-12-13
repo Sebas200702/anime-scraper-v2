@@ -15,6 +15,7 @@ import { createMangaDbStore } from './libs/manga-providers/db-store.js'
 import { MangaDexProvider } from './libs/manga-providers/mangadex-provider.js'
 import { MangaLivreProvider } from './libs/manga-providers/mangalivre-provider.js'
 import { ManhwaWebProvider } from './libs/manga-providers/manhwaweb-provider.js'
+import { NovelCoolProvider } from './libs/manga-providers/novelcool-provider.js'
 import { MangaProviderRegistry } from './libs/manga-providers/registry.js'
 import { WeebCentralProvider } from './libs/manga-providers/weebcentral-provider.js'
 import { AnimeThemesMusicProvider } from './libs/music-providers/animethemes-provider.js'
@@ -214,6 +215,7 @@ const mangaRegistry = new MangaProviderRegistry(
     new MangaLivreProvider(),
     new WeebCentralProvider(),
     new ManhwaWebProvider(),
+    new NovelCoolProvider(),
   ],
   createMangaDbStore()
 )
