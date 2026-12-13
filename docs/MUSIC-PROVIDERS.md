@@ -174,7 +174,39 @@ the missing `pending` `version:<id>` rows (`ON CONFLICT DO NOTHING`, stamped
 with an old `updated_at` so any user request goes first). `--limit` caps the
 NEW rows per run; running it twice adds nothing twice. It prints counts only.
 Lyrics are not fetched here: only songs somebody already opened have a
-`music_lyrics` row, so the pool grows with usage or with a separate prefetch.
+`music_lyrics` row, so the pool grows with usage or with the prefetch below.
+
+### Lyrics prefetch (local only)
+
+```bash
+bun run lyrics:prefetch-popular --limit 40 --dry-run   # counts only
+bun run lyrics:prefetch-popular --limit 40 [--sleep-ms 2500]
+```
+
+Takes the songs with NO `music_lyrics` row and a playable version, ranked like
+the queue feeder (best `anime.popularity_rank`, then `members`), and asks the
+LOCAL web app for each one: `GET http://localhost:4321/api/music/<id>/lyrics?cut=version:<versionId>`
+(`LYRICS_PREFETCH_BASE_URL` to change). That endpoint resolves the lyrics at
+the providers through the scraper, upserts `music_lyrics` and the `pending`
+cut, so the scraper has no provider client of its own here. Then run
+`lyrics:enqueue-popular` to rank the new songs.
+
+- Sequential, one song at a time, at least 2 s between requests (`--sleep-ms`
+  can only raise it). Honest `User-Agent`. 429/5xx back off 30 s, 60 s, ...
+  (max 5 min); 5 consecutive errors abort the run (exit code 1).
+- Daily limit `LYRICS_PREFETCH_DAILY_MAX` (default 150 songs per local day,
+  `0` = unlimited), counter in `~/.cache/opencode-voice/lyrics-prefetch-budget.json`,
+  separate from the aligner budget. At the limit it prints a message and exits.
+- Checks `/api/health/readiness` first and stops if the dev server is down.
+- Attempt log `~/.cache/opencode-voice/lyrics-prefetch.json` (no DB changes):
+  per song `lastTried` and `found` (never retried) / `none` (retried after 30
+  days) / `error` (retried after 1 day). Delete the file to retry everything.
+- SIGINT finishes the current request and exits. Output is counts only
+  (`synced`, `plain`, `none`, `error`, `skipped`, `remainingBudget`).
+- A `none` can also be the web app's short failure marker or a disabled
+  provider service (the API answers `lyrics: null` in both cases).
+- Local only: never at request time and never against a production database
+  or host.
 
 Daily budget: `lyrics:align --watch` and `--once` stop at `LYRICS_DAILY_MAX`
 songs per local day (default 60, about 2 Gemini calls each: align + translate;

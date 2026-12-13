@@ -20,6 +20,10 @@ export interface AlignerConfig {
   /** Songs per local day the worker may process; 0 = unlimited. */
   dailyMax: number
   budgetFile: string
+  /** Songs per local day the lyrics prefetch may request; 0 = unlimited. */
+  prefetchDailyMax: number
+  prefetchBudgetFile: string
+  prefetchStateFile: string
   whisperCli: string
   whisperModel: string
   whisperModelLarge: string
@@ -64,6 +68,12 @@ export function loadConfig(env: Env = process.env): AlignerConfig {
     dailyMax: Math.max(0, Math.floor(num(env, 'LYRICS_DAILY_MAX', 60))),
     budgetFile:
       env.LYRICS_BUDGET_FILE || join(CACHE_DIR, 'lyrics-daily-budget.json'),
+    prefetchDailyMax: Math.max(
+      0,
+      Math.floor(num(env, 'LYRICS_PREFETCH_DAILY_MAX', 150))
+    ),
+    prefetchBudgetFile: join(CACHE_DIR, 'lyrics-prefetch-budget.json'),
+    prefetchStateFile: join(CACHE_DIR, 'lyrics-prefetch.json'),
     whisperCli:
       env.WHISPER_CLI_PATH ||
       join(CACHE_DIR, 'engines/whisper.cpp/linux-x64/whisper-cli'),
