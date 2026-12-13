@@ -6,16 +6,35 @@ import subprocess
 import wave
 from pathlib import Path
 
-import httpx
+try:
+    import httpx
+except ImportError:  # dev machines without the worker deps: stdlib fallback
+    httpx = None
 
 
 class PermanentError(Exception):
     """A failure that retrying cannot fix."""
 
 
+def _download_stdlib(url: str, dest: Path, max_bytes: int, timeout_s: float) -> None:
+    import urllib.request
+
+    req = urllib.request.Request(url, headers={"user-agent": "lyric-worker"})
+    written = 0
+    with urllib.request.urlopen(req, timeout=timeout_s) as resp, dest.open("wb") as out:  # noqa: S310
+        while chunk := resp.read(1 << 16):
+            written += len(chunk)
+            if written > max_bytes:
+                raise PermanentError(f"audio larger than {max_bytes} bytes")
+            out.write(chunk)
+
+
 def download(url: str, dest: Path, max_bytes: int, timeout_s: float) -> None:
     """Stream `url` into `dest`, aborting past `max_bytes`."""
     written = 0
+    if httpx is None:
+        _download_stdlib(url, dest, max_bytes, timeout_s)
+        return
     with httpx.stream("GET", url, timeout=timeout_s, follow_redirects=True) as response:
         response.raise_for_status()
         with dest.open("wb") as handle:

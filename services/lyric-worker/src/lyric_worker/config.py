@@ -28,6 +28,13 @@ class Config:
     max_audio_seconds: int = 300
     download_timeout_s: float = 60.0
     log_level: str = "INFO"
+    asr: str = "auto"  # auto | whispercpp | faster-whisper
+    align_mode: str = "global"  # global | greedy (legacy fallback)
+    global_threshold: float = 0.55
+    whisper_timeout_s: float = 900.0
+    translate_url: str = ""
+    translate_api_key: str = ""
+    translate_cache: str = ""
 
     @classmethod
     def from_env(cls, env: Mapping[str, str] | None = None) -> Config:
@@ -67,4 +74,16 @@ class Config:
                 "DOWNLOAD_TIMEOUT_S", defaults.download_timeout_s, float
             ),
             log_level=env.get("LOG_LEVEL") or defaults.log_level,
+            asr=(env.get("LYRIC_WORKER_ASR") or defaults.asr).strip().lower(),
+            align_mode=(env.get("LYRIC_WORKER_ALIGN") or defaults.align_mode)
+            .strip().lower(),
+            global_threshold=num(
+                "ALIGN_THRESHOLD_GLOBAL", defaults.global_threshold, float
+            ),
+            whisper_timeout_s=num(
+                "WHISPER_TIMEOUT_S", defaults.whisper_timeout_s, float
+            ),
+            translate_url=env.get("LYRICS_TRANSLATION_URL", "").strip(),
+            translate_api_key=env.get("LYRICS_TRANSLATION_API_KEY", "").strip(),
+            translate_cache=env.get("TRANSLATE_CACHE_PATH", "").strip(),
         )

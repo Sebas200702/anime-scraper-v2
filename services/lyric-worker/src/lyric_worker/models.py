@@ -47,6 +47,7 @@ class LyricsRecord:
     lrc: str | None
     plain: str | None
     translation_lrc: str | None
+    title: str | None = None
 
 
 @dataclass
@@ -56,12 +57,19 @@ class OutputLine:
     romaji: str | None = None
     es: str | None = None
     en: str | None = None
+    # Additive fields of the global aligner (all optional for the web app).
+    endMs: int | None = None
+    sourceIndex: int | None = None
+    confidence: float | None = None
+    words: list[dict] | None = None
+    translation: str | None = None  # provider translation (zh, ...) by language
 
     def to_json(self) -> dict:
         data: dict = {"timeMs": self.timeMs, "text": self.text}
-        for key in ("romaji", "es", "en"):
+        for key in ("endMs", "sourceIndex", "confidence", "romaji", "es", "en",
+                    "translation", "words"):  # fmt: skip
             value = getattr(self, key)
-            if value:
+            if value is not None and value != "":
                 data[key] = value
         return data
 

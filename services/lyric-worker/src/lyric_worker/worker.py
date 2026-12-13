@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import logging
+import os
 import signal
 import threading
 import time
@@ -13,8 +14,7 @@ from .db import Database
 from .models import Outcome
 from .pipeline import process
 from .status import next_state_on_error
-from .transcribe import Transcriber
-from .translate import Translator
+from .asr_select import make_transcriber, make_translator
 
 log = logging.getLogger(__name__)
 
@@ -26,17 +26,25 @@ def next_delay(current: float, found_job: bool, cfg: Config) -> float:
     return min(max(current, cfg.poll_min_s) * 2, cfg.poll_max_s)
 
 
-def run_once(db: Database, cfg: Config, transcriber: Transcriber) -> bool:
+def open_database(cfg: Config):
+    """psycopg by default; `LYRIC_WORKER_DB=psql` shells out to psql (dev)."""
+    if os.environ.get("LYRIC_WORKER_DB") == "psql":
+        from .psql_db import PsqlDatabase
+
+        return PsqlDatabase(cfg.database_url, cfg.max_attempts, cfg.retry_delay_s)
+    return Database(cfg.database_url, cfg.max_attempts, cfg.retry_delay_s)
+
+
+def run_once(db, cfg: Config, transcriber, cut_key: str | None = None) -> bool:
     db.sweep_exhausted()
-    job = db.claim()
+    job = db.claim_cut(cut_key) if cut_key else db.claim()
     if job is None:
         return False
     log.info("claimed cut %s (id=%s attempt=%s)", job.cut_key, job.id, job.attempts)
     try:
         outcome = process(
             job, cfg, db, transcriber,
-            lambda: Translator(cfg.translate_repo, cfg.model_cache_dir,
-                               cfg.translate_threads),
+            lambda: make_translator(cfg),
         )  # fmt: skip
         db.finish(job.id, outcome)
         log.info("cut %s -> %s (%.2f)", job.cut_key, outcome.status,
@@ -57,16 +65,13 @@ def main_loop(cfg: Config) -> None:
     stop = threading.Event()
     for sig in (signal.SIGINT, signal.SIGTERM):
         signal.signal(sig, lambda *_: stop.set())
-    transcriber = Transcriber(
-        cfg.whisper_model, cfg.model_cache_dir, cfg.whisper_threads,
-        cfg.whisper_beam_size, cfg.whisper_vad,
-    )  # fmt: skip
+    transcriber = make_transcriber(cfg)
     delay = cfg.poll_min_s
-    db: Database | None = None
+    db = None
     while not stop.is_set():
         try:
             if db is None:
-                db = Database(cfg.database_url, cfg.max_attempts, cfg.retry_delay_s)
+                db = open_database(cfg)
             found = run_once(db, cfg, transcriber)
         except Exception:  # noqa: BLE001 - connection loss etc.; reconnect
             log.exception("worker cycle failed")
@@ -82,4 +87,13 @@ def main_loop(cfg: Config) -> None:
         else:
             time.sleep(0)
     if db is not None:
+        db.close()
+
+
+def run_single(cfg: Config, cut_key: str | None) -> bool:
+    """One-shot: process the given cut (or the next pending one) and return."""
+    db = open_database(cfg)
+    try:
+        return run_once(db, cfg, make_transcriber(cfg), cut_key)
+    finally:
         db.close()

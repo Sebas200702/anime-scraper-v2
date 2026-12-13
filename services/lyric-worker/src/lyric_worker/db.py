@@ -8,6 +8,7 @@ from .sql import (
     RELEASE_SQL,
     SELECT_AUDIO_SQL,
     SELECT_LYRICS_SQL,
+    build_claim_cut_sql,
     build_claim_sql,
     build_sweep_sql,
 )
@@ -32,6 +33,12 @@ class Database:
     def claim(self) -> Job | None:
         with self._conn.cursor() as cur:
             cur.execute(self._claim, self._params)
+            row = cur.fetchone()
+        return Job(*row) if row else None
+
+    def claim_cut(self, cut_key: str) -> Job | None:
+        with self._conn.cursor() as cur:
+            cur.execute(build_claim_cut_sql(), {"cut_key": cut_key})
             row = cur.fetchone()
         return Job(*row) if row else None
 
