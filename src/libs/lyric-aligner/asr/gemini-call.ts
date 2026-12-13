@@ -16,13 +16,28 @@ import { MAX_RETRIES, backoffMs, retryAfterMs } from './gemini-retry.js'
 
 type Env = Record<string, string | undefined>
 
-const state = { calls: 0, last: 0, cooldownUntil: 0 }
+/**
+ * Default `GEMINI_MAX_CALLS`: far above the plan of any cut (60-line chunks,
+ * each asked up to twice, times two with a fallback model: 200 calls cover
+ * songs of ~1500 lines) yet still a hard stop for runaway loops.
+ */
+export const DEFAULT_MAX_CALLS = 200
+
+const state = { calls: 0, last: 0, cooldownUntil: 0, lastError: '' }
 
 /** Reset the shared call counter, spacing and cooldown (tests). */
 export function resetGeminiState(): void {
   state.calls = 0
   state.last = 0
   state.cooldownUntil = 0
+  state.lastError = ''
+}
+
+/** Cap and requests actually issued so far by this process. */
+export function geminiCallUsage(env: Env = process.env) {
+  const cap = Number(env.GEMINI_MAX_CALLS)
+  const valid = env.GEMINI_MAX_CALLS && Number.isFinite(cap)
+  return { cap: valid ? cap : DEFAULT_MAX_CALLS, used: state.calls }
 }
 
 export interface CallGuardOptions {
@@ -48,12 +63,16 @@ export function createCallGuard(options: CallGuardOptions = {}) {
     const value = Number(env[name])
     return env[name] && Number.isFinite(value) ? value : fallback
   }
-  const maxCalls = read('GEMINI_MAX_CALLS', 200)
+  const maxCalls = geminiCallUsage(env).cap
   const intervalMs = read('GEMINI_MIN_INTERVAL_S', 8) * 1000
 
   const throttle = async (ignoreCooldown: boolean) => {
-    if (state.calls >= maxCalls)
-      throw new GeminiUnavailable('Gemini call cap reached')
+    if (state.calls >= maxCalls) {
+      const last = state.lastError ? `; last error: ${state.lastError}` : ''
+      throw new GeminiUnavailable(
+        `Gemini call cap reached (cap ${maxCalls}, ${state.calls} calls issued${last})`
+      )
+    }
     const cooldown = ignoreCooldown ? 0 : state.cooldownUntil
     // the slot is reserved before sleeping so concurrent callers queue up
     const slot = Math.max(now(), state.last + intervalMs, cooldown)
@@ -77,6 +96,7 @@ export function createCallGuard(options: CallGuardOptions = {}) {
       } catch (error) {
         const status = (error as { status?: number }).status
         const label = status ? `HTTP ${status}` : (error as Error).name
+        state.lastError = label
         if (status === 429 || status === 503) {
           const hint = retryAfterMs(error, now)
           const wait = backoffMs(attempt, hint)

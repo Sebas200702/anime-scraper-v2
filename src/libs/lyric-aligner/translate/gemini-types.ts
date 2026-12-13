@@ -13,6 +13,8 @@ export interface SongTranslator {
     targets: string[],
     info?: SongInfo
   ): Promise<Record<string, string[]>>
+  /** Call cap and requests issued by this process so far. */
+  limits?(): { cap: number; used: number }
 }
 
 /** The slice of the SDK client used here (injectable in tests). */

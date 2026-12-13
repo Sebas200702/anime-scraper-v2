@@ -57,6 +57,12 @@ async function main() {
         log: (message) => console.error(`[translate] ${message}`),
       })
       const { cutKeys: _keys, ...counts } = report
+      if (report.stoppedBy === 'unavailable') {
+        const { cap, used } = song?.limits?.() ?? {}
+        console.error(
+          `[translate] stopped: unavailable (cap ${cap}, ${used} calls issued)`
+        )
+      }
       console.log(JSON.stringify(args.dryRun ? report : { ...counts, usage }))
       return
     }

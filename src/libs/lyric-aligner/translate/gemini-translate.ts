@@ -10,7 +10,7 @@
  */
 import { createHash } from 'node:crypto'
 import { GoogleGenAI } from '@google/genai'
-import { createCallGuard } from '../asr/gemini-call.js'
+import { createCallGuard, geminiCallUsage } from '../asr/gemini-call.js'
 import { GeminiUnavailable } from '../asr/gemini-errors.js'
 import { readGeminiKey, redact } from '../asr/gemini-key.js'
 import { createChunkAsker } from './gemini-chunk.js'
@@ -54,7 +54,14 @@ export function createGeminiTranslator(
     onUsage: options.onUsage,
   })
 
+  /** Worst planned calls of one cut: chunks x (ask + re-ask) x fallback. */
+  const plannedCalls = (count: number) =>
+    Math.ceil(count / CHUNK_LINES) *
+    2 *
+    (env.GEMINI_TRANSLATE_MODEL_FALLBACK ? 2 : 1)
+
   return {
+    limits: () => geminiCallUsage(env),
     async translate(lines, src, targets, info = {}) {
       const wanted = targets.filter((target) => target !== src)
       const out: Record<string, string[]> = {}
@@ -78,6 +85,12 @@ export function createGeminiTranslator(
       if (missing.length === 0 || lines.length === 0) return out
       const key = readGeminiKey(env)
       if (!key) throw new GeminiUnavailable('no Gemini API key configured')
+      const { cap } = geminiCallUsage(env)
+      const planned = plannedCalls(lines.length)
+      if (cap < planned)
+        throw new GeminiUnavailable(
+          `Gemini call cap ${cap} is smaller than the calls planned for this cut (${planned})`
+        )
       const client = makeClient(key)
       const fresh: Record<string, string[]> = Object.fromEntries(
         missing.map((target) => [target, [] as string[]])
