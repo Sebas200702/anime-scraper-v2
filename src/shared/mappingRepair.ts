@@ -70,3 +70,15 @@ export const decideMapping = (
     sawExactCrossmap: exact !== undefined,
   }
 }
+
+/**
+ * `true` cuando la media de TVDB guardada del anime debe descartarse:
+ * - el `tvdb_id` no es confiable (`tvdbTrusted === false`), o
+ * - había un `tvdb_id` anterior y la reparación lo cambia por otro: la media
+ *   existente pertenece a la serie vieja, aunque el nuevo id sea confiable.
+ */
+export const shouldDropTvdbMedia = (
+  oldTvdb: number | null,
+  decision: Pick<MappingDecision, 'tvdbId' | 'tvdbTrusted'>
+): boolean =>
+  !decision.tvdbTrusted || (oldTvdb !== null && oldTvdb !== decision.tvdbId)
