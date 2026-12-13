@@ -16,6 +16,8 @@ export interface MusicLookup {
   /** MAL numbering; drifts from other catalogues, never match on it alone. */
   readonly sequence?: number
   readonly artists: readonly string[]
+  /** Catalogue duration (`music.duration`, seconds) in ms, when known. */
+  readonly durationMs?: number
 }
 
 export interface NormalizedMusicSource {

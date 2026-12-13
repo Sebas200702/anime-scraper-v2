@@ -1,21 +1,19 @@
 import { createProviderFetch } from '../video-providers/provider-proxy.js'
-import {
-  type PreviewHit,
-  pickBestPreview,
-  previewSearchTerm,
-} from './preview-match.js'
+import type { PreviewHit } from './preview-match.js'
+import { type PreviewSearchSource, searchPreviews } from './preview-search.js'
 import type { MusicPreview, MusicPreviewProvider } from './preview-types.js'
 import type { MusicLookup } from './types.js'
 
 const SEARCH_URL = 'https://itunes.apple.com/search'
-const REQUEST_TIMEOUT_MS = 8_000
 
 type Json = Record<string, unknown>
 const asString = (value: unknown): string | undefined =>
   typeof value === 'string' && value !== '' ? value : undefined
 
 /** iTunes Search API (keyless). */
-export class ItunesPreviewProvider implements MusicPreviewProvider {
+export class ItunesPreviewProvider
+  implements MusicPreviewProvider, PreviewSearchSource
+{
   readonly id = 'itunes'
   private readonly fetchFn: typeof fetch
 
@@ -23,15 +21,17 @@ export class ItunesPreviewProvider implements MusicPreviewProvider {
     this.fetchFn = options.fetch ?? createProviderFetch()
   }
 
-  async resolvePreview(lookup: MusicLookup): Promise<MusicPreview[]> {
+  resolvePreview(lookup: MusicLookup): Promise<MusicPreview[]> {
+    return searchPreviews(this, lookup)
+  }
+
+  async search(term: string, signal: AbortSignal): Promise<PreviewHit[]> {
     const url = new URL(SEARCH_URL)
-    url.searchParams.set('term', previewSearchTerm(lookup))
+    url.searchParams.set('term', term)
     url.searchParams.set('media', 'music')
     url.searchParams.set('entity', 'song')
     url.searchParams.set('limit', '10')
-    const res = await this.fetchFn(url, {
-      signal: AbortSignal.timeout(REQUEST_TIMEOUT_MS),
-    })
+    const res = await this.fetchFn(url, { signal })
     if (!res.ok) throw new Error(`itunes search answered ${res.status}`)
     const body = (await res.json()) as { results?: unknown }
     const hits: PreviewHit[] = []
@@ -52,6 +52,6 @@ export class ItunesPreviewProvider implements MusicPreviewProvider {
           : {}),
       })
     }
-    return pickBestPreview(this.id, lookup, hits)
+    return hits
   }
 }
