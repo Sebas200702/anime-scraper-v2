@@ -4,14 +4,18 @@
  * (Interactions API, model `gemini-3.5-transcribe`, word timestamps).
  *
  * The audio goes bare and inline (custom vocabulary disables word
- * timestamps per the docs). 429/5xx/network errors retry with backoff (max 3
- * retries); a per-process call cap and a minimum interval protect the quota.
+ * timestamps per the docs). Calls go through the shared guard
+ * (`gemini-call.ts`): 429/503 back off and end in `GeminiRateLimitError`.
  */
 import { GoogleGenAI } from '@google/genai'
 import type { Transcriber } from '../types.js'
 import { createCallGuard } from './gemini-call.js'
 import { encodeAudio } from './gemini-encode.js'
-import { GeminiError, GeminiUnavailable } from './gemini-errors.js'
+import {
+  GeminiError,
+  GeminiRateLimitError,
+  GeminiUnavailable,
+} from './gemini-errors.js'
 import { readGeminiKey, redact } from './gemini-key.js'
 import { parseGeminiWords, usageTokens } from './gemini-parse.js'
 
@@ -85,10 +89,18 @@ export function createGemini(options: GeminiOptions = {}): Transcriber {
         return words
       } catch (error) {
         if (error instanceof GeminiUnavailable) throw error
+        if (error instanceof GeminiRateLimitError) {
+          error.message = redact(error.message, key)
+          throw error
+        }
         const status = error instanceof GeminiError ? error.status : undefined
         throw new GeminiError(redact((error as Error).message, key), status)
       }
     },
   }
 }
-export { GeminiError, GeminiUnavailable } from './gemini-errors.js'
+export {
+  GeminiError,
+  GeminiRateLimitError,
+  GeminiUnavailable,
+} from './gemini-errors.js'

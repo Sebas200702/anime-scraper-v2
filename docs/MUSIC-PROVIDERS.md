@@ -137,10 +137,51 @@ one process at a time through a lock file) first, then Gemini
 (`@google/genai`, model `gemini-3.5-transcribe`, word timestamps) when whisper
 fails, explains under 60% of its words or the result would be `plain`. The key
 comes from `GEMINI_API_KEY` or the file `GEMINI_API_KEY_FILE` (default
-`~/.config/anidev/gemini-api-key`) and is never logged; `GEMINI_MAX_CALLS`
-(200 per run) and `GEMINI_MIN_INTERVAL_S` (4) cap usage. Machine translation
-uses a LibreTranslate-compatible server at `LYRICS_TRANSLATION_URL` (default
-`http://127.0.0.1:5000`). Database: `LYRICS_DATABASE_URL` or `DATABASE_URL`.
+`~/.config/anidev/gemini-api-key`) and is never logged. Database:
+`LYRICS_DATABASE_URL` or `DATABASE_URL`.
+
+#### Gemini call guard (transcription and translation share it)
+
+One guard (`asr/gemini-call.ts`) serves every Gemini request of a run:
+`GEMINI_MAX_CALLS` (200) and `GEMINI_MIN_INTERVAL_S` (default 8) apply to
+ASR and translation together, and one cooldown clock covers both: when any
+call gets HTTP 429/503, all callers wait. A rate limit retries after the
+server's `Retry-After` (or `retryDelay` in the body) and otherwise after 30 s,
+60 s and 120 s (max 3 retries), then fails with the typed
+`GeminiRateLimitError` (never swallowed: the translate CLI and
+`--missing` stop on it). A 429 loop means WAIT: it is a quota, not a bug;
+Google resets the daily quota at midnight Pacific time. Do not rerun in a
+loop, check the quota first.
+
+#### Translation (Gemini first, no silent fallback)
+
+Translations use `GEMINI_TRANSLATE_MODEL` (default `gemini-3.8-flash`); set
+`GEMINI_TRANSLATE_MODEL_FALLBACK` (unset = none) to try a second model once
+when the primary is rate limited (it ignores the shared cooldown, since quotas
+are per model). When Gemini translation fails, the lines keep NO `es`/`en`
+(LibreTranslate no longer fills in silently). `--allow-fallback` on
+`lyrics:align` or `LYRICS_TRANSLATE_FALLBACK=libretranslate` re-enables it
+(server at `LYRICS_TRANSLATION_URL`, default `http://127.0.0.1:5000`); that
+output is NOT marked in the cut JSON (an unknown field would reach the API
+through `cleanAlignedLines`' spread in anidev), so use it only knowingly.
+
+A translation is stored only when it is real: not empty and, for a source in
+another language, not equal to the source (case and punctuation ignored;
+single words, interjections such as "la la la" and non-letter lines are
+exempt). Cached entries failing the check are ignored, and a chunk with such
+lines is asked once more before they are left absent. Romaji Japanese is
+detected as `ja-romaji` (so both `es` and `en` are requested) and Spanish as
+`es`.
+
+Repair stored cuts (aligned or plain, absent or invalid `es`/`en`):
+
+```bash
+bun run lyrics:translate --missing --dry-run          # counts + cut keys only
+bun run lyrics:translate --missing --limit 10         # one Gemini call per cut
+```
+
+It stops at the first `GeminiRateLimitError` and prints counts (`repaired`,
+`stillMissing`, `failed`, `stoppedBy`).
 
 ### Official line first (gap fill)
 

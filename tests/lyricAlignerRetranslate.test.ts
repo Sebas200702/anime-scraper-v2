@@ -61,7 +61,13 @@ describe('retranslate', () => {
   test('CLI arguments', () => {
     expect(
       parseArgs(['--cut', 'version:1', '--langs=es', '--force', '--dry-run'])
-    ).toEqual({ cut: 'version:1', langs: ['es'], force: true, dryRun: true })
+    ).toEqual({
+      cut: 'version:1',
+      langs: ['es'],
+      force: true,
+      dryRun: true,
+      missing: false,
+    })
     expect(() => parseArgs([])).toThrow('usage')
   })
 })

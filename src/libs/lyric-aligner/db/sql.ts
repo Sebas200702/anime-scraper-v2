@@ -83,3 +83,10 @@ WHERE music_id = $1 AND status = 'aligned' AND lines IS NOT NULL ORDER BY id`
 export const UPDATE_CUT_LINES_SQL = `
 UPDATE music_lyric_cut SET lines = $2::jsonb, updated_at = now()
 WHERE id = $1`
+
+/** Aligned and plain cuts with stored lines (translation repair scan). */
+export const SELECT_REPAIRABLE_CUTS_SQL = `
+SELECT id, music_id AS "musicId", cut_key AS "cutKey", status, attempts,
+       confidence, lines
+FROM music_lyric_cut
+WHERE status IN ('aligned', 'plain') AND lines IS NOT NULL ORDER BY id`

@@ -24,7 +24,7 @@ export async function translateSong(
   indices: number[],
   input: RetranslateInput
 ): Promise<ByIndex> {
-  const failures: string[] = []
+  const failures: Error[] = []
   const out = await translateIndices(
     indices,
     input.texts,
@@ -33,11 +33,10 @@ export async function translateSong(
     input.lang,
     input.targets,
     null,
-    { song: input.song, info: input.info, warn: (m) => failures.push(m) }
+    { song: input.song, info: input.info, onError: (e) => failures.push(e) }
   ) // prettier-ignore
   const wanted = input.targets.filter((t) => t !== input.lang)
-  if (failures[0] && wanted.some((t) => !out[t]?.size))
-    throw new Error(failures[0])
+  if (failures[0] && wanted.some((t) => !out[t]?.size)) throw failures[0]
   return out
 }
 

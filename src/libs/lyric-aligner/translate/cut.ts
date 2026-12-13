@@ -7,6 +7,7 @@
 import { parseLrc } from '../lrc.js'
 import type { LrcLine, LyricsRecord, Translator } from '../types.js'
 import type { SongInfo, SongTranslator } from './gemini-translate.js'
+import { isValidTranslation } from './valid.js'
 
 /** `zh` (Han, no kana), `en` (plain ascii) or null when unclear. */
 export function scriptLang(text: string): 'zh' | 'en' | null {
@@ -67,9 +68,15 @@ export interface SongOptions {
   song?: SongTranslator | null
   info?: SongInfo
   warn?: (message: string) => void
+  /** Receives the typed Gemini error (e.g. `GeminiRateLimitError`). */
+  onError?: (error: Error) => void
 }
 
-/** `{ target or 'translation': {sourceIndex: text} }` for unique `indices`. */
+/**
+ * `{ target or 'translation': {sourceIndex: text} }` for unique `indices`;
+ * empty or source-equal translations stay absent. Pass `translator` (machine
+ * fallback) only with no `song` or when the fallback was explicitly allowed.
+ */
 export async function translateIndices(
   indices: number[],
   texts: string[],
@@ -91,6 +98,7 @@ export async function translateIndices(
     for (const i of unique) {
       if (
         target === 'en' &&
+        lang !== 'ja-romaji' &&
         !result.has(i) &&
         scriptLang(texts[i] as string) === 'en'
       ) {
@@ -104,19 +112,17 @@ export async function translateIndices(
   const needed = wanted.filter((target) => missing(target).length > 0)
   if (needed.length > 0 && options.song) {
     try {
-      const whole = await options.song.translate(
-        texts,
-        lang,
-        needed,
-        options.info
-      )
+      const { song, info } = options
+      const whole = await song.translate(texts, lang, needed, info)
       for (const target of needed) {
         for (const i of missing(target)) {
-          const text = whole[target]?.[i]
-          if (text) results.get(target)?.set(i, text)
+          const text = whole[target]?.[i] ?? ''
+          if (isValidTranslation(texts[i] as string, text, target, lang))
+            results.get(target)?.set(i, text)
         }
       }
     } catch (error) {
+      options.onError?.(error as Error)
       options.warn?.(`Gemini translation failed: ${(error as Error).message}`)
     }
   }
@@ -129,7 +135,11 @@ export async function translateIndices(
         lang,
         target
       )
-      todo.forEach((i, n) => result.set(i, done[n] as string))
+      todo.forEach((i, n) => {
+        const text = done[n] as string
+        if (isValidTranslation(texts[i] as string, text, target, lang))
+          result.set(i, text)
+      })
     }
     out[target] = result
   }

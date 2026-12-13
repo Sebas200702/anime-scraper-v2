@@ -14,6 +14,7 @@ import {
   SELECT_CUTS_OF_MUSIC_SQL,
   SELECT_CUT_SQL,
   SELECT_LYRICS_SQL,
+  SELECT_REPAIRABLE_CUTS_SQL,
   SWEEP_SQL,
   UPDATE_CUT_LINES_SQL,
 } from './sql.js'
@@ -32,6 +33,8 @@ export interface Store {
   lyrics(musicId: number): Promise<LyricsRecord | null>
   audioUrl(versionId: number, musicId: number): Promise<string | null>
   cutsOfMusic(musicId: number): Promise<CutRow[]>
+  /** Aligned and plain cuts with lines (for `lyrics:translate --missing`). */
+  repairableCuts(): Promise<CutRow[]>
   saveCutLines(id: number, lines: OutputLine[]): Promise<void>
   finish(id: number, outcome: Outcome): Promise<void>
   release(id: number, status: string, error: string): Promise<void>
@@ -69,6 +72,10 @@ export function createStore(
     },
     async cutsOfMusic(musicId) {
       const { rows } = await pool.query(SELECT_CUTS_OF_MUSIC_SQL, [musicId])
+      return rows as CutRow[]
+    },
+    async repairableCuts() {
+      const { rows } = await pool.query(SELECT_REPAIRABLE_CUTS_SQL)
       return rows as CutRow[]
     },
     async saveCutLines(id, lines) {

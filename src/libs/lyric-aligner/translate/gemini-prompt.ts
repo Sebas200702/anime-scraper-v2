@@ -11,6 +11,7 @@ export interface SongInfo {
 
 const NAMES: Record<string, string> = {
   ja: 'Japanese',
+  'ja-romaji': 'Japanese written in romaji (Latin letters)',
   ko: 'Korean',
   zh: 'Chinese',
   en: 'English',

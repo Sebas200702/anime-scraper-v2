@@ -35,8 +35,25 @@ export function makeEngines(
   return choice === 'auto' && hasKey ? [local, createGemini(gemini)] : [local]
 }
 
-/** Cached LibreTranslate-compatible translator at `LYRICS_TRANSLATION_URL`. */
-export function makeTranslator(config: AlignerConfig): Translator {
+/** True when the LibreTranslate fallback was explicitly enabled. */
+export function fallbackAllowed(
+  env: Record<string, string | undefined> = process.env,
+  flag = false
+): boolean {
+  return flag || env.LYRICS_TRANSLATE_FALLBACK === 'libretranslate'
+}
+
+/**
+ * Cached LibreTranslate-compatible translator at `LYRICS_TRANSLATION_URL`.
+ * With a Gemini song translator it is NOT returned (null) unless the
+ * fallback was explicitly allowed: a failed Gemini translation stays absent
+ * instead of being replaced by poor machine output.
+ */
+export function makeTranslator(
+  config: AlignerConfig,
+  options: { hasSong?: boolean; allowFallback?: boolean } = {}
+): Translator | null {
+  if (options.hasSong && !options.allowFallback) return null
   return createCachedTranslator(
     createHttpTranslator(config.translateUrl, config.translateApiKey),
     config.translateCache || undefined

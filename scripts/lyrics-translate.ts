@@ -1,50 +1,33 @@
+import { makeSongTranslator } from '../src/libs/lyric-aligner/asr/select.js'
+import { loadConfig } from '../src/libs/lyric-aligner/config.js'
+import { createStore } from '../src/libs/lyric-aligner/db/store.js'
+import { detectLanguage, sourceLines } from '../src/libs/lyric-aligner/lrc.js'
+import { repairMissing } from '../src/libs/lyric-aligner/translate/missing.js'
+import {
+  patchLines,
+  translateSong,
+} from '../src/libs/lyric-aligner/translate/retranslate.js'
 /**
  * Gemini lyric translation CLI (TypeScript, Bun).
  *
  *   bun run lyrics:translate --cut version:15105 [--langs es,en] [--force]
  *   bun run lyrics:translate --music 6055 [--langs es,en] [--force]
+ *   bun run lyrics:translate --missing [--limit N] [--dry-run]
  *   ... --dry-run      (print a quality sample, write nothing)
+ *
+ * `--missing` repairs every aligned/plain cut whose `es`/`en` are absent or
+ * not real translations (equal to the source): one request per cut through
+ * the shared Gemini guard, stopping on the first rate limit. With `--dry-run`
+ * it prints only counts and cut keys.
  *
  * Translates the WHOLE song in one request and stores `es`/`en` on the cut
  * lines (by `sourceIndex`); `--music` patches every aligned cut of the track
  *. Without `--force` existing
  * translations are kept and only missing ones are filled.
  */
-import { makeSongTranslator } from '../src/libs/lyric-aligner/asr/select.js'
-import { loadConfig } from '../src/libs/lyric-aligner/config.js'
-import { createStore } from '../src/libs/lyric-aligner/db/store.js'
-import { detectLanguage, sourceLines } from '../src/libs/lyric-aligner/lrc.js'
-import {
-  patchLines,
-  translateSong,
-} from '../src/libs/lyric-aligner/translate/retranslate.js'
+import { parseArgs } from './lyrics-translate-args.js'
 
-export interface CliArgs {
-  cut?: string
-  music?: number
-  langs?: string[]
-  force: boolean
-  dryRun: boolean
-}
-
-/** Parse argv (`--flag value` or `--flag=value`). */
-export function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = { force: false, dryRun: false }
-  for (let i = 0; i < argv.length; i++) {
-    const [flag = '', inline] = (argv[i] ?? '').split('=')
-    const value = () => inline ?? argv[++i]
-    if (flag === '--cut') args.cut = value()
-    else if (flag === '--music') args.music = Number(value())
-    else if (flag === '--langs')
-      args.langs = (value() ?? '').split(',').filter(Boolean)
-    else if (flag === '--force') args.force = true
-    else if (flag === '--dry-run') args.dryRun = true
-    else throw new Error(`unknown argument: ${flag}`)
-  }
-  if (!args.cut && !args.music)
-    throw new Error('usage: lyrics:translate --music <id> | --cut version:<id>')
-  return args
-}
+export { type CliArgs, parseArgs } from './lyrics-translate-args.js'
 
 const words = (text = '') => text.split(/\s+/).slice(0, 8).join(' ')
 
@@ -59,17 +42,31 @@ async function main() {
       usage.calls++
     },
   })
-  if (!song)
+  if (!song && !(args.missing && args.dryRun))
     throw new Error('no Gemini API key (or LYRICS_TRANSLATE_ENGINE=libre)')
   const store = createStore(config.databaseUrl, config)
   const t0 = Date.now()
   try {
+    if (args.missing) {
+      const report = await repairMissing({
+        store,
+        song,
+        targets: args.langs ?? config.translateLangs,
+        limit: args.limit,
+        dryRun: args.dryRun,
+        log: (message) => console.error(`[translate] ${message}`),
+      })
+      const { cutKeys: _keys, ...counts } = report
+      console.log(JSON.stringify(args.dryRun ? report : { ...counts, usage }))
+      return
+    }
     const cut = args.cut ? await store.getCut(args.cut) : null
     const musicId = cut?.musicId ?? args.music
     if (args.cut && !cut) throw new Error(`no such cut: ${args.cut}`)
     if (!musicId) throw new Error('no music id')
     const lyrics = await store.lyrics(musicId)
     if (!lyrics) throw new Error('no lyrics stored for this track')
+    if (!song) throw new Error('no Gemini API key')
     const { texts, times } = sourceLines(lyrics)
     const lang = detectLanguage(texts)
     const targets = args.langs ?? config.translateLangs

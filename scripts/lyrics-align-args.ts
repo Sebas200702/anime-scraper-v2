@@ -18,6 +18,7 @@ export interface CliArgs {
   transcriptLyrics?: TranscriptLyricsMode
   transcriptOut?: string
   transcriptIn?: string
+  allowFallback: boolean
 }
 
 /** Parse argv (`--flag` or `--flag value` / `--flag=value`). */
@@ -27,6 +28,7 @@ export function parseArgs(argv: string[]): CliArgs {
     watch: false,
     force: false,
     ifBetter: false,
+    allowFallback: false,
   }
   for (let i = 0; i < argv.length; i++) {
     const [flag = '', inline] = (argv[i] ?? '').split('=')
@@ -45,6 +47,7 @@ export function parseArgs(argv: string[]): CliArgs {
     else if (flag === '--watch') args.watch = true
     else if (flag === '--force') args.force = true
     else if (flag === '--if-better') args.ifBetter = true
+    else if (flag === '--allow-fallback') args.allowFallback = true
     else throw new Error(`unknown argument: ${flag}`)
   }
   return args

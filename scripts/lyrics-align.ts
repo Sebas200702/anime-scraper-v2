@@ -14,7 +14,10 @@
  * auto|never|always` (build lines from the transcript when the lyrics do not
  * match the audio; default auto), `--transcript-out <file>` (save the ASR
  * words) and `--transcript-in <file>` (replay them, no ASR call). Without `--force`/`--if-better`
- * a finished row is never touched (dry run + comparison).
+ * a finished row is never touched (dry run + comparison). A failed Gemini
+ * translation leaves es/en absent (repair with `lyrics:translate --missing`);
+ * `--allow-fallback` (or `LYRICS_TRANSLATE_FALLBACK=libretranslate`) lets
+ * LibreTranslate fill in instead.
  */
 import { writeFileSync } from 'node:fs'
 import {
@@ -22,6 +25,7 @@ import {
   readTranscript,
 } from '../src/libs/lyric-aligner/asr/replay.js'
 import {
+  fallbackAllowed,
   makeEngines,
   makeSongTranslator,
   makeTranslator,
@@ -48,6 +52,8 @@ async function main() {
     max: config.dailyMax,
   })
   const store = createStore(config.databaseUrl, config)
+  const songTranslator = makeSongTranslator()
+  const allowFallback = fallbackAllowed(process.env, args.allowFallback)
   const deps = {
     config,
     store,
@@ -58,8 +64,11 @@ async function main() {
       : makeEngines(config, args.engine ?? config.engine, {
           onUsage: (u) => usage.push(u),
         }),
-    translator: makeTranslator(config),
-    songTranslator: makeSongTranslator(),
+    translator: makeTranslator(config, {
+      hasSong: songTranslator !== null,
+      allowFallback,
+    }),
+    songTranslator,
   } // prettier-ignore
   try {
     if (args.cut) {

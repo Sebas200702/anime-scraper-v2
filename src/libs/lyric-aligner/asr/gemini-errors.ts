@@ -14,3 +14,19 @@ export class GeminiError extends Error {
     super(message)
   }
 }
+
+/**
+ * Quota exhausted: HTTP 429/503 still failing after the guard's retries.
+ * Callers must stop spending calls (the daily quota resets at midnight
+ * Pacific time); `retryAfterMs` is the last server hint, when any.
+ */
+export class GeminiRateLimitError extends GeminiError {
+  constructor(
+    message: string,
+    status?: number,
+    readonly retryAfterMs?: number
+  ) {
+    super(message, status)
+    this.name = 'GeminiRateLimitError'
+  }
+}

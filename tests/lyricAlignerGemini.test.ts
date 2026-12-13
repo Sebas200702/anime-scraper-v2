@@ -1,6 +1,7 @@
 import { beforeEach, describe, expect, test } from 'bun:test'
 import {
   GeminiError,
+  GeminiRateLimitError,
   resetGeminiState,
 } from '../src/libs/lyric-aligner/asr/gemini.js'
 import {
@@ -40,18 +41,18 @@ describe('gemini backend (mocked SDK)', () => {
     const h = harness((n) => (n === 0 ? new ApiError(429) : RESPONSE))
     expect(await h.transcriber.transcribe('a.wav', '', '')).toHaveLength(2)
     expect(h.calls()).toBe(2)
-    expect(h.sleeps).toEqual([2000])
+    expect(h.sleeps).toEqual([30_000])
   })
 
-  test('5xx exhausts after four attempts with a redacted error', async () => {
+  test('503 exhausts after four attempts as a typed, redacted rate-limit error', async () => {
     const h = harness(() => new ApiError(503, `down ${KEY}`))
     const error = await h.transcriber
       .transcribe('a.wav', '', '')
       .catch((e: Error) => e)
-    expect(error).toBeInstanceOf(GeminiError)
+    expect(error).toBeInstanceOf(GeminiRateLimitError)
     expect((error as GeminiError).status).toBe(503)
     expect(h.calls()).toBe(4)
-    expect(h.sleeps).toEqual([2000, 4000, 8000])
+    expect(h.sleeps).toEqual([30_000, 60_000, 120_000])
     expect((error as Error).message).not.toContain(KEY)
   })
 

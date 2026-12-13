@@ -1,6 +1,6 @@
 /**
  * @module lyric-aligner/lrc
- * LRC / plain lyric parsing, `cut_key` parsing, language detection and
+ * LRC / plain lyric parsing, `cut_key` parsing, language detection (re-export) and
  * the status decision (all pure).
  */
 import type { CutStatus, LrcLine } from './types.js'
@@ -55,20 +55,7 @@ export function parseCutKey(cutKey: string): { versionId: number } | null {
   return match?.[1] ? { versionId: Number(match[1]) } : null
 }
 
-/** `ja` (default), `ko` or `en` from the dominant script. */
-export function detectLanguage(lines: string[]): 'ja' | 'ko' | 'en' {
-  let kana = 0
-  let hangul = 0
-  let latin = 0
-  for (const char of lines.join('')) {
-    if (/[぀-ヿ㐀-鿿]/.test(char)) kana++
-    else if (/[가-힯ᄀ-ᇿ]/.test(char)) hangul++
-    else if (/\p{Script=Latin}/u.test(char)) latin++
-  }
-  if (hangul > kana && hangul >= latin) return 'ko'
-  if (latin > kana * 2 && latin > hangul) return 'en'
-  return 'ja'
-}
+export { detectLanguage } from './language.js'
 
 /** `aligned` only when confident and enough lines were placed. */
 export function decideStatus(

@@ -3,26 +3,25 @@
  * Whole-song translation with Gemini (`generateContent`, structured JSON
  * output). The model sees the song as one text (chunks of at most 60 lines),
  * so choruses and context stay consistent. Calls go through the shared quota
- * guard (`GEMINI_MAX_CALLS`, `GEMINI_MIN_INTERVAL_S`); results are cached by
- * (model, language pair, source lines).
+ * guard of `asr/gemini-call.ts`; results are cached by (model, language pair,
+ * source lines) and only when every line is a real translation.
+ * `GEMINI_TRANSLATE_MODEL_FALLBACK` is tried once when the primary model is
+ * rate limited.
  */
 import { createHash } from 'node:crypto'
 import { GoogleGenAI } from '@google/genai'
 import { createCallGuard } from '../asr/gemini-call.js'
 import { GeminiUnavailable } from '../asr/gemini-errors.js'
 import { readGeminiKey, redact } from '../asr/gemini-key.js'
-import { type SongInfo, buildPrompt, responseSchema } from './gemini-prompt.js'
+import { createChunkAsker } from './gemini-chunk.js'
+import type { SongInfo } from './gemini-prompt.js'
 import type {
-  Answer,
   GeminiTranslateOptions,
   ModelsClient,
   SongTranslator,
 } from './gemini-types.js'
-import {
-  TranslationInvalid,
-  consistent,
-  parseAnswer,
-} from './gemini-validate.js'
+import { consistent } from './gemini-validate.js'
+import { isValidTranslation } from './valid.js'
 
 export const DEFAULT_TRANSLATE_MODEL = 'gemini-3.8-flash'
 export const CHUNK_LINES = 60
@@ -47,42 +46,13 @@ export function createGeminiTranslator(
     options.client ??
     ((apiKey: string) => new GoogleGenAI({ apiKey }) as unknown as ModelsClient)
 
-  const askChunk = async (
-    client: ModelsClient,
-    lines: string[],
-    first: number,
-    src: string,
-    targets: string[],
-    info: SongInfo
-  ) => {
-    let problem: string | undefined
-    for (let attempt = 0; ; attempt++) {
-      const answer = (await guarded(() =>
-        client.models.generateContent({
-          model,
-          contents: buildPrompt(lines, first, src, targets, info, problem),
-          config: {
-            temperature: 0.3,
-            ...thinking,
-            responseMimeType: 'application/json',
-            responseSchema: responseSchema(targets),
-          },
-        })
-      )) as Answer
-      const usage = answer.usageMetadata
-      options.onUsage?.({
-        prompt: usage?.promptTokenCount ?? 0,
-        output: usage?.candidatesTokenCount ?? 0,
-      })
-      try {
-        return parseAnswer(answer.text, lines, first, targets)
-      } catch (error) {
-        if (!(error instanceof TranslationInvalid)) throw error
-        problem = error.message
-        if (attempt === 1) throw error
-      }
-    }
-  }
+  const askChunk = createChunkAsker({
+    guarded,
+    model,
+    fallbackModel: env.GEMINI_TRANSLATE_MODEL_FALLBACK || undefined,
+    thinking,
+    onUsage: options.onUsage,
+  })
 
   return {
     async translate(lines, src, targets, info = {}) {
@@ -96,7 +66,13 @@ export function createGeminiTranslator(
       for (const target of wanted) {
         const hit = options.cache?.get(keyOf(target))
         const parsed = hit ? (JSON.parse(hit) as string[]) : null
-        if (parsed?.length === lines.length) out[target] = parsed
+        // a cached copy that is not a real translation is never reused
+        const usable =
+          parsed?.length === lines.length &&
+          lines.every((line, n) =>
+            isValidTranslation(line, parsed[n], target, src)
+          )
+        if (usable) out[target] = parsed as string[]
         else missing.push(target)
       }
       if (missing.length === 0 || lines.length === 0) return out
@@ -124,9 +100,14 @@ export function createGeminiTranslator(
         throw error
       }
       for (const target of missing) {
-        const texts = consistent(lines, fresh[target] ?? [])
+        const raw = consistent(lines, fresh[target] ?? [])
+        // untranslated lines stay empty (absent) and are not cached
+        const texts = raw.map((text, n) =>
+          isValidTranslation(lines[n] as string, text, target, src) ? text : ''
+        )
         out[target] = texts
-        options.cache?.set(keyOf(target), JSON.stringify(texts))
+        if (texts.every((text, n) => text === raw[n]))
+          options.cache?.set(keyOf(target), JSON.stringify(texts))
       }
       return out
     },
