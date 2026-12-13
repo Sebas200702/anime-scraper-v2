@@ -467,3 +467,42 @@ describe('type-level sanity of staging rows', () => {
     expect(rows.length).toBeGreaterThan(0)
   })
 })
+
+describe('thumbnails: provider storyboard VTT rides along with each source', () => {
+  const watch = parseMiruroWatch(fixtureHtml, 'sub')
+  const built = buildMiruroEpisodeRows(
+    watch,
+    TOKEN,
+    new Date('2026-12-08T12:00:00Z')
+  )
+  const providerRow = (provider: string) =>
+    built.rows.find((row) => row.provider === provider)
+
+  test('sun carries its VTT url (disguised as .jpeg) with the stream headers', () => {
+    expect(providerRow('sun')?.thumbnails).toEqual({
+      url: 'https://echomeadow.glowmoon.top/a/4c89cef110f7a05f751fb2197713b1c8602d83d507b38213a7da1c36a6550142a.jpeg',
+      headers: {
+        Origin: 'https://ultracloud.cc',
+        Referer: 'https://ultracloud.cc/',
+      },
+    })
+  })
+
+  test('hop and knob carry their own VTT urls', () => {
+    expect(providerRow('hop')?.thumbnails?.url).toBe(
+      'https://subst.krussdomi.com/6ab00947497b412314ba48a6/preview-ZNAN2.vtt'
+    )
+    expect(providerRow('knob')?.thumbnails?.url).toBe(
+      'https://spr-cdn.winghoster.site/sprites/one-piece/1179/sprite.vtt'
+    )
+  })
+
+  test('non-https or malformed values are dropped', () => {
+    const html = String.raw`[{episodeNumber:42,tracks:[{track:'ssub',providers:[{provider:'sun',skipTimes:[],servers:[{server:'s-1',headers:{Referer:'https://r.example/'},embed:null,streams:[{url:'https://stream.example/m/tok-1.m3u8',format:'hls',quality:null,resolution:null,codec:null,embed:null}]}],subtitles:[],thumbnails:{vtt:'http://t.example/a.vtt',sprite:null},downloads:[]}]}],config:{},providerOrder:['sun']}]`
+    const parsed = parseMiruroWatch(
+      `<script>__sveltekit_jjd15k.resolve(5, () => ${html})</script>`,
+      'sub'
+    )
+    expect(parsed.providers[0]?.thumbnailsUrl).toBeNull()
+  })
+})
