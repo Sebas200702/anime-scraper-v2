@@ -166,6 +166,7 @@ export class MangaProviderRegistry {
     const pending = new Set(eligible.map(({ id }) => id))
     const contributing = new Map<string, number>()
     const promotedKeys = new Set<string>()
+    const promotedLanguages = new Set<string>()
     let persistError: unknown
     let hasPersistError = false
     let signaled = false
@@ -178,6 +179,7 @@ export class MangaProviderRegistry {
         .map(([id]) => id),
       complete: pending.size === 0,
       pendingProviders: [...pending],
+      languages: [...promotedLanguages].sort(),
     })
 
     const gather = async (
@@ -237,6 +239,7 @@ export class MangaProviderRegistry {
       if (!persisted) return
       for (const { language, number } of chapters) {
         promotedKeys.add(`${language}\0${number}`)
+        promotedLanguages.add(language)
       }
       contributing.set(provider.id, index)
       logProvider('info', 'provider_done', {

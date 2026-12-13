@@ -40,6 +40,11 @@ export interface NormalizedVideoSource {
   readonly audioLanguage: string | null
   /** Burned-in subtitle language (hardsub), same canonical form; null if none. */
   readonly hardsubLanguage: string | null
+  /** Provider storyboard (WebVTT with sprite cues); omitted when absent. */
+  readonly thumbnails?: {
+    readonly url: string
+    readonly headers?: Readonly<Record<string, string>>
+  }
 }
 
 export interface NormalizedSubtitleTrack {

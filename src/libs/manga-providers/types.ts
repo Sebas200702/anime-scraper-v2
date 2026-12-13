@@ -18,6 +18,8 @@ export interface MangaLookup {
 export interface MangaSeriesRef {
   readonly ref: string
   readonly title: string
+  /** Canonical languages the source lists for the series (optional hint). */
+  readonly availableLanguages?: readonly string[]
 }
 
 /** One chapter as a provider reports it, before normalization. */
@@ -84,6 +86,8 @@ export interface MangaResolveResult {
   readonly providers: readonly string[]
   readonly complete: boolean
   readonly pendingProviders: readonly string[]
+  /** Canonical languages that have at least one promoted chapter (additive). */
+  readonly languages?: readonly string[]
 }
 
 export interface MangaResolveHandle {

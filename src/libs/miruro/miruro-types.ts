@@ -21,8 +21,16 @@ export interface MiruroEpisodeInsert {
   readonly quality?: string | null
   readonly headers?: Record<string, string> | null
   readonly sealedSrc: string
+  /** Provider storyboard (WebVTT + sprite), absent when the provider has none. */
+  readonly thumbnails?: MiruroThumbnails
   readonly priority?: number
   readonly fetchedAt?: Date
+}
+
+/** Storyboard reference: absolute VTT url plus the headers its fetch needs. */
+export interface MiruroThumbnails {
+  readonly url: string
+  readonly headers?: Record<string, string>
 }
 
 /** A {@link MiruroEpisodeInsert} with every default applied and a synthetic
@@ -39,6 +47,7 @@ export interface MiruroEpisodeRow {
   readonly quality: string | null
   readonly headers: Record<string, string> | null
   readonly sealedSrc: string
+  readonly thumbnails?: MiruroThumbnails
   readonly priority: number
   readonly fetchedAt: Date
 }
@@ -162,6 +171,8 @@ export interface MiruroWatchProvider {
   readonly position: number
   readonly servers: readonly MiruroWatchServer[]
   readonly subtitles: readonly MiruroWatchSubtitle[]
+  /** https VTT url of the provider storyboard, null when absent or invalid. */
+  readonly thumbnailsUrl: string | null
 }
 
 /** Subtitle track of a watch SSR provider (format `vtt`, upstream file

@@ -1,7 +1,7 @@
 import { describe, expect, test } from 'bun:test'
 import {
-  MangaProviderRegistry,
   type MangaContextResult,
+  MangaProviderRegistry,
   type MangaStore,
 } from '../src/libs/manga-providers/registry.js'
 import type {
@@ -147,6 +147,7 @@ describe('MangaProviderRegistry.startResolve', () => {
       providers: ['mangadex', 'weebcentral'],
       complete: true,
       pendingProviders: [],
+      languages: ['en'],
     })
     expect(persisted).toHaveLength(2)
     const first = persisted.find(

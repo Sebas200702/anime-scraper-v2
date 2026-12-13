@@ -1,0 +1,1 @@
+{"data": {"_id": "694b5bf53259d7d2871b5650", "images": [{"order": 2, "default_url": "https://static.example.test/up/chap/b/full.webp"}, {"order": 1, "default_url": "https://static.example.test/up/chap/a/full.webp"}, {"order": 3, "default_url": "http://insecure.test/x.webp"}]}}

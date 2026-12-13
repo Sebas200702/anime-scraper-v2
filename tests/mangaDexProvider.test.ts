@@ -22,7 +22,7 @@ describe('MangaDexProvider.search', () => {
     const { fetchImpl, calls } = createMockFetch([searchRoute])
     const provider = new MangaDexProvider({ fetchImpl })
     const series = await provider.search({ ...lookup, titles: ['Whatever'] })
-    expect(series).toEqual({ ref: SERIES_ID, title: 'Chainsaw Man' })
+    expect(series).toMatchObject({ ref: SERIES_ID, title: 'Chainsaw Man' })
     expect(calls[0]?.headers['user-agent']).toBe(MANGADEX_USER_AGENT)
   })
 

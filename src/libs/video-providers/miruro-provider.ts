@@ -460,6 +460,9 @@ export class MiruroProvider implements VideoSourceProvider {
           quality: row.quality ?? null,
           headers: row.headers ?? null,
           sealedSrc: row.sealedSrc,
+          ...(row.thumbnails !== undefined
+            ? { thumbnails: row.thumbnails }
+            : {}),
           priority: row.priority ?? DEFAULT_SOURCE_PRIORITY,
           fetchedAt: row.fetchedAt ?? now,
         })
@@ -490,6 +493,7 @@ export class MiruroProvider implements VideoSourceProvider {
       priority: resolveEffectivePriority(row.provider, row.priority),
       audioLanguage: MIRURO_AUDIO_LANGUAGE[row.audio as VideoAudioTrack],
       hardsubLanguage: null,
+      ...(row.thumbnails !== undefined ? { thumbnails: row.thumbnails } : {}),
     }))
 
     return { sources, subtitles }

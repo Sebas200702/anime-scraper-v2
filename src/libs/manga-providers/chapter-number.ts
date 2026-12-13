@@ -1,7 +1,7 @@
 import { MAX_CHAPTER_NUMBER } from './constants.js'
 
 const CHAPTER_WORD =
-  /^(?:chapter|chap\.?|ch\.?|cap[ií]tulo|cap\.?|chapitre|capitolo|bab)\s*/i
+  /^(?:chapter|chapitre|chap\.?|ch\.?|cap[ií]tulo|capitolo|cap\.?|kapitel|bab)\s*/i
 const LEADING_NUMBER = /^(\d{1,6})(?:[.,](\d+))?(?![\d.,]*\d)/
 
 /**
