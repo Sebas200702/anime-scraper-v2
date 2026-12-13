@@ -4,55 +4,27 @@
  * which resolves the lyrics at the providers and persists `music_lyrics` plus
  * the pending cut. Throttled, budgeted, aborts on repeated errors.
  */
-import type { DailyBudget } from '../budget.js'
 import { classifyResponse } from './classify.js'
-import type { PrefetchCandidate } from './select.js'
-import type { PrefetchState } from './state.js'
+import { restampQuietly } from './restamp.js'
+import type {
+  PrefetchCounts,
+  PrefetchOptions,
+  PrefetchReport,
+  StopReason,
+} from './run-types.js'
+
+export type {
+  PrefetchCounts,
+  PrefetchOptions,
+  PrefetchReport,
+  StopReason,
+} from './run-types.js'
 
 /** Floor of the pause between two requests, whatever the caller asks. */
 export const MIN_SLEEP_MS = 2000
 export const MAX_CONSECUTIVE_ERRORS = 5
 const BACKOFF_BASE_MS = 30_000
 const BACKOFF_MAX_MS = 300_000
-
-export type StopReason =
-  | 'done'
-  | 'budget'
-  | 'errors'
-  | 'interrupted'
-  | 'unreachable'
-
-export interface PrefetchCounts {
-  synced: number
-  plain: number
-  none: number
-  error: number
-  skipped: number
-}
-
-export interface PrefetchReport extends PrefetchCounts {
-  stopped: StopReason
-  attempted: number
-  /** Songs the budget still allows today (`null` = unlimited). */
-  remainingBudget: number | null
-}
-
-export interface PrefetchOptions {
-  baseUrl: string
-  queue: PrefetchCandidate[]
-  skipped: number
-  limit: number
-  sleepMs: number
-  state: PrefetchState
-  budget: DailyBudget
-  fetchFn: (
-    url: string,
-    init: { headers: Record<string, string> }
-  ) => Promise<Response>
-  sleep: (ms: number) => Promise<void>
-  signal?: AbortSignal
-  log?: (line: string) => void
-}
 
 const HEADERS = {
   'User-Agent': 'anime-scraper-lyrics-prefetch/1.0 (local dev, sequential)',
@@ -120,6 +92,8 @@ export async function runPrefetch(
     attempted++
     budget.spend()
     counts[outcome]++
+    if (outcome === 'synced' || outcome === 'plain')
+      await restampQuietly(options, song, log)
     state.record(
       song.musicId,
       outcome === 'error' ? 'error' : outcome === 'none' ? 'none' : 'found'

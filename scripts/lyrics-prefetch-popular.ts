@@ -12,6 +12,7 @@
 import { Pool } from 'pg'
 import { createDailyBudget } from '../src/libs/lyric-aligner/budget.js'
 import { loadConfig } from '../src/libs/lyric-aligner/config.js'
+import { restampCuts } from '../src/libs/lyric-aligner/prefetch/restamp.js'
 import {
   MIN_SLEEP_MS,
   isServerReady,
@@ -86,6 +87,7 @@ async function main() {
   }
   const controller = new AbortController()
   process.once('SIGINT', () => controller.abort())
+  const restampPool = new Pool({ connectionString: config.databaseUrl, max: 1 })
   const report = await runPrefetch({
     baseUrl,
     queue: selection.queue,
@@ -104,8 +106,9 @@ async function main() {
         })
       }),
     signal: controller.signal,
+    restamp: (targets) => restampCuts(restampPool, targets),
     log: console.log,
-  })
+  }).finally(() => restampPool.end())
   console.log(JSON.stringify(report))
   if (report.stopped === 'errors') process.exitCode = 1
 }

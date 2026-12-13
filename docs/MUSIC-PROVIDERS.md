@@ -164,6 +164,7 @@ then falls back to anime popularity. Feed it with:
 ```bash
 bun run lyrics:enqueue-popular --limit 30 --dry-run   # counts only
 bun run lyrics:enqueue-popular --limit 30
+bun run lyrics:enqueue-popular --restamp [--dry-run]   # see "Prefetch ordering"
 ```
 
 It ranks songs by the best `anime.popularity_rank` of their anime (via
@@ -188,8 +189,23 @@ the queue feeder (best `anime.popularity_rank`, then `members`), and asks the
 LOCAL web app for each one: `GET http://localhost:4321/api/music/<id>/lyrics?cut=version:<versionId>`
 (`LYRICS_PREFETCH_BASE_URL` to change). That endpoint resolves the lyrics at
 the providers through the scraper, upserts `music_lyrics` and the `pending`
-cut, so the scraper has no provider client of its own here. Then run
-`lyrics:enqueue-popular` to rank the new songs.
+cut, so the scraper has no provider client of its own here. After each found
+song (`synced` or `plain`) the run restamps that cut (see "Prefetch ordering"),
+so the new songs are aligned in popularity order.
+
+**Prefetch ordering.** The web app stamps the pending cut with `updated_at = now`,
+and the worker claims newest-first, so a prefetch would align its songs least
+popular first and look like fresh user requests. The prefetch therefore resets
+`updated_at` to the feeder stamp (`ENQUEUED_AT`, `2000-01-01`, same as
+`lyrics:enqueue-popular`) for the touched cut, only when it is `pending`,
+`attempts = 0`, has no `lines` and its `updated_at` lies within 24 h before to
+120 s after the request. A user opening the song later bumps `updated_at` to
+now again and goes first. Repair of earlier runs:
+`bun run lyrics:enqueue-popular --restamp [--dry-run]` restamps, for every song
+the attempt log (`lyrics-prefetch.json`) holds as `found`, its pending
+never-attempted line-less cuts under the same window (relative to that song's
+`lastTried`). Cuts bumped more than 120 s after the prefetch are treated as
+user requests and kept. It prints `{restamped, songs, dryRun}`; idempotent.
 
 - Sequential, one song at a time, at least 2 s between requests (`--sleep-ms`
   can only raise it). Honest `User-Agent`. 429/5xx back off 30 s, 60 s, ...

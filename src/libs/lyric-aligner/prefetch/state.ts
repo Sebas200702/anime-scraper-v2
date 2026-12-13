@@ -24,6 +24,8 @@ export interface PrefetchState {
   /** False when the song was found, or tried too recently for its result. */
   shouldTry(musicId: number): boolean
   record(musicId: number, result: PrefetchResult): void
+  /** Songs recorded as `found`, with their last attempt time. */
+  found(): { musicId: number; lastTried: Date }[]
 }
 
 /** Open the state file (missing or unreadable means empty). */
@@ -44,6 +46,14 @@ export function loadPrefetchState(
       if (entry.result === 'found') return false
       const age = now().getTime() - new Date(entry.lastTried).getTime()
       return !(age < RETRY_AFTER_MS[entry.result])
+    },
+    found() {
+      return Object.entries(entries)
+        .filter(([, entry]) => entry.result === 'found')
+        .map(([id, entry]) => ({
+          musicId: Number(id),
+          lastTried: new Date(entry.lastTried),
+        }))
     },
     record(musicId, result) {
       entries[String(musicId)] = { lastTried: now().toISOString(), result }
