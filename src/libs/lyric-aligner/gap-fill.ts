@@ -6,6 +6,7 @@
  * display never hides what is audibly sung.
  */
 import { alignGlobal } from './align-global.js'
+import { nearIndices, officialFor } from './official-line.js'
 import { transcriptLines } from './transcript-lines.js'
 import type { AlignedLine, TranscriptWord } from './types.js'
 
@@ -53,6 +54,7 @@ export function fillGaps(
 ): FilledLines {
   const filled = [...lines]
   const extra: string[] = []
+  const used = new Set(lines.map((line) => line.sourceIndex))
   for (const run of uncoveredRuns(lines, words)) {
     const start = (run[0] as TranscriptWord).start * 1000
     const end = (run[run.length - 1] as TranscriptWord).end * 1000
@@ -71,14 +73,20 @@ export function fillGaps(
       end
     ).lines
     if (near.length > 0) {
-      for (const line of near)
-        filled.push({
-          ...line,
-          sourceIndex: indices[line.sourceIndex] as number,
-        })
+      for (const line of near) {
+        const sourceIndex = indices[line.sourceIndex] as number
+        used.add(sourceIndex)
+        filled.push({ ...line, sourceIndex })
+      }
       continue
     }
+    const candidates = nearIndices(before, after, texts.length)
     for (const line of transcriptLines(run)) {
+      const official = officialFor(line, texts, candidates, used)
+      if (official) {
+        filled.push(official)
+        continue
+      }
       filled.push({ ...line, sourceIndex: texts.length + extra.length })
       extra.push(line.text)
     }

@@ -141,3 +141,50 @@ comes from `GEMINI_API_KEY` or the file `GEMINI_API_KEY_FILE` (default
 (200 per run) and `GEMINI_MIN_INTERVAL_S` (4) cap usage. Machine translation
 uses a LibreTranslate-compatible server at `LYRICS_TRANSLATION_URL` (default
 `http://127.0.0.1:5000`). Database: `LYRICS_DATABASE_URL` or `DATABASE_URL`.
+
+### Official line first (gap fill)
+
+When Gemini hears a sung stretch that no aligned lyric line covers, the
+aligner no longer trusts the transcript blindly. Each transcript line is
+compared (`official-match.ts`) with the UNUSED official lines near its
+neighbours (`sourceIndex` +-4, `official-line.ts`); similarity is the best of
+normalized edit distance, a consonant skeleton ("take it far" and "take the
+fall" sound alike) and word overlap, threshold `OFFICIAL_MATCH_THRESHOLD` =
+0.65. A hit shows the OFFICIAL text, keeps its `sourceIndex` (translations
+apply) and gets confidence 0.6; otherwise the transcript text stays with
+confidence 0.5 and no `sourceIndex`. That pair (confidence <= 0.5, no
+`sourceIndex`) is the marker of a transcript-only line: the stored JSON gains
+no new field.
+
+### Popularity queue (local database only)
+
+The worker claims real user requests first (the web app bumps `updated_at`),
+then falls back to anime popularity. Feed it with:
+
+```bash
+bun run lyrics:enqueue-popular --limit 30 --dry-run   # counts only
+bun run lyrics:enqueue-popular --limit 30
+```
+
+It ranks songs by the best `anime.popularity_rank` of their anime (via
+`anime_music`; ties by `members`), keeps songs with a synced row in
+`music_lyrics` and no aligned cut, picks the cut the player plays (lowest
+`music_version.version` with a `music_resolution` audio/video URL) and creates
+the missing `pending` `version:<id>` rows (`ON CONFLICT DO NOTHING`, stamped
+with an old `updated_at` so any user request goes first). `--limit` caps the
+NEW rows per run; running it twice adds nothing twice. It prints counts only.
+Lyrics are not fetched here: only songs somebody already opened have a
+`music_lyrics` row, so the pool grows with usage or with a separate prefetch.
+
+Daily budget: `lyrics:align --watch` and `--once` stop at `LYRICS_DAILY_MAX`
+songs per local day (default 60, about 2 Gemini calls each: align + translate;
+`0` = unlimited). The counter lives in `~/.cache/opencode-voice/` (file
+`LYRICS_BUDGET_FILE`, default `lyrics-daily-budget.json`) and resets by local
+date. At the limit the watcher logs `daily budget reached` and sleeps (checking
+every minute) until midnight; SIGINT/SIGTERM finish the current cut and exit.
+Permanent failures (no audio, no lyrics) cost no Gemini call and are not
+counted; explicit `--cut` runs are not counted either.
+
+Local only: point `LYRICS_DATABASE_URL` at the local Postgres. Production
+queues are filled and watched by the maintainer, never by the request path
+or by these scripts running against a production database.

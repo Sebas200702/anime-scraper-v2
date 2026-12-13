@@ -17,6 +17,9 @@ export interface AlignerConfig {
   retryDelayS: number
   pollMinS: number
   pollMaxS: number
+  /** Songs per local day the worker may process; 0 = unlimited. */
+  dailyMax: number
+  budgetFile: string
   whisperCli: string
   whisperModel: string
   whisperModelLarge: string
@@ -58,6 +61,9 @@ export function loadConfig(env: Env = process.env): AlignerConfig {
     retryDelayS: num(env, 'RETRY_DELAY_S', 120),
     pollMinS: num(env, 'POLL_MIN_S', 5),
     pollMaxS: num(env, 'POLL_MAX_S', 60),
+    dailyMax: Math.max(0, Math.floor(num(env, 'LYRICS_DAILY_MAX', 60))),
+    budgetFile:
+      env.LYRICS_BUDGET_FILE || join(CACHE_DIR, 'lyrics-daily-budget.json'),
     whisperCli:
       env.WHISPER_CLI_PATH ||
       join(CACHE_DIR, 'engines/whisper.cpp/linux-x64/whisper-cli'),

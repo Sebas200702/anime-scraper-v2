@@ -75,20 +75,29 @@ export async function runCut(
 /** Claim and process one queued cut; false when the queue is empty. */
 export async function runNext(
   store: Store,
-  deps: ProcessDeps
+  deps: ProcessDeps,
+  onSpend?: () => void
 ): Promise<boolean> {
   const { config } = deps
   await store.sweep()
   const job = await store.claim()
   if (!job) return false
   deps.log?.(`claimed ${job.cutKey} (id=${job.id} attempt=${job.attempts})`)
+  let spent = false
+  const spend = () => {
+    if (!spent) onSpend?.()
+    spent = true
+  }
   try {
     const { outcome, engine } = await processCut(job, deps)
+    spend()
     await store.finish(job.id, outcome)
     deps.log?.(
       `${job.cutKey} -> ${outcome.status} (${outcome.confidence ?? 0}) via ${engine}`
     )
   } catch (error) {
+    // a permanent error stops before any Gemini call, so it costs nothing
+    if (!(error instanceof PermanentError)) spend()
     await recordFailure(store, job, config.maxAttempts, error, deps.log)
   }
   return true
@@ -121,26 +130,6 @@ async function recordFailure(
     })
   } else {
     await store.release(job.id, 'pending', message)
-  }
-}
-
-/** Poll the queue until `signal` aborts. */
-export async function watchQueue(
-  store: Store,
-  deps: ProcessDeps,
-  signal: AbortSignal
-) {
-  const { pollMinS, pollMaxS } = deps.config
-  let delay = pollMinS
-  while (!signal.aborted) {
-    let found = false
-    try {
-      found = await runNext(store, deps)
-    } catch (error) {
-      deps.log?.(`worker cycle failed: ${(error as Error).message}`)
-    }
-    delay = nextDelay(delay, found, pollMinS, pollMaxS)
-    if (!found) await Bun.sleep(delay * 1000)
   }
 }
 

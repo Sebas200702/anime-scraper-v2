@@ -5,6 +5,9 @@
  *   bun run lyrics:align --watch              (poll the pending queue)
  *   bun run lyrics:align --once               (one queued cut)
  *
+ * `--watch` and `--once` respect `LYRICS_DAILY_MAX` songs per local day
+ * (default 60, 0 = unlimited); explicit `--cut` runs are not counted.
+ *
  * Flags: `--engine whispercpp|gemini|auto`, `--force` (overwrite a finished
  * row), `--if-better` (overwrite only when the result is better), `--out
  * <file>` (save the candidate lines as JSON), `--transcript-lyrics
@@ -23,63 +26,12 @@ import {
   makeSongTranslator,
   makeTranslator,
 } from '../src/libs/lyric-aligner/asr/select.js'
-import {
-  type EngineChoice,
-  loadConfig,
-} from '../src/libs/lyric-aligner/config.js'
+import { createDailyBudget } from '../src/libs/lyric-aligner/budget.js'
+import { loadConfig } from '../src/libs/lyric-aligner/config.js'
 import { createStore } from '../src/libs/lyric-aligner/db/store.js'
-import {
-  TRANSCRIPT_LYRICS_MODES,
-  type TranscriptLyricsMode,
-} from '../src/libs/lyric-aligner/transcript-lines.js'
-import {
-  runCut,
-  runNext,
-  watchQueue,
-} from '../src/libs/lyric-aligner/worker.js'
-
-export interface CliArgs {
-  cut?: string
-  once: boolean
-  watch: boolean
-  force: boolean
-  ifBetter: boolean
-  engine?: EngineChoice
-  out?: string
-  transcriptLyrics?: TranscriptLyricsMode
-  transcriptOut?: string
-  transcriptIn?: string
-}
-
-/** Parse argv (`--flag` or `--flag value` / `--flag=value`). */
-export function parseArgs(argv: string[]): CliArgs {
-  const args: CliArgs = {
-    once: false,
-    watch: false,
-    force: false,
-    ifBetter: false,
-  }
-  for (let i = 0; i < argv.length; i++) {
-    const [flag = '', inline] = (argv[i] ?? '').split('=')
-    const value = () => inline ?? argv[++i]
-    if (flag === '--cut') args.cut = value()
-    else if (flag === '--engine') args.engine = value() as EngineChoice
-    else if (flag === '--out') args.out = value()
-    else if (flag === '--transcript-out') args.transcriptOut = value()
-    else if (flag === '--transcript-in') args.transcriptIn = value()
-    else if (flag === '--transcript-lyrics') {
-      const mode = value() as TranscriptLyricsMode
-      if (!TRANSCRIPT_LYRICS_MODES.includes(mode))
-        throw new Error('--transcript-lyrics must be auto|never|always')
-      args.transcriptLyrics = mode
-    } else if (flag === '--once') args.once = true
-    else if (flag === '--watch') args.watch = true
-    else if (flag === '--force') args.force = true
-    else if (flag === '--if-better') args.ifBetter = true
-    else throw new Error(`unknown argument: ${flag}`)
-  }
-  return args
-}
+import { watchQueue } from '../src/libs/lyric-aligner/watch.js'
+import { runCut, runNext } from '../src/libs/lyric-aligner/worker.js'
+import { parseArgs } from './lyrics-align-args.js'
 
 async function main() {
   const args = parseArgs(process.argv.slice(2))
@@ -91,6 +43,10 @@ async function main() {
   const config = loadConfig()
   const log = (message: string) => console.error(`[lyrics] ${message}`)
   const usage: Record<string, number>[] = []
+  const budget = createDailyBudget({
+    path: config.budgetFile,
+    max: config.dailyMax,
+  })
   const store = createStore(config.databaseUrl, config)
   const deps = {
     config,
@@ -131,9 +87,13 @@ async function main() {
       const controller = new AbortController()
       for (const sig of ['SIGINT', 'SIGTERM'])
         process.on(sig, () => controller.abort())
-      await watchQueue(store, deps, controller.signal)
+      await watchQueue(store, deps, controller.signal, { budget })
+    } else if (budget.reached()) {
+      log(`daily budget reached (${budget.used()}/${budget.max} songs)`)
+      console.log(JSON.stringify({ processed: false, budgetReached: true }))
     } else {
-      console.log(JSON.stringify({ processed: await runNext(store, deps) }))
+      const processed = await runNext(store, deps, () => budget.spend())
+      console.log(JSON.stringify({ processed }))
     }
   } finally {
     await store.close()

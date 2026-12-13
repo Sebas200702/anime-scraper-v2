@@ -8,6 +8,8 @@
  * Claim one pending cut; a retry waits `retryDelayS` since its last attempt.
  * Fresh rows go first, the most recently requested on top: the web app bumps
  * `updated_at` of a pending, never-attempted cut each time it is asked for.
+ * Cuts nobody requested (the feeder stamps them with an old `updated_at`)
+ * fall back to the popularity of their anime, most popular first.
  * Params: `$1` max attempts, `$2` retry delay seconds.
  */
 export const CLAIM_SQL = `
@@ -19,7 +21,11 @@ WHERE id = (
     AND attempts < $1
     AND (attempts = 0
          OR updated_at <= now() - make_interval(secs => $2::double precision))
-  ORDER BY (attempts > 0), updated_at DESC, id DESC
+  ORDER BY (attempts > 0), updated_at DESC,
+    (SELECT min(a.popularity_rank) FROM anime_music am
+       JOIN anime a ON a.mal_id = am.anime_id
+       WHERE am.music_id = music_lyric_cut.music_id) ASC NULLS LAST,
+    id DESC
   FOR UPDATE SKIP LOCKED
   LIMIT 1
 )
