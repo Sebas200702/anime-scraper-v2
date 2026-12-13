@@ -2,7 +2,10 @@ import { describe, expect, test } from 'bun:test'
 import { mkdtempSync, rmSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
-import { classifyResponse } from '../src/libs/lyric-aligner/prefetch/classify.js'
+import {
+  type Outcome,
+  classifyResponse,
+} from '../src/libs/lyric-aligner/prefetch/classify.js'
 import {
   type PrefetchCandidate,
   selectPrefetch,
@@ -91,7 +94,7 @@ describe('prefetch state retry rules', () => {
 })
 
 describe('classifyResponse', () => {
-  test.each([
+  test.each<[number, unknown, Outcome, boolean]>([
     [200, lyrics(true), 'synced', false],
     [200, lyrics(false), 'plain', false],
     [200, { data: { lyrics: null } }, 'none', false],

@@ -1,7 +1,10 @@
 import type { ModelsClient } from '../src/libs/lyric-aligner/translate/gemini-translate.js'
 
 export const KEY = 'AIzaSyFAKEFAKEFAKEFAKEFAKEFAKEFAKE12345'
-export const env = { GEMINI_API_KEY: KEY, GEMINI_MIN_INTERVAL_S: '0' }
+export const env: Record<string, string> = {
+  GEMINI_API_KEY: KEY,
+  GEMINI_MIN_INTERVAL_S: '0',
+}
 
 export type Params = {
   model: string

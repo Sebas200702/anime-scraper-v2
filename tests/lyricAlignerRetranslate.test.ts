@@ -4,6 +4,7 @@ import {
   patchLines,
   translateSong,
 } from '../src/libs/lyric-aligner/translate/retranslate.js'
+import type { OutputLine } from '../src/libs/lyric-aligner/types.js'
 
 const lyrics = { lrc: null, plain: null, translationLrc: null, title: 't' }
 const song = {
@@ -23,7 +24,7 @@ describe('retranslate', () => {
       song,
     }
     const translated = await translateSong([2, 0], input)
-    const lines = [
+    const lines: OutputLine[] = [
       { timeMs: 1, text: 'a', sourceIndex: 0, es: 'old', romaji: 'r' },
       { timeMs: 2, text: 'c', sourceIndex: 2 },
       { timeMs: 3, text: 'x' },
@@ -34,7 +35,7 @@ describe('retranslate', () => {
       en: 'en:あ',
       romaji: 'r',
     })
-    expect(forced.lines[2]).toEqual(lines[2] as object)
+    expect(forced.lines[2]).toEqual(lines[2])
     expect(forced.changed).toBe(4)
     const kept = patchLines(lines, translated, ['es', 'en'], false)
     expect(kept.lines[0]?.es).toBe('old')
