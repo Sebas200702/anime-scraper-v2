@@ -1,4 +1,3 @@
-import type { ScrapingTask } from 'types/index.js'
 /**
  * API de TMDB (v3) para banners (backdrops) y miniaturas de episodio (stills).
  *
@@ -12,6 +11,7 @@ import type { ScrapingTask } from 'types/index.js'
  * - `stills` → la **miniatura de cada episodio**, con `episode_number` (la
  *   numeración estándar, que es la de MAL).
  */
+import type { ScrapingTask } from 'types/index.js'
 import { CONFIG } from '../config/config.js'
 import { fetcher } from '../libs/fetcher.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
