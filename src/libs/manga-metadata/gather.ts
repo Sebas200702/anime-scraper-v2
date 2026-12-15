@@ -28,8 +28,18 @@ export interface MangaMetadataContext {
 
 type Logger = (event: string, detail: Record<string, unknown>) => void
 
-/** Failures that a later attempt can fix: retry the task, never save a hole. */
-const TRANSIENT = new Set(['rate_limit', 'timeout', 'network', 'transient'])
+/**
+ * Failures that a later attempt can fix: retry the task, never save a hole.
+ * `blocked` (403) is per proxy on these APIs (the same request succeeds from
+ * another IP), so the retry, on another proxy, fixes it too.
+ */
+const TRANSIENT = new Set([
+  'rate_limit',
+  'timeout',
+  'network',
+  'transient',
+  'blocked',
+])
 export const isTransient = (error: unknown): boolean =>
   error instanceof FetchError && TRANSIENT.has(error.kind)
 

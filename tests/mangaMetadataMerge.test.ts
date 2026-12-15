@@ -256,6 +256,21 @@ describe('gatherMangaMetadata crosswalk', () => {
 })
 
 describe('gatherMangaMetadata transient failures', () => {
+  test('a proxy-blocked MangaUpdates (403) retries the task too', async () => {
+    const getJson: GetJson = async (url) => {
+      if (url.includes('/manga?'))
+        return {
+          data: [{ id: 'md', attributes: { links: { mal: '1', mu: 'a' } } }],
+        }
+      if (url.includes('mangaupdates'))
+        throw new FetchError({ kind: 'blocked', url, status: 403 })
+      return { total: 0, data: [], volumes: {} }
+    }
+    await expect(
+      gatherMangaMetadata({ mangaId: 1, titles: ['X'], ids: {} }, getJson)
+    ).rejects.toBeInstanceOf(FetchError)
+  })
+
   test('a rate-limited MangaUpdates retries the task instead of saving a hole', async () => {
     const getJson: GetJson = async (url) => {
       if (url.includes('/manga?'))
