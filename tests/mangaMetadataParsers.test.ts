@@ -16,6 +16,10 @@ import {
   parseSeries,
 } from '../src/libs/manga-metadata/mangaupdates.js'
 import { retryAfterMsOf } from '../src/libs/manga-metadata/transport.js'
+import {
+  IDENTIFYING_USER_AGENT,
+  userAgentFor,
+} from '../src/libs/manga-metadata/user-agent.js'
 
 describe('chapterNumbersOf', () => {
   test('numbers, decimals and short ranges', () => {
@@ -276,5 +280,22 @@ describe('retryAfterMsOf', () => {
   test('falls back to a minute', () => {
     const error = new FetchError({ kind: 'rate_limit', url: 'u' })
     expect(retryAfterMsOf(error)).toBe(60_000)
+  })
+})
+
+describe('userAgentFor', () => {
+  test('identifying name unless the backfill opts in', () => {
+    expect(userAgentFor('api.mangaupdates.com', 'p1', false)).toBe(
+      IDENTIFYING_USER_AGENT
+    )
+  })
+
+  test('rotation is stable per proxy and limited to MangaUpdates', () => {
+    const a = userAgentFor('api.mangaupdates.com', 'http://p1', true)
+    expect(a).toContain('Mozilla/5.0')
+    expect(userAgentFor('api.mangaupdates.com', 'http://p1', true)).toBe(a)
+    expect(userAgentFor('api.mangadex.org', 'http://p1', true)).toBe(
+      IDENTIFYING_USER_AGENT
+    )
   })
 })

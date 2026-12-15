@@ -2,6 +2,7 @@ import { createRateLimiter } from '../../utils/rateLimit.js'
 import { FetchError, fetcher } from '../fetcher.js'
 import type { ProxyTarget } from '../transport.js'
 import type { GetJson } from './types.js'
+import { userAgentFor } from './user-agent.js'
 
 const envInt = (name: string, fallback: number) => {
   const value = Number(process.env[name])
@@ -72,9 +73,6 @@ const waitCooldown = async (key: string) => {
   if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
 }
 
-/** Generic client name: metadata APIs ask for an identifying UA, not a browser. */
-const USER_AGENT = 'anidev-metadata/1.0'
-
 /** JSON transport over the shared fetcher, rate limited per host. */
 export const createGetJson =
   (proxy?: ProxyTarget): GetJson =>
@@ -112,7 +110,10 @@ const request = (
     url,
     method: init?.method ?? 'GET',
     headers: {
-      'User-Agent': USER_AGENT,
+      'User-Agent': userAgentFor(
+        new URL(url).host,
+        typeof proxy === 'string' ? proxy : 'direct'
+      ),
       Accept: 'application/json',
       ...(init?.body !== undefined
         ? { 'Content-Type': 'application/json' }

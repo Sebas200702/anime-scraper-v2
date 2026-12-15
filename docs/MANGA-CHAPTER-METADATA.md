@@ -55,6 +55,12 @@ Per (host, egress IP), on top of the RateGate (which guards MangaUpdates):
 | api.mangadex.org | 3/s, 150/min | `MANGA_METADATA_MANGADEX_PER_SECOND` / `_PER_MINUTE` |
 | api.mangabaka.org | 2/s, 60/min | `MANGA_METADATA_MANGABAKA_PER_SECOND` / `_PER_MINUTE` |
 
+MangaUpdates throttles by User-Agent across every IP (measured 2026-12-15:
+429s follow the UA, not the proxy). A one-off backfill may set
+`MANGA_METADATA_ROTATE_UA=1` (browser UA fixed per proxy, MangaUpdates only;
+per-IP limits and `retry_after` cooldowns still apply). This risks a block, so
+the regular refresh keeps the identifying `anidev-metadata/1.0`.
+
 Tasks in flight: `MANGA_METADATA_MAX_WORKERS` (default 4) together with
 `INCREMENTAL_MAX_IN_FLIGHT`; claimed batch: `MANGA_METADATA_TASK_BATCH`
 (default 200). The manager drains a whole batch before claiming the next,
