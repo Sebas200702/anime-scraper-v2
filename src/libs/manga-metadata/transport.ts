@@ -46,6 +46,32 @@ const limiterFor = (host: string, proxy?: ProxyTarget) => {
 /** MangaBaka is only a crosswalk fallback: one attempt, never a retry storm. */
 const MANGABAKA_HOST = 'api.mangabaka.org'
 
+/**
+ * MangaUpdates answers 429 with `retry_after` (seconds) in the JSON body, not
+ * a header. The whole (host, proxy) pair cools down for that long, so every
+ * task on that proxy waits instead of hammering it, then the request retries.
+ */
+const MANGAUPDATES_HOST = 'api.mangaupdates.com'
+const MANGAUPDATES_ATTEMPTS = 5
+const DEFAULT_COOLDOWN_MS = 60_000
+const cooldowns = new Map<string, number>()
+
+export const retryAfterMsOf = (error: FetchError): number => {
+  if (error.retryAfterMs !== undefined) return error.retryAfterMs
+  const seconds = Number(
+    /retry_after\\?"?\s*:\s*(\d+)/.exec(error.message)?.[1]
+  )
+  return Number.isFinite(seconds) && seconds > 0
+    ? seconds * 1000
+    : DEFAULT_COOLDOWN_MS
+}
+
+const waitCooldown = async (key: string) => {
+  const until = cooldowns.get(key) ?? 0
+  const wait = until - Date.now()
+  if (wait > 0) await new Promise((resolve) => setTimeout(resolve, wait))
+}
+
 /** Generic client name: metadata APIs ask for an identifying UA, not a browser. */
 const USER_AGENT = 'anidev-metadata/1.0'
 
@@ -54,9 +80,26 @@ export const createGetJson =
   (proxy?: ProxyTarget): GetJson =>
   async (url, init) => {
     const host = new URL(url).host
-    const limiter = limiterFor(host, proxy)
-    if (limiter) await limiter()
-    return request(url, init, proxy, host === MANGABAKA_HOST)
+    if (host !== MANGAUPDATES_HOST) {
+      const limiter = limiterFor(host, proxy)
+      if (limiter) await limiter()
+      return request(url, init, proxy, host === MANGABAKA_HOST)
+    }
+    const key = `${host}|${typeof proxy === 'string' ? proxy : 'direct'}`
+    for (let attempt = 1; ; attempt++) {
+      await waitCooldown(key)
+      const limiter = limiterFor(host, proxy)
+      if (limiter) await limiter()
+      try {
+        return await request(url, init, proxy, true)
+      } catch (error) {
+        const limited =
+          error instanceof FetchError && error.kind === 'rate_limit'
+        if (!limited || attempt >= MANGAUPDATES_ATTEMPTS) throw error
+        const until = Date.now() + retryAfterMsOf(error)
+        cooldowns.set(key, Math.max(cooldowns.get(key) ?? 0, until))
+      }
+    }
   }
 
 const request = (

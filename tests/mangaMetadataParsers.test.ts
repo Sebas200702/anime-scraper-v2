@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { FetchError } from '../src/libs/fetcher.js'
 import { chapterNumbersOf } from '../src/libs/manga-metadata/chapter-label.js'
 import {
   mangaUpdatesIdFromSlug,
@@ -14,6 +15,7 @@ import {
   parseReleases,
   parseSeries,
 } from '../src/libs/manga-metadata/mangaupdates.js'
+import { retryAfterMsOf } from '../src/libs/manga-metadata/transport.js'
 
 describe('chapterNumbersOf', () => {
   test('numbers, decimals and short ranges', () => {
@@ -257,5 +259,22 @@ describe('MangaDex covers', () => {
         coverLocale: 'en',
       },
     ])
+  })
+})
+
+describe('retryAfterMsOf', () => {
+  test('reads MangaUpdates retry_after from the JSON body', () => {
+    const error = new FetchError({
+      kind: 'rate_limit',
+      url: 'https://api.mangaupdates.com/v1/releases/search',
+      status: 429,
+      snippet: '{"retry_after":57,"reason":"Too many requests"}',
+    })
+    expect(retryAfterMsOf(error)).toBe(57_000)
+  })
+
+  test('falls back to a minute', () => {
+    const error = new FetchError({ kind: 'rate_limit', url: 'u' })
+    expect(retryAfterMsOf(error)).toBe(60_000)
   })
 })
