@@ -99,6 +99,13 @@
       "when": 1797110477531,
       "tag": "0013_round_morgan_stark",
       "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1797368002164,
+      "tag": "0014_manga_chapter_metadata",
+      "breakpoints": true
     }
   ]
 }
