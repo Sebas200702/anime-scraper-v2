@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm'
+import { type SQL, sql } from 'drizzle-orm'
 import { INCREMENTAL_GROUPS } from '../../config/incremental.js'
 import { MAL_DISCOVERY_SOURCE } from '../../config/malDiscovery.js'
 import { INCONSISTENT_ANIME_WHERE, taskAnimeId } from './animeSets.js'
@@ -22,7 +22,9 @@ const hotSources = sql.join(
 )
 
 const slowSources = sql.join(
-  INCREMENTAL_GROUPS.slow.map((source) => sql`${source}`),
+  [...INCREMENTAL_GROUPS.slow, ...INCREMENTAL_GROUPS.manga].map(
+    (source) => sql`${source}`
+  ),
   sql`, `
 )
 

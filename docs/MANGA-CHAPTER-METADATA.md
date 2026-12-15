@@ -42,8 +42,15 @@ Wikipedia chapter lists).
 ## Refresh policy
 
 `manga_metadata_hydration`: `hot` 3 days for `manga.status =
-'currently_publishing'`, `cold` 180 days otherwise. Runs in the `slow`
-incremental group.
+'currently_publishing'`, `cold` 180 days otherwise.
+
+It runs in its own group, `bun run incremental:manga` (budget 1,400, deadline
+5 h), scheduled every 6 h (`30 */6 * * *`). About 13.4k ongoing works every 3
+days plus 73.7k others every 180 days is roughly 4,900 tasks a day; the run
+allows 5,600. The shared `slow` run (150 per source, 10 minutes for every
+source) would do about 600.
+Measured on one IP without proxies (2026-12-15): about 11 works a minute, no
+failures, so a full run takes about 2 h.
 
 ## Rate limits
 
@@ -51,7 +58,7 @@ Per (host, egress IP), on top of the RateGate (which guards MangaUpdates):
 
 | Host | Default | Env |
 | --- | --- | --- |
-| api.mangaupdates.com | 1/s, 50/min | `MANGA_METADATA_MANGAUPDATES_PER_SECOND` / `_PER_MINUTE` |
+| api.mangaupdates.com | 1/s, 20/min | `MANGA_METADATA_MANGAUPDATES_PER_SECOND` / `_PER_MINUTE` |
 | api.mangadex.org | 3/s, 150/min | `MANGA_METADATA_MANGADEX_PER_SECOND` / `_PER_MINUTE` |
 | api.mangabaka.org | 2/s, 60/min | `MANGA_METADATA_MANGABAKA_PER_SECOND` / `_PER_MINUTE` |
 
@@ -65,13 +72,13 @@ use a browser UA fixed per proxy, in backfills and in the regular refresh
 
 Tasks in flight: `MANGA_METADATA_MAX_WORKERS` (default 4) together with
 `INCREMENTAL_MAX_IN_FLIGHT`; claimed batch: `MANGA_METADATA_TASK_BATCH`
-(default 200). The manager drains a whole batch before claiming the next,
+(default 50, which fits the 15 min lease on one IP). The manager drains a whole batch before claiming the next,
 so a proxied backfill wants a large batch, e.g. 600 in flight, batch 10000,
 `TASK_LEASE_SECONDS=3600` (so the reaper never recycles live tasks).
 
 ## Backfill
 
-One command runs steps 1 and 3-6 below (resumable; rerun to continue):
+One command runs the migration, seed, drain, spread and verify steps below (resumable; rerun to continue):
 `DATABASE_URL=... SCRAPER_DIR=<this repo> bash scripts/db/manga-metadata-backfill.sh`
 from anidev (`--restore-dump <prod.sql.gz>` first refreshes a local DB from a
 production dump, keeping the old DB renamed).
@@ -98,7 +105,13 @@ Order matters: the schema first (anidev owns the DDL), then the scraper.
    With the proxy pool (`SCRAPER_MODE=backfill`), raise
    `MANGA_METADATA_MAX_WORKERS` (e.g. 40): every budget above is per IP.
 
-6. **Verify**:
+6. **Spread the refresh dates**, once: `bun run mangaMetadata:spread-refresh`.
+   A bulk backfill completes every work on the same day, so the finished ones
+   would all fall due together 180 days later.
+
+7. **Schedule** `bun run incremental:manga` (see Refresh policy).
+
+8. **Verify**:
 
    ```sql
    select count(*) mangas, sum(n) chapters, sum(dated) dated, sum(official) official, sum(titled) titled
@@ -116,7 +129,7 @@ a second run wrote the same 2,056 rows (idempotent). Chapters with a volume cove
 is short series (2-4 requests). The long tail is MangaUpdates paging, about
 1 s per 100 releases on one IP.
 
-After the backfill the incremental `slow` group keeps it current; the page
+After the backfill the `incremental:manga` run keeps it current; the page
 visit is no longer what triggers chapter metadata.
 
 ## Full backfill result (2026-12-15, local DB from the production dump)

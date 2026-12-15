@@ -243,7 +243,8 @@ export const SOURCES: SourceConfig[] = [
     // The manager drains a whole claimed batch before claiming the next, so a
     // proxied backfill raises it (e.g. 10000) to keep hundreds of tasks busy
     // instead of waiting on the slowest long series of each 200.
-    taskBatchSize: Number(process.env.MANGA_METADATA_TASK_BATCH) || 200,
+    // The default fits one IP: 50 tasks finish well inside the 15 min lease.
+    taskBatchSize: Number(process.env.MANGA_METADATA_TASK_BATCH) || 50,
     rateLimit: { perSecond: 1, perMinute: 50 },
     tasks: {
       manga_metadata_hydration: {

@@ -15,7 +15,9 @@
  * `slow` vía `malPerson`. MAL es directo a bajo volumen (solo el delta hot), sin
  * depender del pool de proxies.
  */
-export const INCREMENTAL_GROUPS: Record<'hot' | 'slow', string[]> = {
+export type IncrementalGroup = 'hot' | 'slow' | 'manga'
+
+export const INCREMENTAL_GROUPS: Record<IncrementalGroup, string[]> = {
   hot: [
     'animeEpisodes', // capítulo recién emitido (Kitsu): la novedad manda
     'tvdbEpisodes', // miniaturas del capítulo
@@ -32,7 +34,6 @@ export const INCREMENTAL_GROUPS: Record<'hot' | 'slow', string[]> = {
     'malMangaPage',
     'malCharacters',
     'malMangaCharacters', // reparto de manga (MAL HTML, 180 d)
-    'mangaMetadata', // catálogo de capítulos (3 d en publicación, 180 d resto)
     'malPerson',
     'anilistMedia',
     'musicMeta',
@@ -43,6 +44,12 @@ export const INCREMENTAL_GROUPS: Record<'hot' | 'slow', string[]> = {
     'malProducer',
     'animeMapping',
   ],
+  /**
+   * Corrida propia (`incremental:manga`): ~13.4k manga en publicación cada 3 d
+   * más ~73.7k cada 180 d son ~4.900 tareas al día, que no caben en el
+   * presupuesto ni en el deadline que comparte `slow`.
+   */
+  manga: ['mangaMetadata'],
 }
 
 /**
@@ -59,6 +66,7 @@ export const isRetiredSource = (source: string): boolean =>
 export const ALL_DRAIN_SOURCES = [
   ...INCREMENTAL_GROUPS.hot,
   ...INCREMENTAL_GROUPS.slow,
+  ...INCREMENTAL_GROUPS.manga,
 ]
 
 /** Presupuesto por defecto por fuente (se puede pisar con `--budget`). */

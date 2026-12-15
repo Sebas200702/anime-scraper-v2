@@ -1,4 +1,8 @@
 import { describe, expect, test } from 'bun:test'
+import {
+  ALL_DRAIN_SOURCES,
+  INCREMENTAL_GROUPS,
+} from '../src/config/incremental.js'
 import { FetchError } from '../src/libs/httpError.js'
 import { gatherMangaMetadata } from '../src/libs/manga-metadata/gather.js'
 import {
@@ -284,6 +288,14 @@ describe('gatherMangaMetadata transient failures', () => {
     await expect(
       gatherMangaMetadata({ mangaId: 1, titles: ['X'], ids: {} }, getJson)
     ).rejects.toBeInstanceOf(FetchError)
+  })
+})
+
+describe('incremental group', () => {
+  test('mangaMetadata drains in its own group, not in slow', () => {
+    expect(INCREMENTAL_GROUPS.manga).toEqual(['mangaMetadata'])
+    expect(INCREMENTAL_GROUPS.slow).not.toContain('mangaMetadata')
+    expect(ALL_DRAIN_SOURCES).toContain('mangaMetadata')
   })
 })
 
