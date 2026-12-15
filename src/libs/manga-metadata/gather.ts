@@ -1,3 +1,4 @@
+import { FetchError } from '../httpError.js'
 import { fetchMangaBaka } from './mangabaka.js'
 import { fetchCovers } from './mangadex-covers.js'
 import {
@@ -26,6 +27,11 @@ export interface MangaMetadataContext {
 }
 
 type Logger = (event: string, detail: Record<string, unknown>) => void
+
+/** Failures that a later attempt can fix: retry the task, never save a hole. */
+const TRANSIENT = new Set(['rate_limit', 'timeout', 'network', 'transient'])
+export const isTransient = (error: unknown): boolean =>
+  error instanceof FetchError && TRANSIENT.has(error.kind)
 
 /**
  * Runs one source; a failure only drops that source. The first failure is
@@ -125,6 +131,14 @@ export const gatherMangaMetadata = async (
   const chapters = [...(muFacts ?? []), ...(mdFacts ?? [])]
   const empty = chapters.length === 0 && publication.length === 0
   if (empty && failures.length > 0) throw failures[0]
+  // A rate-limited MangaUpdates/MangaDex would save the work without its
+  // dates; retry the task instead (MangaBaka is only a crosswalk fallback).
+  const transient = failures.find(
+    (error) =>
+      isTransient(error) &&
+      !(error instanceof FetchError && error.url.includes('mangabaka'))
+  )
+  if (transient) throw transient
 
   const ids: MetadataIds = {
     ...context.ids,

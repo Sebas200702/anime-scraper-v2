@@ -21,7 +21,7 @@ const BUDGETS: Record<string, () => [perSecond: number, perMinute: number]> = {
   ],
   'api.mangaupdates.com': () => [
     envInt('MANGA_METADATA_MANGAUPDATES_PER_SECOND', 1),
-    envInt('MANGA_METADATA_MANGAUPDATES_PER_MINUTE', 50),
+    envInt('MANGA_METADATA_MANGAUPDATES_PER_MINUTE', 20),
   ],
   'api.mangabaka.org': () => [
     envInt('MANGA_METADATA_MANGABAKA_PER_SECOND', 2),

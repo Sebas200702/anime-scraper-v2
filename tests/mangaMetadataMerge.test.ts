@@ -1,4 +1,5 @@
 import { describe, expect, test } from 'bun:test'
+import { FetchError } from '../src/libs/httpError.js'
 import { gatherMangaMetadata } from '../src/libs/manga-metadata/gather.js'
 import {
   mergeChapterFacts,
@@ -251,6 +252,23 @@ describe('gatherMangaMetadata crosswalk', () => {
       getJson
     )
     expect(result.ids).toEqual({ mangabakaId: 9, mangaupdatesId: 10 })
+  })
+})
+
+describe('gatherMangaMetadata transient failures', () => {
+  test('a rate-limited MangaUpdates retries the task instead of saving a hole', async () => {
+    const getJson: GetJson = async (url) => {
+      if (url.includes('/manga?'))
+        return {
+          data: [{ id: 'md', attributes: { links: { mal: '1', mu: 'a' } } }],
+        }
+      if (url.includes('mangaupdates'))
+        throw new FetchError({ kind: 'rate_limit', url })
+      return { total: 0, data: [], volumes: {} }
+    }
+    await expect(
+      gatherMangaMetadata({ mangaId: 1, titles: ['X'], ids: {} }, getJson)
+    ).rejects.toBeInstanceOf(FetchError)
   })
 })
 
