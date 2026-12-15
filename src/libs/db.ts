@@ -10,7 +10,7 @@ import { CONFIG } from '../config/config.js'
  */
 const pool = new Pool({
   connectionString: CONFIG.DATABASE_URL,
-  max: 10,
+  max: Number(process.env.DB_POOL_MAX) || 10,
 })
 
 export const db = drizzle(pool)
