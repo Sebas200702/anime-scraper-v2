@@ -1,0 +1,227 @@
+import { describe, expect, test } from 'bun:test'
+import { chapterNumbersOf } from '../src/libs/manga-metadata/chapter-label.js'
+import {
+  mangaUpdatesIdFromSlug,
+  parseMangaBaka,
+} from '../src/libs/manga-metadata/mangabaka.js'
+import {
+  parseAggregate,
+  parseFeed,
+  pickLinkedSeries,
+} from '../src/libs/manga-metadata/mangadex.js'
+import {
+  parseReleases,
+  parseSeries,
+} from '../src/libs/manga-metadata/mangaupdates.js'
+
+describe('chapterNumbersOf', () => {
+  test('numbers, decimals and short ranges', () => {
+    expect(chapterNumbersOf('232')).toEqual(['232'])
+    expect(chapterNumbersOf('10.5')).toEqual(['10.5'])
+    expect(chapterNumbersOf('1-3')).toEqual(['1', '2', '3'])
+    expect(chapterNumbersOf(7)).toEqual(['7'])
+  })
+
+  test('extras, wide or reversed ranges are dropped', () => {
+    expect(chapterNumbersOf('Special')).toEqual([])
+    expect(chapterNumbersOf('5-3')).toEqual([])
+    expect(chapterNumbersOf('1-200')).toEqual([])
+    expect(chapterNumbersOf(null)).toEqual([])
+  })
+})
+
+describe('MangaBaka', () => {
+  test('base-36 MangaUpdates ids', () => {
+    expect(mangaUpdatesIdFromSlug('ylx5wzn')).toBe(75336092483)
+    expect(mangaUpdatesIdFromSlug('bad slug!')).toBeUndefined()
+  })
+
+  test('crosswalk and per-work facts', () => {
+    const result = parseMangaBaka({
+      data: {
+        series: [
+          {
+            id: 1677,
+            state: 'active',
+            final_volume: '24',
+            total_chapters: 232,
+            is_licensed: true,
+            publishers: [{ name: 'Shueisha', type: 'Original' }, { type: 'x' }],
+            source: {
+              manga_updates: { id: 'ylx5wzn' },
+              mangadex: { id: 'a77742b1-befd-49a4-bff5-1ad4e6b0ef7b' },
+            },
+          },
+        ],
+      },
+    })
+    expect(result?.ids).toEqual({
+      mangabakaId: 1677,
+      mangaupdatesId: 75336092483,
+      mangadexId: 'a77742b1-befd-49a4-bff5-1ad4e6b0ef7b',
+    })
+    expect(result?.facts).toEqual({
+      finalVolume: 24,
+      totalChapters: 232,
+      licensed: true,
+      publishers: [{ name: 'Shueisha', type: 'Original' }],
+      magazines: [],
+    })
+  })
+
+  test('no series → undefined', () => {
+    expect(parseMangaBaka({ data: { series: [] } })).toBeUndefined()
+  })
+})
+
+describe('MangaUpdates', () => {
+  const series = parseSeries({
+    series_id: 1,
+    latest_chapter: 232,
+    licensed: true,
+    completed: true,
+    anime: { start: 'Vol 1, Chap 1 (S1)', end: '' },
+    publishers: [
+      { publisher_name: 'Shueisha', type: 'Original' },
+      { publisher_name: 'Viz', type: 'English' },
+    ],
+    publications: [{ publication_name: 'Shuukan Shounen Jump' }],
+  })
+
+  test('series facts and official groups', () => {
+    expect(series?.facts).toMatchObject({
+      latestChapter: '232',
+      licensed: true,
+      scanlationCompleted: true,
+      animeStart: 'Vol 1, Chap 1 (S1)',
+      magazines: ['Shuukan Shounen Jump'],
+    })
+    expect(series?.facts.animeEnd).toBeUndefined()
+    expect([...(series?.officialGroups ?? [])]).toEqual(['viz'])
+  })
+
+  test('releases: official flag, ranges, undated dropped', () => {
+    const { total, facts } = parseReleases(
+      {
+        total_hits: 3,
+        results: [
+          {
+            record: {
+              chapter: '232',
+              release_date: '2026-03-24',
+              groups: [{ name: 'Viz' }, { name: 'MANGA Plus' }],
+            },
+          },
+          {
+            record: {
+              chapter: '1-2',
+              volume: '1',
+              release_date: '2019-01-01',
+              groups: [{ name: 'Fan Scans' }],
+            },
+          },
+          { record: { chapter: '5', release_date: null, groups: [] } },
+        ],
+      },
+      series?.officialGroups ?? new Set()
+    )
+    expect(total).toBe(3)
+    expect(facts).toEqual([
+      {
+        number: '232',
+        source: 'mangaupdates',
+        publishedAt: '2026-03-24',
+        official: true,
+        publishedBy: 'Viz',
+      },
+      ...['1', '2'].map((number) => ({
+        number,
+        source: 'mangaupdates' as const,
+        publishedAt: '2019-01-01',
+        official: false,
+        volume: '1',
+        publishedBy: 'Fan Scans',
+      })),
+    ])
+  })
+})
+
+describe('MangaDex', () => {
+  test('only the exact MAL link matches', () => {
+    const body = {
+      data: [
+        { id: 'a', attributes: { links: { mal: '999' } } },
+        { id: 'b', attributes: { links: { mal: '116778' } } },
+      ],
+    }
+    expect(pickLinkedSeries(body, 116778)).toBe('b')
+    expect(pickLinkedSeries(body, 1)).toBeUndefined()
+  })
+
+  test('aggregate yields every number with its volume', () => {
+    const facts = parseAggregate({
+      volumes: {
+        none: { volume: 'none', chapters: { '233': { chapter: '233' } } },
+        '1': { volume: '1', chapters: { '1': { chapter: '1' } } },
+      },
+    })
+    expect(facts).toContainEqual({ number: '233', source: 'mangadex' })
+    expect(facts).toContainEqual({
+      number: '1',
+      source: 'mangadex',
+      volume: '1',
+    })
+    expect(facts).toHaveLength(2)
+  })
+
+  test('feed: en title, ja native title, official group, date', () => {
+    const { facts } = parseFeed({
+      total: 3,
+      data: [
+        {
+          attributes: {
+            translatedLanguage: 'en',
+            chapter: '1',
+            volume: '1',
+            title: 'Dog & Chainsaw',
+            publishAt: '2020-10-06T00:00:00+00:00',
+            pages: 55,
+          },
+          relationships: [
+            {
+              type: 'scanlation_group',
+              attributes: { name: 'MANGA Plus', official: true },
+            },
+          ],
+        },
+        {
+          attributes: {
+            translatedLanguage: 'ja',
+            chapter: '1',
+            title: '犬とチェンソー',
+          },
+          relationships: [],
+        },
+        { attributes: { translatedLanguage: 'es', chapter: '1', title: 'x' } },
+      ],
+    })
+    expect(facts).toEqual([
+      {
+        number: '1',
+        source: 'mangadex',
+        official: true,
+        title: 'Dog & Chainsaw',
+        volume: '1',
+        publishedAt: '2020-10-06',
+        publishedBy: 'MANGA Plus',
+        pageCount: 55,
+      },
+      {
+        number: '1',
+        source: 'mangadex',
+        official: false,
+        titleNative: '犬とチェンソー',
+      },
+    ])
+  })
+})

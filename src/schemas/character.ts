@@ -24,6 +24,10 @@ export const character = pgTable(
     favorites: integer('favorites'),
   },
   (t) => [
+    index('character_favorites_mal_id_idx').on(
+      t.favorites.desc().nullsLast(),
+      t.malId
+    ),
     index('character_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
     index('character_name_kanji_trgm_idx').using(
       'gin',
