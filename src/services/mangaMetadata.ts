@@ -1,3 +1,4 @@
+import { eq } from 'drizzle-orm'
 /**
  * Fuente `mangaMetadata`: el manager carga `services/{fuente}.js`.
  *
@@ -5,12 +6,13 @@
  * MangaUpdates, MangaDex). Solo metadatos: ningún link de lectura ni `ref` de
  * proveedor (eso sigue bajo demanda en `libs/manga-providers`).
  */
-import { eq } from 'drizzle-orm'
+import { proxyManager } from '../core/proxyManager.js'
 import { db } from '../libs/db.js'
 import {
   type GatheredMetadata,
   createGetJson,
   gatherMangaMetadata,
+  useMetadataProxyPool,
 } from '../libs/manga-metadata/index.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
 import type { ProxyTarget } from '../libs/transport.js'
@@ -50,6 +52,11 @@ const loadContext = async (mangaId: number) => {
     },
   }
 }
+
+// Blocked-proxy swaps draw from the healthy pool.
+useMetadataProxyPool(() =>
+  proxyManager.getAvailableProxies().map((proxy) => proxy.url)
+)
 
 export const fetchMangaMetadata = async (
   task: ScrapingTask,

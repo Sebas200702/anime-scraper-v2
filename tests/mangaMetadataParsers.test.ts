@@ -15,7 +15,11 @@ import {
   parseReleases,
   parseSeries,
 } from '../src/libs/manga-metadata/mangaupdates.js'
-import { retryAfterMsOf } from '../src/libs/manga-metadata/transport.js'
+import {
+  createGetJson,
+  retryAfterMsOf,
+  useMetadataProxyPool,
+} from '../src/libs/manga-metadata/transport.js'
 import {
   IDENTIFYING_USER_AGENT,
   userAgentFor,
@@ -297,5 +301,32 @@ describe('userAgentFor', () => {
     expect(userAgentFor('api.mangadex.org', 'http://p1', true)).toBe(
       IDENTIFYING_USER_AGENT
     )
+  })
+})
+
+describe('createGetJson blocked-proxy swap', () => {
+  test('a 403 swaps to another proxy at once and vets the pair', async () => {
+    const calls: string[] = []
+    const realFetch = globalThis.fetch
+    globalThis.fetch = (async (_url: string, init?: { proxy?: string }) => {
+      calls.push(init?.proxy ?? 'direct')
+      return init?.proxy === 'http://bad:1'
+        ? new Response('{"reason":"Forbidden"}', { status: 403 })
+        : new Response('{"ok":true}', {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          })
+    }) as typeof fetch
+    useMetadataProxyPool(() => ['http://bad:1', 'http://good:2'])
+    try {
+      const getJson = createGetJson('http://bad:1')
+      expect(await getJson('https://api.mangadex.org/manga/x')).toEqual({
+        ok: true,
+      })
+      expect(calls).toEqual(['http://bad:1', 'http://good:2'])
+    } finally {
+      globalThis.fetch = realFetch
+      useMetadataProxyPool(() => [])
+    }
   })
 })
