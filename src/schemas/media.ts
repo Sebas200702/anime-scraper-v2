@@ -27,6 +27,8 @@ export const animeMedia = pgTable(
     source: text('source'),
     priority: integer('priority').notNull().default(100),
     language: text('language'),
+    width: integer('width'),
+    height: integer('height'),
   },
   (t) => [
     index('anime_media_anime_id_type_priority_idx').on(

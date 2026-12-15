@@ -220,6 +220,7 @@ con `refresh_after = NULL` (nunca); solo se refresca lo que puede cambiar:
 ```bash
 bun run incremental:hot        # cada 15 min en prod (presupuesto 150/fuente)
 bun run incremental:slow       # cada 6 h (manga, personas, temas…)
+bun run incremental:manga      # cada 6 h (metadatos de capítulos de manga, 1.400 por corrida)
 bun run incremental:discover   # diario: malDiscovery (anime nuevos) + derivados
 bun run incremental:normalize  # one-off tras cambiar la política (o en el seed)
 ```
@@ -499,6 +500,7 @@ antes de promover, unificá esos duplicados en la base local.
   `GET /stats` → cola por fuente/tipo/estado, vencidas, hot set y últimas
   corridas (protegido con `STATUS_TOKEN` si se define).
 - Schedules (zona UTC): `*/15 * * * *` hot, `0 */6 * * *` slow,
+  `30 */6 * * *` manga (`bun run incremental:manga`, hasta 5 h por corrida),
   `0 3 * * *` discovery y dos de relleno one-off que corren en paralelo (cada
   uno usa su host): `fill-api` (`0,30 * * * *`, `malPerson,malCharacters`) y
   `fill-web` (`1,31 * * * *`, `malPeople,malMangaPage`). Cuando el `pending` de

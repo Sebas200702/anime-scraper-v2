@@ -1,21 +1,22 @@
+import { CONFIG } from '../config/config.js'
 import {
   ALL_DRAIN_SOURCES,
   DEFAULT_BUDGET_PER_SOURCE,
   DEFAULT_DEADLINE_SECONDS,
   DEFAULT_MAX_IN_FLIGHT,
   INCREMENTAL_GROUPS,
+  type IncrementalGroup,
 } from '../config/incremental.js'
-import { CONFIG } from '../config/config.js'
 import { getSourceConfig } from '../config/sources.js'
 import { GenericManager, type RunSummary } from '../core/genericManager.js'
 import { closeDb, pool } from '../libs/db.js'
 import { taskRepository } from '../repositories/tasks.js'
+import { runDiscovery } from './discovery.js'
 import {
   DERIVED_SOURCES,
   INITIALIZERS,
   LISTING_SOURCES,
 } from './initializers.js'
-import { runDiscovery } from './discovery.js'
 import { addSummary, emptySummary } from './runSummary.js'
 
 /**
@@ -23,6 +24,7 @@ import { addSummary, emptySummary } from './runSummary.js'
  *
  *   bun run incremental --drain --group=hot --budget=150
  *   bun run incremental --drain --group=slow --budget=300
+ *   bun run incremental:manga   # metadatos de capítulos de manga, corrida propia
  *   bun run incremental --discover
  *
  * Relleno one-off de una sola fuente (p. ej. la carga inicial del reparto de
@@ -42,7 +44,7 @@ import { addSummary, emptySummary } from './runSummary.js'
 
 interface Args {
   mode: 'drain' | 'discover'
-  group: 'hot' | 'slow' | 'all'
+  group: IncrementalGroup | 'all'
   budget: number
   deadlineSeconds: number
   maxInFlight: number
@@ -62,7 +64,10 @@ const parseArgs = (argv: string[]): Args => {
   const sourcesArg = argv.find((a) => a.startsWith('--sources='))?.split('=')[1]
 
   const group =
-    groupArg === 'hot' || groupArg === 'slow' || groupArg === 'all'
+    groupArg === 'hot' ||
+    groupArg === 'slow' ||
+    groupArg === 'manga' ||
+    groupArg === 'all'
       ? groupArg
       : 'hot'
 

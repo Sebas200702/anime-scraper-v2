@@ -6,7 +6,7 @@
  */
 
 import { sql } from 'drizzle-orm'
-import { index, integer, pgTable, real, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { boolean, index, integer, pgTable, real, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 export const anime = pgTable(
   'anime',
@@ -42,6 +42,7 @@ export const anime = pgTable(
     rank: integer('rank'),
     members: integer('members'),
     favorites: integer('favorites'),
+    isAdult: boolean('is_adult').notNull().default(false),
   },
   (t) => [
     index('anime_year_idx').on(t.year),
@@ -58,6 +59,21 @@ export const anime = pgTable(
     // Case-insensitive title equality (manga preview adaptation lookup).
     index('anime_title_lower_idx').on(sql`lower(${t.title})`),
     index('anime_title_english_lower_idx').on(sql`lower(${t.titleEnglish})`),
+    // Keyset/ordered lists: most members, best score/rank, airing-first popularity.
+    // Index-only scans of the `safe` catalog (`NOT is_adult`), e.g. its counts.
+    index('anime_safe_mal_id_idx').on(t.malId).where(sql`NOT ${t.isAdult}`),
+    index('anime_members_mal_id_idx').on(t.members.desc().nullsLast(), t.malId),
+    index('anime_score_rank_mal_id_idx').on(
+      t.score.desc().nullsLast(),
+      t.rank.asc().nullsLast(),
+      t.malId
+    ),
+    index('anime_airing_popularity_rank_idx')
+      .on(
+        sql`((${t.status} = 'Currently Airing')) DESC NULLS LAST`,
+        t.popularityRank
+      )
+      .where(sql`${t.popularityRank} > 0`),
   ]
 )
 export const animeTitleSynonym = pgTable(
