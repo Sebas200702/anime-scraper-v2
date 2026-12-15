@@ -232,6 +232,24 @@ export const SOURCES: SourceConfig[] = [
     },
   },
   {
+    name: 'mangaMetadata',
+    // Catálogo de metadatos de capítulos y de publicación (MangaBaka cruza
+    // MAL → MangaUpdates/MangaDex; MangaUpdates da fechas, MangaDex títulos y
+    // volúmenes). Solo metadatos, nunca links de lectura. Tres hosts por
+    // tarea: el RateGate cuida MangaUpdates (el más estricto) y
+    // `libs/manga-metadata/transport.ts` limita cada host por proceso.
+    maxWorkers: Number(process.env.MANGA_METADATA_MAX_WORKERS) || 4,
+    pageBatch: 20,
+    taskBatchSize: 200,
+    rateLimit: { perSecond: 1, perMinute: 50 },
+    tasks: {
+      manga_metadata_hydration: {
+        entity: 'mangaMetadata',
+        needsPayload: true,
+      },
+    },
+  },
+  {
     name: 'malPerson',
     // Ficha de persona de la API v2 (`/v2/people/{id}`): sirve para el staff
     // **y** para los personajes (en MAL ambos son personas) y trae nombre,
@@ -571,6 +589,9 @@ export const REFRESH_POLICY: Record<string, RefreshPolicy> = {
   // Reparto de manga (MAL): el manga no "emite", así que el hot de anime no
   // aplica; cold 180 d para que el reparto de los manga en curso crezca.
   manga_mal_characters_hydration: { cold: 180 * 86400, hot: null },
+  // Catálogo de capítulos (S1): `hot` = manga en publicación (capítulo nuevo
+  // cada semana), `cold` = terminado/en pausa: casi inmutable.
+  manga_metadata_hydration: { cold: 180 * 86400, hot: 3 * 86400 },
   manga_mal_details_hydration: { cold: null, hot: null },
   manga_page_hydration: { cold: null, hot: null },
   person_mal_details_hydration: { cold: null, hot: null },
@@ -687,6 +708,12 @@ export const SOURCE_HOSTS: Record<
     // techo de 1 req/s por IP que `malCharacters`.
     host: 'myanimelist.net',
     limits: { perSecond: 1, perMinute: 60 },
+  },
+  mangaMetadata: {
+    // Host más estricto de la tarea; MangaDex y MangaBaka llevan su limiter
+    // propio en `libs/manga-metadata/transport.ts`.
+    host: 'api.mangaupdates.com',
+    limits: { perSecond: 1, perMinute: 50 },
   },
   malMangaPage: {
     host: 'myanimelist.net',

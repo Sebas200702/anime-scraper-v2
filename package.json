@@ -49,6 +49,7 @@
     "malManga:seed-tasks": "bun src/scripts/initializeMalMangaTasks.ts",
     "malCharacters:seed-tasks": "bun src/scripts/initializeMalCharactersTasks.ts",
     "malMangaCharacters:seed-tasks": "bun src/scripts/initializeMalMangaCharactersTasks.ts",
+    "mangaMetadata:seed-tasks": "bun src/scripts/initializeMangaMetadataTasks.ts",
     "malPerson:seed-tasks": "bun src/scripts/initializeMalPersonTasks.ts",
     "anilistMedia:seed-tasks": "bun src/scripts/initializeAnilistMediaTasks.ts",
     "musicMeta:seed-tasks": "bun src/scripts/initializeMusicMetaTasks.ts",

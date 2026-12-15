@@ -50,3 +50,20 @@ export function animeIdForTask(
 
   return undefined
 }
+
+/**
+ * `mal_id` del manga de una tarea cuyo refresh depende de que siga en
+ * publicación (`manga_metadata_hydration`). El resto de tareas de manga no
+ * tienen cadencia `hot` y nunca llegan a consultarlo.
+ */
+export function mangaIdForTask(
+  task: Pick<ScrapingTask, 'entityId' | 'payload'>
+): number | undefined {
+  const payload = (task.payload ?? {}) as Record<string, unknown>
+  const fromPayload = asPositiveInt(payload.mangaId)
+  if (fromPayload) return fromPayload
+  const prefix = 'manga_metadata_'
+  return task.entityId.startsWith(prefix)
+    ? asPositiveInt(task.entityId.slice(prefix.length))
+    : undefined
+}

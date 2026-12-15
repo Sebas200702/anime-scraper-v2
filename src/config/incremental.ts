@@ -32,6 +32,7 @@ export const INCREMENTAL_GROUPS: Record<'hot' | 'slow', string[]> = {
     'malMangaPage',
     'malCharacters',
     'malMangaCharacters', // reparto de manga (MAL HTML, 180 d)
+    'mangaMetadata', // catálogo de capítulos (3 d en publicación, 180 d resto)
     'malPerson',
     'anilistMedia',
     'musicMeta',

@@ -1,0 +1,99 @@
+# Manga chapter metadata: ingest and backfill
+
+Source `mangaMetadata` (task `manga_metadata_hydration`, one per manga) fills
+the chapter catalog and the per-work publication facts in batch. It replaces
+the on-demand resolution of chapter metadata; the reader's page sources
+(`manga_chapter*`, `POST /v1/resolve-manga*`) stay on demand and untouched.
+
+Metadata only: no reading link, provider `ref` or page URL is stored.
+
+## Sources
+
+| Source | Endpoint | Gives |
+| --- | --- | --- |
+| MangaBaka | `GET /v1/source/my-anime-list/{malId}` | crosswalk MAL → MangaUpdates (base-36 id) / MangaDex; final volume, total chapters, licensed, publishers |
+| MangaUpdates | `GET /v1/series/{id}`, `POST /v1/releases/search` | latest chapter, licensed, scanlation completed, anime adaptation range, publishers, magazines; per-chapter release date + group |
+| MangaDex | `GET /manga?title=` (exact `links.mal` only), `/manga/{id}/aggregate`, `/manga/{id}/feed` (en, ja) | every chapter number + volume (aggregate); titles, native titles, upload date, official groups (feed) |
+
+Ids already stored in `manga_external_ids` skip the lookups.
+
+## Merge rules (`libs/manga-metadata/merge.ts`)
+
+- One `manga_chapter_info` row per `(manga_id, number)`.
+- Title / native title / volume / page count: official MangaDex release, then
+  any MangaDex row, then MangaUpdates. A volume lower than one already seen on
+  an earlier chapter is a mislabel and is dropped.
+- Date: earliest **official** release (MANGA Plus, Viz, English publishers of
+  the series), then the first MangaUpdates release, then the MangaDex upload
+  date. `published_official` / `published_by` say which.
+- Publication: MangaUpdates beats MangaBaka per field; the latest chapter also
+  considers the merged rows.
+- Upserts never regress: a value the new run lacks keeps the stored one.
+
+Known coverage limit: licensed series have few English titles on MangaDex
+(their chapters were removed there). Dates and volumes stay complete through
+MangaUpdates; official titles for those series need another source (planned:
+Wikipedia chapter lists).
+
+## Refresh policy
+
+`manga_metadata_hydration`: `hot` 3 days for `manga.status =
+'currently_publishing'`, `cold` 180 days otherwise. Runs in the `slow`
+incremental group.
+
+## Rate limits
+
+Per (host, egress IP), on top of the RateGate (which guards MangaUpdates):
+
+| Host | Default | Env |
+| --- | --- | --- |
+| api.mangaupdates.com | 1/s, 50/min | `MANGA_METADATA_MANGAUPDATES_PER_SECOND` / `_PER_MINUTE` |
+| api.mangadex.org | 3/s, 150/min | `MANGA_METADATA_MANGADEX_PER_SECOND` / `_PER_MINUTE` |
+| api.mangabaka.org | 2/s, 60/min | `MANGA_METADATA_MANGABAKA_PER_SECOND` / `_PER_MINUTE` |
+
+Tasks in flight: `MANGA_METADATA_MAX_WORKERS` (default 4).
+
+## Backfill
+
+Order matters: the schema first (anidev owns the DDL), then the scraper.
+
+1. **Migration (anidev).** Deploy anidev with migration
+   `0036_manga_chapter_metadata` and run `bun run db:migrate`, or apply it by
+   hand with anidev's `odd/tasks/manga-chapter-metadata-prod.sql` (the same
+   SQL plus the drizzle ledger row, so `db:migrate` skips it later; a second
+   run aborts on its guard). Additive: two new tables, three nullable columns.
+2. **Deploy the scraper** with this source (the mirror already has the new
+   tables: `bun run schema:check`).
+3. **Persist the policy** (optional; `REFRESH_POLICY` is the fallback):
+   `bun run db:seed-policy`.
+4. **Seed one task per manga**, most-read first:
+   `bun run mangaMetadata:seed-tasks`
+5. **Drain** (resumable; rerun until the queue is empty):
+
+   ```bash
+   bun src/scripts/incremental.ts --drain --sources=mangaMetadata --budget=100000 --deadline=172800
+   ```
+
+   With the proxy pool (`SCRAPER_MODE=backfill`), raise
+   `MANGA_METADATA_MAX_WORKERS` (e.g. 40): every budget above is per IP.
+
+6. **Verify**:
+
+   ```sql
+   select count(*) mangas, sum(n) chapters, sum(dated) dated, sum(official) official, sum(titled) titled
+   from (select manga_id, count(*) n, count(published_at) dated,
+                count(*) filter (where published_official) official, count(title) titled
+         from manga_chapter_info group by 1) t;
+   select count(*) from manga_publication_info;
+   select status, count(*) from ingest.task where source = 'mangaMetadata' group by 1;
+   ```
+
+Measured locally (single IP, 2026-12-15): Chainsaw Man 5.4 s (247 chapters,
+232 dated, all official), One Piece 25 s (1,202 chapters, 1,202 dated, 526
+official), Berserk 3.7 s (406 chapters), Solo Leveling 5.0 s (201 chapters);
+a second run wrote the same 2,056 rows (idempotent). Most of the 87k catalog
+is short series (2-4 requests). The long tail is MangaUpdates paging, about
+1 s per 100 releases on one IP.
+
+After the backfill the incremental `slow` group keeps it current; the page
+visit is no longer what triggers chapter metadata.
