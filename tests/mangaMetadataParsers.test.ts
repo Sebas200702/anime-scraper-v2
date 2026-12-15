@@ -288,10 +288,14 @@ describe('retryAfterMsOf', () => {
 })
 
 describe('userAgentFor', () => {
-  test('identifying name unless the backfill opts in', () => {
+  test('identifying name when rotation is off', () => {
     expect(userAgentFor('api.mangaupdates.com', 'p1', false)).toBe(
       IDENTIFYING_USER_AGENT
     )
+  })
+
+  test('MangaUpdates rotates by default', () => {
+    expect(userAgentFor('api.mangaupdates.com', 'direct')).toContain('Mozilla')
   })
 
   test('rotation is stable per proxy and limited to MangaUpdates', () => {

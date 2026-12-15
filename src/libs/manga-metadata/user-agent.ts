@@ -1,11 +1,12 @@
 /**
  * User-Agent selection for the metadata APIs.
  *
- * The default is the identifying client name. MangaUpdates throttles by
- * User-Agent across every IP, so a one-off backfill may opt in
- * (`MANGA_METADATA_ROTATE_UA=1`) to a browser User-Agent that stays fixed per
- * proxy; per-IP rate limits and `retry_after` cooldowns still apply. The
- * regular refresh keeps the identifying name.
+ * MangaUpdates throttles by User-Agent across every IP, so its requests use a
+ * browser User-Agent that stays fixed per proxy, in backfills and in the
+ * regular refresh (maintainer decision, 2026-12-15, accepting the risk of a
+ * block). `MANGA_METADATA_ROTATE_UA=0` goes back to the identifying name.
+ * Per-IP rate limits and `retry_after` cooldowns still apply, and every other
+ * host always gets the identifying name.
  */
 export const IDENTIFYING_USER_AGENT = 'anidev-metadata/1.0'
 
@@ -33,7 +34,7 @@ const hashOf = (text: string): number => {
 export const userAgentFor = (
   host: string,
   proxyKey: string,
-  rotate = process.env.MANGA_METADATA_ROTATE_UA === '1'
+  rotate = process.env.MANGA_METADATA_ROTATE_UA !== '0'
 ): string =>
   rotate && ROTATED_HOSTS.has(host)
     ? BROWSERS[hashOf(proxyKey) % BROWSERS.length]!
