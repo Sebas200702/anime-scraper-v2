@@ -55,7 +55,11 @@ Per (host, egress IP), on top of the RateGate (which guards MangaUpdates):
 | api.mangadex.org | 3/s, 150/min | `MANGA_METADATA_MANGADEX_PER_SECOND` / `_PER_MINUTE` |
 | api.mangabaka.org | 2/s, 60/min | `MANGA_METADATA_MANGABAKA_PER_SECOND` / `_PER_MINUTE` |
 
-Tasks in flight: `MANGA_METADATA_MAX_WORKERS` (default 4).
+Tasks in flight: `MANGA_METADATA_MAX_WORKERS` (default 4) together with
+`INCREMENTAL_MAX_IN_FLIGHT`; claimed batch: `MANGA_METADATA_TASK_BATCH`
+(default 200). The manager drains a whole batch before claiming the next,
+so a proxied backfill wants a large batch, e.g. 600 in flight, batch 10000,
+`TASK_LEASE_SECONDS=3600` (so the reaper never recycles live tasks).
 
 ## Backfill
 

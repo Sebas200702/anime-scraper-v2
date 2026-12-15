@@ -240,7 +240,10 @@ export const SOURCES: SourceConfig[] = [
     // `libs/manga-metadata/transport.ts` limita cada host por proceso.
     maxWorkers: Number(process.env.MANGA_METADATA_MAX_WORKERS) || 4,
     pageBatch: 20,
-    taskBatchSize: 200,
+    // The manager drains a whole claimed batch before claiming the next, so a
+    // proxied backfill raises it (e.g. 10000) to keep hundreds of tasks busy
+    // instead of waiting on the slowest long series of each 200.
+    taskBatchSize: Number(process.env.MANGA_METADATA_TASK_BATCH) || 200,
     rateLimit: { perSecond: 1, perMinute: 50 },
     tasks: {
       manga_metadata_hydration: {
