@@ -86,10 +86,10 @@ production dump, keeping the old DB renamed).
 Order matters: the schema first (anidev owns the DDL), then the scraper.
 
 1. **Migration (anidev).** Deploy anidev with migration
-   `0036_manga_chapter_metadata` and run `bun run db:migrate`, or apply it by
+   `0037_manga_chapter_metadata` and run `bun run db:migrate`, or apply it by
    hand with anidev's `odd/tasks/manga-chapter-metadata-prod.sql` (the same
    SQL plus the drizzle ledger row, so `db:migrate` skips it later; a second
-   run aborts on its guard). Additive: two new tables, three nullable columns.
+   run aborts on its guard). Additive: three new tables, three nullable columns.
 2. **Deploy the scraper** with this source (the mirror already has the new
    tables: `bun run schema:check`).
 3. **Persist the policy** (optional; `REFRESH_POLICY` is the fallback):

@@ -51,6 +51,11 @@ export const manga = pgTable(
     index('manga_title_english_lower_idx').on(sql`lower(${t.titleEnglish})`),
     // Index-only scans of the `safe` catalog (`NOT is_adult`), e.g. its counts.
     index('manga_safe_mal_id_idx').on(t.malId).where(sql`NOT ${t.isAdult}`),
+    // Default safe list (`NOT is_adult ORDER BY score DESC NULLS LAST,
+    // ranking ASC NULLS LAST, mal_id LIMIT n`): index-ordered, no sort.
+    index('manga_list_score_idx')
+      .on(t.score.desc().nullsLast(), t.ranking.asc().nullsLast(), t.malId)
+      .where(sql`NOT ${t.isAdult}`),
     index('manga_members_mal_id_idx').on(t.members.desc().nullsLast(), t.malId),
     index('manga_publishing_popularity_rank_idx')
       .on(
