@@ -48,6 +48,7 @@ import { OpenSubtitlesProvider } from './libs/video-providers/opensubtitles-prov
 import { ProviderRegistry } from './libs/video-providers/registry.js'
 import { TatakaiProvider } from './libs/video-providers/tatakai-provider.js'
 import { TioAnimeProvider } from './libs/video-providers/tioanime-provider.js'
+import { startEgress } from './libs/egress/start.js'
 import { taskRepository } from './repositories/tasks.js'
 import { createProviderServerHandler } from './server/providerServer.js'
 import { discoveryWarnings } from './shared/discoveryWarnings.js'
@@ -57,6 +58,9 @@ const PORT = Number(process.env.PORT ?? 3000)
 const STALE_AFTER_MS =
   Number(process.env.HEALTH_STALE_SECONDS ?? 8 * 3600) * 1000
 const STATUS_TOKEN = process.env.STATUS_TOKEN
+
+// Before the registries below: their providers read PROVIDER_PROXY_URL.
+const egress = startEgress()
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body, null, 2), {
@@ -130,6 +134,8 @@ const health = async () => {
       uptimeSeconds: Math.floor(process.uptime()),
       due,
       stale,
+      // Informative: a dead tunnel recovers by itself, a restart adds nothing.
+      egress: egress?.monitor.status() ?? null,
       lastRun: run ?? null,
     },
     stale ? 503 : 200
@@ -277,6 +283,7 @@ const shutdown = async () => {
   if (shuttingDown) return
   shuttingDown = true
   server.stop()
+  await egress?.stop()
   await closeDb().catch(() => {})
   process.exit(0)
 }

@@ -1,4 +1,5 @@
 import { ISO639_2_TO_BCP47 } from '../languages/canonical.js'
+import { createProviderFetch } from './provider-proxy.js'
 import type {
   NormalizedSubtitleTrack,
   SubtitleProvider,
@@ -50,7 +51,7 @@ export class OpenSubtitlesProvider implements SubtitleProvider {
   private readonly imdbIdCache = new Map<number, string | null>()
 
   constructor(options: OpenSubtitlesProviderOptions = {}) {
-    this.fetchImpl = options.fetchImpl ?? fetch
+    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
     this.aniZipBaseUrl = stripTrailingSlashes(
       options.aniZipBaseUrl ?? DEFAULT_ANIZIP_BASE_URL
     )

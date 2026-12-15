@@ -166,23 +166,36 @@ usa Kitsu si tu red no alcanza `api.jikan.moe`); `--stage1-only` omite la etapa
 los límites de `SOURCE_HOSTS`, y cada tarea usa una IP distinta del pool. TVDB es
 la excepción (cuota por API key): va sin proxy y con una sola tarea en vuelo.
 
-## Proxy de proveedores de video (WARP)
+## Salida de los proveedores (WARP)
 
-Miruro y JKAnime están detrás de Cloudflare, que devuelve `403` a las IPs de
-datacenter (el VPS). Para sacar solo el tráfico de esos proveedores por otra IP
-sin añadir servicios en Dokploy, el contenedor puede levantar `wireproxy`
-(WireGuard en espacio de usuario, sin privilegios) con Cloudflare WARP:
+Todos los proveedores on demand (video, manga y música) salen por Cloudflare
+WARP: oculta la IP del VPS y evita el `403` que Miruro y JKAnime devuelven a las
+IPs de datacenter. El servidor levanta `wireproxy` (WireGuard en espacio de
+usuario, sin privilegios) en `127.0.0.1:1081`:
 
 1. Genera las credenciales una vez: `wgcf register --accept-tos && wgcf generate`.
 2. En Dokploy → aplicación del scraper → Environment:
    `WARP_WIREGUARD_CONF_B64=<base64 -w0 wgcf-profile.conf>` (es un secreto).
-3. Redespliega. El entrypoint arranca `wireproxy` en `127.0.0.1:1081` y exporta
-   `PROVIDER_PROXY_URL=http://127.0.0.1:1081` para el servidor.
+3. Redespliega.
 
-También puedes definir `PROVIDER_PROXY_URL` a mano con cualquier proxy
-`http(s)://` (no se aceptan `socks`: el `fetch` de Bun los ignoraría en
-silencio). Sin ninguna de las dos variables el scraper sale directo. Los
-schedules por `docker exec` no usan proveedores, así que no heredan el proxy.
+**Nunca sale directo con el túnel caído.** El servidor prueba el túnel con una
+petición real cada 30 s y cada vez que falla un proveedor. Si no responde:
+
+- las peticiones fallan (`egress tunnel down`) sin usar la IP del VPS y sin
+  pausar la fuente 30 min;
+- reinicia `wireproxy`, primero con el mismo endpoint y luego con los demás
+  puertos UDP de WARP (2408, 500, 1701, 4500), hasta recuperarlo.
+
+`GET /health` muestra el estado en `egress` (`up`, `endpoint`, `restarts`,
+`since`) sin dar 503 por ello; los logs registran `"scope":"egress"`. Si queda en
+`still_down`, genera credenciales nuevas o revisa que el VPS permita UDP
+saliente. El detalle de `wireproxy` está en `/tmp/wireproxy.log`.
+
+También puedes definir `PROVIDER_PROXY_URL` con cualquier proxy `http(s)://` (no
+se aceptan `socks`: el `fetch` de Bun los ignoraría en silencio). Tiene prioridad
+sobre WARP y se vigila igual, pero no se reinicia. Sin ninguna de las dos
+variables el scraper sale directo: solo para desarrollo local. Los schedules por
+`docker exec` no usan proveedores, así que no heredan el proxy.
 
 ## Fuentes de video en español
 

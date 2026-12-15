@@ -1,3 +1,4 @@
+import { EgressDownError } from '../egress/guard.js'
 import { MANGADEX_USER_AGENT, MANGA_FETCH_TIMEOUT_MS } from './constants.js'
 import type { MangaDexGuard } from './mangadex-guard.js'
 
@@ -72,7 +73,9 @@ export class MangaDexClient {
         signal: AbortSignal.timeout(MANGA_FETCH_TIMEOUT_MS),
       })
     } catch (error) {
-      await this.options.guard.recordFailure()
+      if (!(error instanceof EgressDownError)) {
+        await this.options.guard.recordFailure()
+      }
       throw error
     }
   }

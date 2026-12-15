@@ -1,11 +1,13 @@
+import { throughEgress } from '../egress/guard.js'
+
 /**
- * Optional outbound proxy for the video providers (Miruro, JKAnime).
+ * Optional outbound proxy for every provider (video, manga, music).
  *
  * @remarks
- * Their sites sit behind Cloudflare, which challenges datacenter IPs with a
- * 403. `PROVIDER_PROXY_URL` routes only provider traffic through another egress
- * (the container entrypoint starts a WARP `wireproxy` on 127.0.0.1:1081 when
- * `WARP_WIREGUARD_CONF_B64` is set). Only HTTP(S) proxies are accepted: Bun's
+ * It hides the server's IP, which some sites also block (403). With
+ * `WARP_WIREGUARD_CONF_B64` the server starts a WARP `wireproxy` and sets
+ * `PROVIDER_PROXY_URL` (see `libs/egress`). While that tunnel is down requests
+ * fail; they never go out directly. Only HTTP(S) proxies are accepted: Bun's
  * `fetch` would silently ignore a `socks5://` URL and go out directly.
  */
 
@@ -40,8 +42,10 @@ export const createProviderFetch = (
 ): typeof fetch => {
   if (!proxyUrl) return globalThis.fetch
   return ((input, init) =>
-    globalThis.fetch(input, {
-      ...init,
-      proxy: proxyUrl,
-    } as unknown as RequestInit)) as typeof fetch
+    throughEgress(() =>
+      globalThis.fetch(input, {
+        ...init,
+        proxy: proxyUrl,
+      } as unknown as RequestInit)
+    )) as typeof fetch
 }
