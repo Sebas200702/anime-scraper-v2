@@ -5,10 +5,10 @@ import {
   parseMangaBaka,
 } from '../src/libs/manga-metadata/mangabaka.js'
 import { parseCovers } from '../src/libs/manga-metadata/mangadex-covers.js'
+import { pickLinkedSeries } from '../src/libs/manga-metadata/mangadex-search.js'
 import {
   parseAggregate,
   parseFeed,
-  pickLinkedSeries,
 } from '../src/libs/manga-metadata/mangadex.js'
 import {
   parseReleases,
@@ -152,10 +152,13 @@ describe('MangaDex', () => {
     const body = {
       data: [
         { id: 'a', attributes: { links: { mal: '999' } } },
-        { id: 'b', attributes: { links: { mal: '116778' } } },
+        { id: 'b', attributes: { links: { mal: '116778', mu: 'ylx5wzn' } } },
       ],
     }
-    expect(pickLinkedSeries(body, 116778)).toBe('b')
+    expect(pickLinkedSeries(body, 116778)).toEqual({
+      id: 'b',
+      mangaupdatesId: 75336092483,
+    })
     expect(pickLinkedSeries(body, 1)).toBeUndefined()
   })
 

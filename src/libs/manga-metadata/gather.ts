@@ -1,6 +1,11 @@
 import { fetchMangaBaka } from './mangabaka.js'
 import { fetchCovers } from './mangadex-covers.js'
-import { fetchAggregate, fetchFeed, findMangaDexId } from './mangadex.js'
+import {
+  type MangaDexSeries,
+  fetchMangaDexSeries,
+  findMangaDexSeries,
+} from './mangadex-search.js'
+import { fetchAggregate, fetchFeed } from './mangadex.js'
 import { fetchReleases, fetchSeries } from './mangaupdates.js'
 import { notFoundAsUndefined } from './transport.js'
 import type {
@@ -41,12 +46,26 @@ const settle = async <T>(
   }
 }
 
+/** The MangaDex series: stored id (re-read only when its links are needed), else a search. */
+const lookupMangaDex = (
+  context: MangaMetadataContext,
+  getJson: GetJson
+): Promise<MangaDexSeries | undefined> => {
+  const { mangadexId, mangaupdatesId } = context.ids
+  if (mangadexId && mangaupdatesId) return Promise.resolve({ id: mangadexId })
+  if (mangadexId) return fetchMangaDexSeries(getJson, mangadexId)
+  return findMangaDexSeries(getJson, context.mangaId, context.titles)
+}
+
 /**
- * Gathers the metadata of one manga: MangaBaka crosswalk first (ids and
- * per-work facts), then MangaUpdates (series + dated releases) and MangaDex
- * (aggregate + en/ja feed) in parallel. Ids already stored win over lookups.
+ * Gathers the metadata of one manga. MangaDex is looked up first: its
+ * `links.mu` gives the MangaUpdates id. MangaBaka (bandwidth-capped) is only
+ * asked when that id is still unknown. Then MangaUpdates (series + dated
+ * releases) and MangaDex (aggregate + en/ja feed + covers) run in parallel.
+ * Ids already stored win over lookups.
  *
- * @throws The first source error when every source failed (task retries).
+ * @throws The first source error when nothing at all was gathered and some
+ * source failed (the task retries); an unknown work just yields nothing.
  */
 export const gatherMangaMetadata = async (
   context: MangaMetadataContext,
@@ -55,37 +74,45 @@ export const gatherMangaMetadata = async (
 ): Promise<GatheredMetadata> => {
   const failures: unknown[] = []
   const publication: { source: MetadataSource; facts: PublicationFacts }[] = []
-  const baka = await settle(
-    'mangabaka',
-    () => fetchMangaBaka(getJson, context.mangaId),
+  const series = await settle(
+    'mangadex',
+    () => lookupMangaDex(context, getJson),
     failures,
     log
   )
-  if (baka) publication.push({ source: 'mangabaka', facts: baka.facts })
-
-  const mangaupdatesId = context.ids.mangaupdatesId ?? baka?.ids.mangaupdatesId
-  const mangaupdates = async (): Promise<ChapterFact[]> => {
-    if (!mangaupdatesId) return []
-    const series = await fetchSeries(getJson, mangaupdatesId)
-    if (!series) return []
-    publication.push({ source: 'mangaupdates', facts: series.facts })
-    return fetchReleases(getJson, mangaupdatesId, series.officialGroups)
+  let mangadexId = context.ids.mangadexId ?? series?.id
+  let mangaupdatesId = context.ids.mangaupdatesId ?? series?.mangaupdatesId
+  let mangabakaIds: MetadataIds = {}
+  if (!mangaupdatesId) {
+    const baka = await settle(
+      'mangabaka',
+      () => fetchMangaBaka(getJson, context.mangaId),
+      failures,
+      log
+    )
+    if (baka) publication.push({ source: 'mangabaka', facts: baka.facts })
+    mangabakaIds = baka?.ids ?? {}
+    mangaupdatesId = baka?.ids.mangaupdatesId
+    mangadexId ??= baka?.ids.mangadexId
   }
 
-  let mangadexId = context.ids.mangadexId ?? baka?.ids.mangadexId
+  const muId = mangaupdatesId
+  const mangaupdates = async (): Promise<ChapterFact[]> => {
+    if (!muId) return []
+    const found = await fetchSeries(getJson, muId)
+    if (!found) return []
+    publication.push({ source: 'mangaupdates', facts: found.facts })
+    return fetchReleases(getJson, muId, found.officialGroups)
+  }
+
   let volumes: VolumeFact[] = []
+  const mdId = mangadexId
   const mangadex = async (): Promise<ChapterFact[]> => {
-    mangadexId ??= await findMangaDexId(
-      getJson,
-      context.mangaId,
-      context.titles
-    )
-    if (!mangadexId) return []
-    const id = mangadexId
+    if (!mdId) return []
     const [aggregate, feed, covers] = await Promise.all([
-      fetchAggregate(getJson, id),
-      fetchFeed(getJson, id),
-      fetchCovers(getJson, id),
+      fetchAggregate(getJson, mdId),
+      fetchFeed(getJson, mdId),
+      fetchCovers(getJson, mdId),
     ])
     volumes = covers
     return [...aggregate, ...feed]
@@ -96,13 +123,14 @@ export const gatherMangaMetadata = async (
     settle('mangadex', mangadex, failures, log),
   ])
   const chapters = [...(muFacts ?? []), ...(mdFacts ?? [])]
-  if (failures.length === 3) throw failures[0]
+  const empty = chapters.length === 0 && publication.length === 0
+  if (empty && failures.length > 0) throw failures[0]
 
   const ids: MetadataIds = {
     ...context.ids,
-    ...baka?.ids,
-    ...(mangaupdatesId ? { mangaupdatesId } : {}),
-    ...(mangadexId ? { mangadexId } : {}),
+    ...mangabakaIds,
+    ...(muId ? { mangaupdatesId: muId } : {}),
+    ...(mdId ? { mangadexId: mdId } : {}),
   }
   return { mangaId: context.mangaId, ids, chapters, volumes, publication }
 }

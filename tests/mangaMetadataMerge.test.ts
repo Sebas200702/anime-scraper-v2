@@ -207,6 +207,53 @@ describe('gatherMangaMetadata', () => {
   })
 })
 
+describe('gatherMangaMetadata crosswalk', () => {
+  test('MangaDex links.mu gives the MangaUpdates id; MangaBaka is skipped', async () => {
+    const urls: string[] = []
+    const getJson: GetJson = async (url) => {
+      urls.push(url)
+      if (url.includes('/manga?'))
+        return {
+          data: [
+            {
+              id: 'md',
+              attributes: { links: { mal: '116778', mu: 'ylx5wzn' } },
+            },
+          ],
+        }
+      if (url.includes('/series/')) return { series_id: 1, publishers: [] }
+      if (url.includes('releases')) return { total_hits: 0, results: [] }
+      return { total: 0, data: [] }
+    }
+    const result = await gatherMangaMetadata(
+      { mangaId: 116778, titles: ['Chainsaw Man'], ids: {} },
+      getJson
+    )
+    expect(result.ids).toEqual({
+      mangaupdatesId: 75336092483,
+      mangadexId: 'md',
+    })
+    expect(urls.some((url) => url.includes('mangabaka'))).toBe(false)
+  })
+
+  test('MangaBaka fills the MangaUpdates id when MangaDex has none', async () => {
+    const getJson: GetJson = async (url) => {
+      if (url.includes('/manga?')) return { data: [] }
+      if (url.includes('mangabaka'))
+        return {
+          data: { series: [{ id: 9, source: { manga_updates: { id: 'a' } } }] },
+        }
+      if (url.includes('/series/')) return { series_id: 10, publishers: [] }
+      return { total_hits: 0, results: [] }
+    }
+    const result = await gatherMangaMetadata(
+      { mangaId: 1, titles: ['X'], ids: {} },
+      getJson
+    )
+    expect(result.ids).toEqual({ mangabakaId: 9, mangaupdatesId: 10 })
+  })
+})
+
 describe('tasks', () => {
   test('one task per missing manga, popular first', () => {
     const rows = mangaMetadataTaskRows([1, 2, 3], new Set(['manga_metadata_2']))

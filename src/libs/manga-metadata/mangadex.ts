@@ -6,7 +6,6 @@ export const MANGADEX_BASE = 'https://api.mangadex.org'
 const FEED_LIMIT = 500
 /** 20 × 500 en/ja rows covers every series; the aggregate fills numbers. */
 const MAX_FEED_PAGES = 20
-const MAX_SEARCH_TITLES = 2
 const CONTENT_RATINGS = ['safe', 'suggestive', 'erotica', 'pornographic']
 /** Title languages: `en` → `title`, `ja` → `titleNative`. */
 const TITLE_LANGUAGES = ['en', 'ja']
@@ -14,34 +13,6 @@ const TITLE_LANGUAGES = ['en', 'ja']
 const ratings = (query: URLSearchParams) => {
   for (const rating of CONTENT_RATINGS) query.append('contentRating[]', rating)
   return query
-}
-
-/** The MangaDex series whose `links.mal` is exactly this MAL id. */
-export const pickLinkedSeries = (
-  body: unknown,
-  malId: number
-): string | undefined =>
-  asArray(asRecord(body)?.data)
-    .map(asRecord)
-    .find(
-      (entry) =>
-        asRecord(asRecord(entry?.attributes)?.links)?.mal === String(malId)
-    )?.id as string | undefined
-
-export const findMangaDexId = async (
-  getJson: GetJson,
-  malId: number,
-  titles: readonly string[]
-): Promise<string | undefined> => {
-  for (const title of titles.slice(0, MAX_SEARCH_TITLES)) {
-    const query = ratings(new URLSearchParams({ title, limit: '10' }))
-    const id = pickLinkedSeries(
-      await getJson(`${MANGADEX_BASE}/manga?${query}`),
-      malId
-    )
-    if (id) return id
-  }
-  return undefined
 }
 
 /** `/manga/{id}/aggregate`: every numbered chapter of every language + volume. */

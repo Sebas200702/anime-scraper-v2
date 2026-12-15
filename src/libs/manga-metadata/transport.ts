@@ -43,6 +43,9 @@ const limiterFor = (host: string, proxy?: ProxyTarget) => {
   return limiter
 }
 
+/** MangaBaka is only a crosswalk fallback: one attempt, never a retry storm. */
+const MANGABAKA_HOST = 'api.mangabaka.org'
+
 /** Generic client name: metadata APIs ask for an identifying UA, not a browser. */
 const USER_AGENT = 'anidev-metadata/1.0'
 
@@ -50,23 +53,33 @@ const USER_AGENT = 'anidev-metadata/1.0'
 export const createGetJson =
   (proxy?: ProxyTarget): GetJson =>
   async (url, init) => {
-    const limiter = limiterFor(new URL(url).host, proxy)
+    const host = new URL(url).host
+    const limiter = limiterFor(host, proxy)
     if (limiter) await limiter()
-    return fetcher<unknown>({
-      url,
-      method: init?.method ?? 'GET',
-      headers: {
-        'User-Agent': USER_AGENT,
-        Accept: 'application/json',
-        ...(init?.body !== undefined
-          ? { 'Content-Type': 'application/json' }
-          : {}),
-      },
-      ...(init?.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
-      ...(proxy ? { agent: proxy } : {}),
-      timeoutMs: 15_000,
-    })
+    return request(url, init, proxy, host === MANGABAKA_HOST)
   }
+
+const request = (
+  url: string,
+  init: Parameters<GetJson>[1],
+  proxy: ProxyTarget | undefined,
+  once: boolean
+) =>
+  fetcher<unknown>({
+    url,
+    method: init?.method ?? 'GET',
+    headers: {
+      'User-Agent': USER_AGENT,
+      Accept: 'application/json',
+      ...(init?.body !== undefined
+        ? { 'Content-Type': 'application/json' }
+        : {}),
+    },
+    ...(init?.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
+    ...(proxy ? { agent: proxy } : {}),
+    ...(once ? { retry: { maxAttempts: 1 } } : {}),
+    timeoutMs: 15_000,
+  })
 
 /** A 404 means "this source does not know the work", not a failure. */
 export const notFoundAsUndefined = async <T>(
