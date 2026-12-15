@@ -1,5 +1,5 @@
 /**
- * ESPEJO de `anidev-v2/src/lib/db/schemas/manga-chapter-info, manga-publication-info` — anidev-v2 es el dueño del
+ * ESPEJO de `anidev-v2/src/lib/db/schemas/manga-chapter-info, manga-publication-info, manga-volume-info` — anidev-v2 es el dueño del
  * DDL y el scraper solo lo refleja para escribir en la misma forma.
  *
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
@@ -64,3 +64,26 @@ export const mangaPublicationInfo = pgTable('manga_publication_info', {
     .notNull()
     .defaultNow(),
 })
+
+export const mangaVolumeInfo = pgTable(
+  'manga_volume_info',
+  {
+    id: serial('id').primaryKey(),
+    mangaId: integer('manga_id')
+      .notNull()
+      .references(() => manga.malId, { onDelete: 'cascade' }),
+    volume: numeric('volume', { precision: 8, scale: 2 }).notNull(),
+    coverUrl: text('cover_url'),
+    coverLocale: text('cover_locale'),
+    sources: text('sources').array().notNull().default([]),
+    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .notNull()
+      .defaultNow(),
+  },
+  (t) => [
+    uniqueIndex('manga_volume_info_manga_volume_unique').on(
+      t.mangaId,
+      t.volume
+    ),
+  ]
+)

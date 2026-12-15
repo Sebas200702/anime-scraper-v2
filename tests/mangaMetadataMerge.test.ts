@@ -108,6 +108,7 @@ describe('mergePublication', () => {
         mangaId: 1,
         ids: {},
         chapters: [],
+        volumes: [],
         publication: [
           {
             source: 'mangabaka',
@@ -145,7 +146,7 @@ describe('mergePublication', () => {
   test('nothing gathered → null', () => {
     expect(
       mergePublication(
-        { mangaId: 1, ids: {}, chapters: [], publication: [] },
+        { mangaId: 1, ids: {}, chapters: [], volumes: [], publication: [] },
         []
       )
     ).toBeNull()
@@ -162,6 +163,13 @@ describe('gatherMangaMetadata', () => {
       if (url.includes('mangabaka')) throw new Error('down')
       if (url.includes('/series/')) return { series_id: 5, publishers: [] }
       if (url.includes('releases')) return { total_hits: 0, results: [] }
+      if (url.includes('/cover?'))
+        return {
+          total: 1,
+          data: [
+            { attributes: { volume: '1', fileName: 'a.jpg', locale: 'ja' } },
+          ],
+        }
       if (url.includes('/aggregate'))
         return {
           volumes: {
@@ -180,6 +188,13 @@ describe('gatherMangaMetadata', () => {
       { number: '1', source: 'mangadex', volume: '1' },
     ])
     expect(result.publication.map((p) => p.source)).toEqual(['mangaupdates'])
+    expect(result.volumes).toEqual([
+      {
+        volume: '1',
+        coverUrl: 'https://uploads.mangadex.org/covers/md/a.jpg.512.jpg',
+        coverLocale: 'ja',
+      },
+    ])
   })
 
   test('every source failing rethrows (the task retries)', async () => {

@@ -8,7 +8,8 @@ import type { ScrapingTask } from '../types/index.js'
 
 /**
  * Funde lo reunido de un manga en las filas de `manga_chapter_info` (una por
- * número de capítulo) y `manga_publication_info`. Puro.
+ * número de capítulo), `manga_volume_info` (portada por tomo, miniatura de
+ * sus capítulos) y `manga_publication_info`. Puro.
  */
 export const processMangaMetadata = (
   raw: GatheredMetadata,
@@ -19,6 +20,7 @@ export const processMangaMetadata = (
     mangaId: raw.mangaId,
     ids: raw.ids,
     chapters,
+    volumes: raw.volumes,
     publication: mergePublication(raw, chapters),
   }
 }

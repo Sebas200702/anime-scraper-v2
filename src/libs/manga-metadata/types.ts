@@ -32,6 +32,13 @@ export interface ChapterFact {
   readonly pageCount?: number
 }
 
+/** One volume cover (`manga_volume_info` row without the manga id). */
+export interface VolumeFact {
+  readonly volume: string
+  readonly coverUrl: string
+  readonly coverLocale?: string
+}
+
 export interface PublisherEntry {
   readonly name: string
   readonly type: string
@@ -83,6 +90,7 @@ export interface GatheredMetadata {
   readonly mangaId: number
   readonly ids: MetadataIds
   readonly chapters: readonly ChapterFact[]
+  readonly volumes: readonly VolumeFact[]
   /** One entry per source that answered (MangaBaka, MangaUpdates). */
   readonly publication: readonly {
     readonly source: MetadataSource
@@ -95,6 +103,7 @@ export interface MangaMetadataResult {
   readonly mangaId: number
   readonly ids: MetadataIds
   readonly chapters: ChapterInfoRow[]
+  readonly volumes: readonly VolumeFact[]
   readonly publication: PublicationRow | null
 }
 

@@ -5,6 +5,7 @@ import { mangaExternalIds } from '../schemas/mangaExternal.js'
 import {
   mangaChapterInfo,
   mangaPublicationInfo,
+  mangaVolumeInfo,
 } from '../schemas/mangaMetadata.js'
 import { chunk } from '../utils/chunk.js'
 
@@ -21,7 +22,8 @@ const withDate = (column: { name: string }) =>
 
 /**
  * Guarda el catálogo de metadatos: ids externos (sin pisar uno conocido con
- * `null`), la ficha de publicación y una fila por capítulo. Idempotente:
+ * `null`), la ficha de publicación, una portada por tomo y una fila por
+ * capítulo. Idempotente:
  * upsert por `(manga_id)` y `(manga_id, number)`; nunca borra capítulos.
  */
 export const mangaMetadataRepository = {
@@ -57,6 +59,29 @@ export const mangaMetadataRepository = {
           .onConflictDoUpdate({
             target: mangaPublicationInfo.mangaId,
             set: { ...result.publication, updatedAt: sql`now()` },
+          })
+      }
+
+      for (const batch of chunk([...result.volumes], 1_000)) {
+        await db
+          .insert(mangaVolumeInfo)
+          .values(
+            batch.map((volume) => ({
+              mangaId,
+              volume: volume.volume,
+              coverUrl: volume.coverUrl,
+              coverLocale: volume.coverLocale ?? null,
+              sources: ['mangadex'],
+            }))
+          )
+          .onConflictDoUpdate({
+            target: [mangaVolumeInfo.mangaId, mangaVolumeInfo.volume],
+            set: {
+              coverUrl: keep(mangaVolumeInfo.coverUrl),
+              coverLocale: keep(mangaVolumeInfo.coverLocale),
+              sources: excluded(mangaVolumeInfo.sources),
+              updatedAt: sql`now()`,
+            },
           })
       }
 

@@ -5,6 +5,7 @@ Scraper side of anidev `odd/tasks/manga-chapter-metadata.md` (specs S1-S5 and th
 ## Tasks
 
 - T2: mirror (`manga_chapter_info`, `manga_publication_info`, new `manga_external_ids` columns); `libs/manga-metadata` (parsers, pure merge, transport); `services|processors|repositories/mangaMetadata.ts`.
+- T2b (S6): `manga_volume_info` mirror + `libs/manga-metadata/mangadex-covers.ts` (one cover per volume) written by the same task.
 - T3: `initializeMangaMetadataTasks` + `mangaMetadata:seed-tasks`; `REFRESH_POLICY.manga_metadata_hydration` (hot 3 d = `currently_publishing`, cold 180 d) with the manga-aware branch in `genericManager.refreshSecondsForTask`; `slow` group; backfill runbook.
 
 ## Log

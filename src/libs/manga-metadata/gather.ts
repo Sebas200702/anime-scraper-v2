@@ -1,4 +1,5 @@
 import { fetchMangaBaka } from './mangabaka.js'
+import { fetchCovers } from './mangadex-covers.js'
 import { fetchAggregate, fetchFeed, findMangaDexId } from './mangadex.js'
 import { fetchReleases, fetchSeries } from './mangaupdates.js'
 import { notFoundAsUndefined } from './transport.js'
@@ -9,6 +10,7 @@ import type {
   MetadataIds,
   MetadataSource,
   PublicationFacts,
+  VolumeFact,
 } from './types.js'
 
 /** What the DB already knows about the work. */
@@ -71,6 +73,7 @@ export const gatherMangaMetadata = async (
   }
 
   let mangadexId = context.ids.mangadexId ?? baka?.ids.mangadexId
+  let volumes: VolumeFact[] = []
   const mangadex = async (): Promise<ChapterFact[]> => {
     mangadexId ??= await findMangaDexId(
       getJson,
@@ -79,10 +82,12 @@ export const gatherMangaMetadata = async (
     )
     if (!mangadexId) return []
     const id = mangadexId
-    const [aggregate, feed] = await Promise.all([
+    const [aggregate, feed, covers] = await Promise.all([
       fetchAggregate(getJson, id),
       fetchFeed(getJson, id),
+      fetchCovers(getJson, id),
     ])
+    volumes = covers
     return [...aggregate, ...feed]
   }
 
@@ -99,5 +104,5 @@ export const gatherMangaMetadata = async (
     ...(mangaupdatesId ? { mangaupdatesId } : {}),
     ...(mangadexId ? { mangadexId } : {}),
   }
-  return { mangaId: context.mangaId, ids, chapters, publication }
+  return { mangaId: context.mangaId, ids, chapters, volumes, publication }
 }

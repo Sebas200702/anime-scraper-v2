@@ -13,7 +13,7 @@ Metadata only: no reading link, provider `ref` or page URL is stored.
 | --- | --- | --- |
 | MangaBaka | `GET /v1/source/my-anime-list/{malId}` | crosswalk MAL → MangaUpdates (base-36 id) / MangaDex; final volume, total chapters, licensed, publishers |
 | MangaUpdates | `GET /v1/series/{id}`, `POST /v1/releases/search` | latest chapter, licensed, scanlation completed, anime adaptation range, publishers, magazines; per-chapter release date + group |
-| MangaDex | `GET /manga?title=` (exact `links.mal` only), `/manga/{id}/aggregate`, `/manga/{id}/feed` (en, ja) | every chapter number + volume (aggregate); titles, native titles, upload date, official groups (feed) |
+| MangaDex | `GET /manga?title=` (exact `links.mal` only), `/manga/{id}/aggregate`, `/manga/{id}/feed` (en, ja), `/cover?manga[]=` | every chapter number + volume (aggregate); titles, native titles, upload date, official groups (feed); one cover per volume (covers) |
 
 Ids already stored in `manga_external_ids` skip the lookups.
 
@@ -26,6 +26,10 @@ Ids already stored in `manga_external_ids` skip the lookups.
 - Date: earliest **official** release (MANGA Plus, Viz, English publishers of
   the series), then the first MangaUpdates release, then the MangaDex upload
   date. `published_official` / `published_by` say which.
+- Volume covers (`manga_volume_info`): one per volume, original `ja` edition
+  first, then `en`, then any locale; alternate covers (`1.1` next to `1`)
+  are skipped. A chapter's thumbnail is its volume's cover; chapters not yet
+  collected in a volume fall back to the manga cover (anidev side).
 - Publication: MangaUpdates beats MangaBaka per field; the latest chapter also
   considers the merged rows.
 - Upserts never regress: a value the new run lacks keeps the stored one.
@@ -88,10 +92,10 @@ Order matters: the schema first (anidev owns the DDL), then the scraper.
    select status, count(*) from ingest.task where source = 'mangaMetadata' group by 1;
    ```
 
-Measured locally (single IP, 2026-12-15): Chainsaw Man 5.4 s (247 chapters,
+Measured locally (single IP, 2026-12-15, covers included): Chainsaw Man 5.4 s (247 chapters,
 232 dated, all official), One Piece 25 s (1,202 chapters, 1,202 dated, 526
 official), Berserk 3.7 s (406 chapters), Solo Leveling 5.0 s (201 chapters);
-a second run wrote the same 2,056 rows (idempotent). Most of the 87k catalog
+a second run wrote the same 2,056 rows (idempotent). Chapters with a volume cover: One Piece 1,060/1,202, Chainsaw Man 201/247, Berserk 381/406, Solo Leveling 155/201. Most of the 87k catalog
 is short series (2-4 requests). The long tail is MangaUpdates paging, about
 1 s per 100 releases on one IP.
 

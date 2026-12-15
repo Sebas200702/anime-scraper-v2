@@ -4,6 +4,7 @@ import {
   mangaUpdatesIdFromSlug,
   parseMangaBaka,
 } from '../src/libs/manga-metadata/mangabaka.js'
+import { parseCovers } from '../src/libs/manga-metadata/mangadex-covers.js'
 import {
   parseAggregate,
   parseFeed,
@@ -221,6 +222,36 @@ describe('MangaDex', () => {
         source: 'mangadex',
         official: false,
         titleNative: '犬とチェンソー',
+      },
+    ])
+  })
+})
+
+describe('MangaDex covers', () => {
+  test('one cover per volume: ja beats en beats others; no-volume skipped', () => {
+    const covers = parseCovers('m', [
+      {
+        data: [
+          { attributes: { volume: '2', fileName: 'fr.jpg', locale: 'fr' } },
+          { attributes: { volume: '2', fileName: 'en.jpg', locale: 'en' } },
+          { attributes: { volume: '1', fileName: 'ja.png', locale: 'ja' } },
+          { attributes: { volume: '1', fileName: 'en1.jpg', locale: 'en' } },
+          { attributes: { volume: null, fileName: 'main.jpg', locale: 'ja' } },
+          { attributes: { volume: '1.1', fileName: 'alt.jpg', locale: 'ja' } },
+          { attributes: { volume: '3', fileName: '../evil', locale: 'ja' } },
+        ],
+      },
+    ])
+    expect(covers).toEqual([
+      {
+        volume: '1',
+        coverUrl: 'https://uploads.mangadex.org/covers/m/ja.png.512.jpg',
+        coverLocale: 'ja',
+      },
+      {
+        volume: '2',
+        coverUrl: 'https://uploads.mangadex.org/covers/m/en.jpg.512.jpg',
+        coverLocale: 'en',
       },
     ])
   })
