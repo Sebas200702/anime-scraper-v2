@@ -59,6 +59,11 @@ Tasks in flight: `MANGA_METADATA_MAX_WORKERS` (default 4).
 
 ## Backfill
 
+One command runs steps 1 and 3-6 below (resumable; rerun to continue):
+`DATABASE_URL=... SCRAPER_DIR=<this repo> bash scripts/db/manga-metadata-backfill.sh`
+from anidev (`--restore-dump <prod.sql.gz>` first refreshes a local DB from a
+production dump, keeping the old DB renamed).
+
 Order matters: the schema first (anidev owns the DDL), then the scraper.
 
 1. **Migration (anidev).** Deploy anidev with migration
