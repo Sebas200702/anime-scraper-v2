@@ -116,3 +116,12 @@ is short series (2-4 requests). The long tail is MangaUpdates paging, about
 
 After the backfill the incremental `slow` group keeps it current; the page
 visit is no longer what triggers chapter metadata.
+
+## Full backfill result (2026-12-15, local DB from the production dump)
+
+87,120 works, 0 dead letters, 500 proxies, 600 in flight,
+`MANGA_METADATA_ROTATE_UA=1`: about 2,000-2,900 works a minute. Result:
+39,431 works with chapters, 1,095,047 chapters (81% dated, 171,752 official,
+60% with volume, 18,926 titled), 139,721 volume covers for 31,984 works,
+85,321 publication rows. Chapter titles are the gap: MangaUpdates has none and
+MangaDex few.
