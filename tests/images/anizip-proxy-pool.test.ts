@@ -12,6 +12,8 @@ const res = (status: number) => ({
 })
 
 const source = (urls: string[]) => {
+  // Contador, no reloj: dos usos en el mismo milisegundo conservan el orden.
+  let uses = 0
   const state = urls.map((url) => ({
     url,
     failures: 0,
@@ -25,7 +27,7 @@ const source = (urls: string[]) => {
       const live = state
         .filter((p) => p.failures < 10 && Date.now() >= p.cooldownUntil)
         .sort((a, b) => a.lastUsed - b.lastUsed)[0]
-      if (live) live.lastUsed = Date.now() + Math.random()
+      if (live) live.lastUsed = ++uses
       return live
     },
     reportFailure: (url: string) => {
