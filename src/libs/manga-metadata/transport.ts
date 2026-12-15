@@ -44,9 +44,6 @@ const limiterFor = (host: string, proxy?: ProxyTarget) => {
   return limiter
 }
 
-/** MangaBaka is only a crosswalk fallback: one attempt, never a retry storm. */
-const MANGABAKA_HOST = 'api.mangabaka.org'
-
 /**
  * MangaUpdates answers 429 with `retry_after` (seconds) in the JSON body, not
  * a header. The whole (host, proxy) pair cools down for that long, so every
@@ -145,7 +142,7 @@ export const createGetJson =
         return await requestVia(url, init, host, current)
       } catch (error) {
         if (!isProxyFault(error) || typeof current !== 'string') throw error
-        if (host === MANGABAKA_HOST || swap >= BLOCK_SWAPS) throw error
+        if (swap >= BLOCK_SWAPS) throw error
         if (isBlocked(error)) blocked.add(pairOf(host, current))
         else current = replacementFor(host) ?? current
       }
