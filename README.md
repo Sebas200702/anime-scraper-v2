@@ -187,9 +187,15 @@ petición real cada 30 s y cada vez que falla un proveedor. Si no responde:
   puertos UDP de WARP (2408, 500, 1701, 4500), hasta recuperarlo.
 
 `GET /health` muestra el estado en `egress` (`up`, `endpoint`, `restarts`,
-`since`) sin dar 503 por ello; los logs registran `"scope":"egress"`. Si queda en
-`still_down`, genera credenciales nuevas o revisa que el VPS permita UDP
-saliente. El detalle de `wireproxy` está en `/tmp/wireproxy.log`.
+`since`) y `egressDown`; los logs registran `"scope":"egress"`. Si el túnel
+lleva caído de forma continua más de 10 minutos (`EGRESS_UNHEALTHY_AFTER_SECONDS`,
+entero positivo; otro valor usa el default de 600), la recuperación en proceso
+falló (cuenta revocada, UDP 2408 filtrado, `wireproxy` colgado): `/health`
+responde **503**, se registra un `[egress] tunnel down ...` una vez por caída y el
+HEALTHCHECK de Swarm reemplaza el contenedor. Con el túnel arriba, caído menos del
+umbral o sin WARP configurado, `/health` no cambia. Si queda en `still_down`,
+genera credenciales nuevas o revisa que el VPS permita UDP saliente. El detalle de
+`wireproxy` está en `/tmp/wireproxy.log`.
 
 También puedes definir `PROVIDER_PROXY_URL` con cualquier proxy `http(s)://` (no
 se aceptan `socks`: el `fetch` de Bun los ignoraría en silencio). Tiene prioridad
