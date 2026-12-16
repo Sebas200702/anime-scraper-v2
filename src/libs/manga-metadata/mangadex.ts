@@ -1,19 +1,15 @@
 import { chapterNumbersOf } from './chapter-label.js'
 import { asArray, asDay, asRecord, asText, asVolume } from './json.js'
+import { fetchExternalOnlyDecimals } from './mangadex-external.js'
+import { MANGADEX_BASE, withRatings } from './mangadex-query.js'
 import type { ChapterFact, GetJson } from './types.js'
 
-export const MANGADEX_BASE = 'https://api.mangadex.org'
+export { MANGADEX_BASE }
 const FEED_LIMIT = 500
 /** 20 × 500 en/ja rows covers every series; the aggregate fills numbers. */
 const MAX_FEED_PAGES = 20
-const CONTENT_RATINGS = ['safe', 'suggestive', 'erotica', 'pornographic']
 /** Title languages: `en` → `title`, `ja` → `titleNative`. */
 const TITLE_LANGUAGES = ['en', 'ja']
-
-const ratings = (query: URLSearchParams) => {
-  for (const rating of CONTENT_RATINGS) query.append('contentRating[]', rating)
-  return query
-}
 
 /** `/manga/{id}/aggregate`: every numbered chapter of every language + volume. */
 export const parseAggregate = (body: unknown): ChapterFact[] => {
@@ -76,24 +72,39 @@ export const parseFeed = (
   return { total, facts }
 }
 
-export const fetchAggregate = async (getJson: GetJson, id: string) =>
-  parseAggregate(await getJson(`${MANGADEX_BASE}/manga/${id}/aggregate`))
+/**
+ * Every chapter of the series. `externalOnly` lists the decimals left out
+ * because they are parts sold on another site, not chapters.
+ */
+export const fetchMangaDexChapters = async (
+  getJson: GetJson,
+  id: string
+): Promise<{ facts: ChapterFact[]; externalOnly: string[] }> => {
+  const [aggregate, feed] = await Promise.all([
+    getJson(`${MANGADEX_BASE}/manga/${id}/aggregate`),
+    fetchFeed(getJson, id),
+  ])
+  const externalOnly = await fetchExternalOnlyDecimals(getJson, id, aggregate)
+  const skip = new Set(externalOnly)
+  const facts = [...parseAggregate(aggregate), ...feed].filter(
+    (fact) => !skip.has(fact.number)
+  )
+  return { facts, externalOnly }
+}
 
-export const fetchFeed = async (
+const fetchFeed = async (
   getJson: GetJson,
   id: string
 ): Promise<ChapterFact[]> => {
   const facts: ChapterFact[] = []
   for (let page = 0; page < MAX_FEED_PAGES; page++) {
-    const query = ratings(
-      new URLSearchParams({
-        limit: String(FEED_LIMIT),
-        offset: String(page * FEED_LIMIT),
-        includeExternalUrl: '1',
-        includeFuturePublishAt: '0',
-        'order[chapter]': 'asc',
-      })
-    )
+    // No `includeExternalUrl`: `1` would return external chapters only.
+    const query = withRatings({
+      limit: String(FEED_LIMIT),
+      offset: String(page * FEED_LIMIT),
+      includeFuturePublishAt: '0',
+      'order[chapter]': 'asc',
+    })
     for (const language of TITLE_LANGUAGES)
       query.append('translatedLanguage[]', language)
     query.append('includes[]', 'scanlation_group')

@@ -1,6 +1,9 @@
-import { sql } from 'drizzle-orm'
+import { and, arrayContains, eq, inArray, sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
-import type { MangaMetadataResult } from '../libs/manga-metadata/index.js'
+import type {
+  ChapterPurge,
+  MangaMetadataResult,
+} from '../libs/manga-metadata/index.js'
 import { mangaExternalIds } from '../schemas/mangaExternal.js'
 import {
   mangaChapterInfo,
@@ -21,10 +24,29 @@ const withDate = (column: { name: string }) =>
   sql`case when excluded."published_at" is null then ${column} else ${excluded(column)} end`
 
 /**
+ * Deletes only what the run proved false, never a chapter that is merely
+ * missing from it (MangaDex takedowns remove real chapters).
+ */
+const purgeChapters = async (mangaId: number, purge: ChapterPurge) => {
+  const ofManga = eq(mangaChapterInfo.mangaId, mangaId)
+  if (purge.foreignReleases)
+    await db
+      .delete(mangaChapterInfo)
+      .where(
+        and(ofManga, arrayContains(mangaChapterInfo.sources, ['mangaupdates']))
+      )
+  for (const numbers of chunk([...purge.numbers], 1_000))
+    await db
+      .delete(mangaChapterInfo)
+      .where(and(ofManga, inArray(mangaChapterInfo.number, numbers)))
+}
+
+/**
  * Guarda el catálogo de metadatos: ids externos (sin pisar uno conocido con
  * `null`), la ficha de publicación, una portada por tomo y una fila por
  * capítulo. Idempotente:
- * upsert por `(manga_id)` y `(manga_id, number)`; nunca borra capítulos.
+ * upsert por `(manga_id)` y `(manga_id, number)`; solo borra los
+ * capítulos que esta misma lectura demostró falsos (`purge`).
  */
 export const mangaMetadataRepository = {
   async saveMangaMetadata(results: MangaMetadataResult[]): Promise<number> {
@@ -85,6 +107,7 @@ export const mangaMetadataRepository = {
           })
       }
 
+      if (result.purge) await purgeChapters(mangaId, result.purge)
       for (const batch of chunk(result.chapters, 1_000)) {
         await db
           .insert(mangaChapterInfo)

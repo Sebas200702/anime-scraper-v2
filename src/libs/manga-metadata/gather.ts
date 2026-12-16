@@ -6,7 +6,7 @@ import {
   fetchMangaDexSeries,
   findMangaDexSeries,
 } from './mangadex-search.js'
-import { fetchAggregate, fetchFeed } from './mangadex.js'
+import { fetchMangaDexChapters } from './mangadex.js'
 import { fetchReleases, fetchSeries } from './mangaupdates.js'
 import { notFoundAsUndefined } from './transport.js'
 import type {
@@ -18,6 +18,7 @@ import type {
   PublicationFacts,
   VolumeFact,
 } from './types.js'
+import { findYearLabels } from './year-label.js'
 
 /** What the DB already knows about the work. */
 export interface MangaMetadataContext {
@@ -77,7 +78,7 @@ const lookupMangaDex = (
  * Gathers the metadata of one manga. MangaDex is looked up first: its
  * `links.mu` gives the MangaUpdates id. MangaBaka (bandwidth-capped) is only
  * asked when that id is still unknown. Then MangaUpdates (series + dated
- * releases) and MangaDex (aggregate + en/ja feed + covers) run in parallel.
+ * releases) and MangaDex (chapters + covers) run in parallel.
  * Ids already stored win over lookups.
  *
  * @throws The first source error when nothing at all was gathered and some
@@ -112,33 +113,43 @@ export const gatherMangaMetadata = async (
     mangadexId ??= baka?.ids.mangadexId
   }
 
+  let foreignReleases = false
   const muId = mangaupdatesId
   const mangaupdates = async (): Promise<ChapterFact[]> => {
     if (!muId) return []
     const found = await fetchSeries(getJson, muId)
     if (!found) return []
     publication.push({ source: 'mangaupdates', facts: found.facts })
-    return fetchReleases(getJson, muId, found.officialGroups)
+    const releases = await fetchReleases(
+      getJson,
+      found.id ?? muId,
+      found.officialGroups
+    )
+    foreignReleases = releases.foreign
+    return releases.facts
   }
 
   let volumes: VolumeFact[] = []
+  let externalOnly: string[] = []
   const mdId = mangadexId
   const mangadex = async (): Promise<ChapterFact[]> => {
     if (!mdId) return []
-    const [aggregate, feed, covers] = await Promise.all([
-      fetchAggregate(getJson, mdId),
-      fetchFeed(getJson, mdId),
+    const [found, covers] = await Promise.all([
+      fetchMangaDexChapters(getJson, mdId),
       fetchCovers(getJson, mdId),
     ])
     volumes = covers
-    return [...aggregate, ...feed]
+    externalOnly = found.externalOnly
+    return found.facts
   }
 
   const [muFacts, mdFacts] = await Promise.all([
     settle('mangaupdates', mangaupdates, failures, log),
     settle('mangadex', mangadex, failures, log),
   ])
-  const chapters = [...(muFacts ?? []), ...(mdFacts ?? [])]
+  const gathered = [...(muFacts ?? []), ...(mdFacts ?? [])]
+  const years = new Set(findYearLabels(gathered))
+  const chapters = gathered.filter((fact) => !years.has(fact.number))
   const empty = chapters.length === 0 && publication.length === 0
   if (empty && failures.length > 0) throw failures[0]
   // A rate-limited MangaUpdates/MangaDex would save the work without its
@@ -156,5 +167,16 @@ export const gatherMangaMetadata = async (
     ...(muId ? { mangaupdatesId: muId } : {}),
     ...(mdId ? { mangadexId: mdId } : {}),
   }
-  return { mangaId: context.mangaId, ids, chapters, volumes, publication }
+  const kept = new Set(chapters.map((fact) => fact.number))
+  const numbers = [...externalOnly, ...years].filter((n) => !kept.has(n))
+  return {
+    mangaId: context.mangaId,
+    ids,
+    chapters,
+    volumes,
+    publication,
+    ...(numbers.length > 0 || foreignReleases
+      ? { purge: { numbers, foreignReleases } }
+      : {}),
+  }
 }

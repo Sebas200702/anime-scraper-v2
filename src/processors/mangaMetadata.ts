@@ -22,5 +22,6 @@ export const processMangaMetadata = (
     chapters,
     volumes: raw.volumes,
     publication: mergePublication(raw, chapters),
+    ...(raw.purge ? { purge: raw.purge } : {}),
   }
 }

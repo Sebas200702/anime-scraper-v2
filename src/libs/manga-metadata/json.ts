@@ -19,11 +19,15 @@ export const asPositiveInt = (value: unknown): number | undefined => {
   return typeof n === 'number' && Number.isInteger(n) && n > 0 ? n : undefined
 }
 
-/** `YYYY-MM-DD` from an ISO date/time string, or `undefined`. */
+/** Sources write unknown dates as `1111-11-11` and the like. */
+const MIN_DAY = '1900-01-01'
+
+/** `YYYY-MM-DD` from an ISO date/time string; placeholders → `undefined`. */
 export const asDay = (value: unknown): string | undefined => {
   const text = asText(value)
   const match = text ? /^(\d{4}-\d{2}-\d{2})/.exec(text) : null
-  return match?.[1]
+  const day = match?.[1]
+  return day && day >= MIN_DAY ? day : undefined
 }
 
 /** Exact decimal volume (`3`, `10.5`); MangaDex `none` and junk → `undefined`. */

@@ -33,6 +33,21 @@ Ids already stored in `manga_external_ids` skip the lookups.
 - Publication: MangaUpdates beats MangaBaka per field; the latest chapter also
   considers the merged rows.
 - Upserts never regress: a value the new run lacks keeps the stored one.
+- False chapters are left out, and deleted when already stored (`purge`). A
+  chapter that is only missing from a run is never deleted: MangaDex takedowns
+  remove real ones.
+  - Decimals whose every MangaDex entry is an external link. Manga UP! sells
+    each chapter in parts (`1.1`, `1.2`), and `/aggregate` lists them. Whole
+    numbers are kept.
+  - A year as a chapter number (`2019` after `72`), reported by MangaUpdates
+    alone.
+  - Releases of other works: for a series missing from its search index,
+    MangaUpdates answers with the releases of the whole site. Every release is
+    checked against the series id (`include_metadata`).
+- Dates before 1900 are placeholders (`1111-11-11`) and are ignored.
+
+MangaDex `includeExternalUrl=1` returns external chapters **only**; leave it
+out to get all of them.
 
 Known coverage limit: licensed series have few English titles on MangaDex
 (their chapters were removed there). Dates and volumes stay complete through
@@ -131,6 +146,12 @@ is short series (2-4 requests). The long tail is MangaUpdates paging, about
 
 After the backfill the `incremental:manga` run keeps it current; the page
 visit is no longer what triggers chapter metadata.
+
+## Repair after the false-chapter fix
+
+Once, after deploying it: `bun run mangaMetadata:repair` clears the stored
+placeholder dates and queues every manga with chapters again. Then drain as in
+step 5 and run `bun run mangaMetadata:spread-refresh`.
 
 ## Full backfill result (2026-12-15, local DB from the production dump)
 

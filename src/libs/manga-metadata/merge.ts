@@ -4,6 +4,7 @@ import type {
   GatheredMetadata,
   PublicationRow,
 } from './types.js'
+import { isYearLabel } from './year-label.js'
 
 const earliest = (facts: readonly ChapterFact[]): ChapterFact | undefined =>
   facts
@@ -101,7 +102,10 @@ export const mergePublication = (
   const pick = <K extends keyof (typeof ordered)[number]['facts']>(key: K) =>
     ordered.map(({ facts }) => facts[key]).find((value) => value !== undefined)
   const latest = latestReleased(rows)
-  const reported = pick('latestChapter')
+  const highest = Number(rows.at(-1)?.number ?? 0)
+  const claimed = pick('latestChapter')
+  const reported =
+    claimed && isYearLabel(claimed, highest) ? undefined : claimed
   const latestChapter =
     latest && (!reported || Number(latest.number) >= Number(reported))
       ? latest.number

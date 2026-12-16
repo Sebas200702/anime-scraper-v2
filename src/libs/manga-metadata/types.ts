@@ -85,6 +85,14 @@ export interface PublicationRow {
   readonly sources: string[]
 }
 
+/** Stored chapters this run proved false; upserts alone never remove them. */
+export interface ChapterPurge {
+  /** Split parts sold elsewhere and years typed as chapters. */
+  readonly numbers: readonly string[]
+  /** MangaUpdates answered with other works: its stored rows are not ours. */
+  readonly foreignReleases: boolean
+}
+
 /** What the service gathered for one manga, before merging. */
 export interface GatheredMetadata {
   readonly mangaId: number
@@ -96,6 +104,7 @@ export interface GatheredMetadata {
     readonly source: MetadataSource
     readonly facts: PublicationFacts
   }[]
+  readonly purge?: ChapterPurge
 }
 
 /** Processor output: what the repository writes. */
@@ -105,6 +114,7 @@ export interface MangaMetadataResult {
   readonly chapters: ChapterInfoRow[]
   readonly volumes: readonly VolumeFact[]
   readonly publication: PublicationRow | null
+  readonly purge?: ChapterPurge
 }
 
 /** JSON transport, injected so parsers and tests never hit the network. */
