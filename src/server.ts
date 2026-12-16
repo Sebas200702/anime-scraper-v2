@@ -134,8 +134,8 @@ const health = async () => {
     : null
   const stale = age !== null && age > STALE_AFTER_MS
   const egressStatus = egress?.monitor.status() ?? null
-  const egressDown = egressWatch(egressStatus, Date.now())
-  const unhealthy = stale || egressDown
+  const { down: egressDown, replace } = egressWatch(egressStatus, Date.now())
+  const unhealthy = stale || replace
 
   return json(
     {
@@ -144,8 +144,8 @@ const health = async () => {
       uptimeSeconds: Math.floor(process.uptime()),
       due,
       stale,
-      // A tunnel down past EGRESS_UNHEALTHY_AFTER_SECONDS means in-process
-      // recovery failed: answer 503 so Swarm's HEALTHCHECK replaces the container.
+      // Down past EGRESS_UNHEALTHY_AFTER_SECONDS: in-process recovery failed.
+      // 503 (Swarm replaces the container) only if the tunnel had worked here.
       egressDown,
       egress: egressStatus,
       lastRun: run ?? null,

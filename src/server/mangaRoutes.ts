@@ -1,3 +1,8 @@
+import {
+  checkEmpty,
+  checkUnresolved,
+  resolveErrorStatus,
+} from '../libs/egress/resolve-check.js'
 import type {
   MangaPages,
   MangaResolveHandle,
@@ -201,7 +206,7 @@ const createResolveRoute = (
         ...(result.languages ? { languages: [...result.languages] } : {}),
       })
     } catch (error) {
-      return json({ error: errorMessage(error) }, 500)
+      return json({ error: errorMessage(error) }, resolveErrorStatus(error))
     }
   }
 }
@@ -235,7 +240,7 @@ const createPagesRoute = (
         pageCount: result.pages.length,
       })
     } catch (error) {
-      return json({ error: errorMessage(error) }, 500)
+      return json({ error: errorMessage(error) }, resolveErrorStatus(error))
     }
   }
 }
@@ -248,13 +253,19 @@ export const createMangaRoutes = (
   if (options.startResolve) {
     routes.set(
       '/v1/resolve-manga',
-      createResolveRoute(options.startResolve, options)
+      createResolveRoute(checkUnresolved(options.startResolve), options)
     )
   }
   if (options.resolvePages) {
     routes.set(
       '/v1/resolve-manga-pages',
-      createPagesRoute(options.resolvePages, options)
+      createPagesRoute(
+        checkEmpty(
+          options.resolvePages,
+          (result) => result === undefined || result.pages.length === 0
+        ),
+        options
+      )
     )
   }
   return routes

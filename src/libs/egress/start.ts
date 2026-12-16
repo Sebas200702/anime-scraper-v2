@@ -1,6 +1,9 @@
-import { type Subprocess, spawn } from 'bun'
 import { closeSync, openSync, writeFileSync } from 'node:fs'
-import { getProviderProxyUrl } from '../video-providers/provider-proxy.js'
+import { type Subprocess, spawn } from 'bun'
+import {
+  WARP_PROXY_URL,
+  getProviderProxyUrl,
+} from '../video-providers/provider-proxy.js'
 import { setEgressGuard } from './guard.js'
 import { TunnelMonitor } from './tunnel-monitor.js'
 import {
@@ -9,7 +12,7 @@ import {
   listEndpoints,
 } from './wireguard-conf.js'
 
-const BIND_ADDRESS = '127.0.0.1:1081'
+const BIND_ADDRESS = new URL(WARP_PROXY_URL).host
 const CONF_PATH = '/tmp/wireproxy.conf'
 const LOG_PATH = '/tmp/wireproxy.log'
 const PROBE_URL = 'https://www.cloudflare.com/cdn-cgi/trace'
@@ -71,19 +74,24 @@ export interface Egress {
 
 /**
  * Starts the provider egress: WARP when `WARP_WIREGUARD_CONF_B64` is set, or
- * only the monitor of an explicit `PROVIDER_PROXY_URL`. `undefined` when
- * neither is configured (local development). Call it before any provider is
+ * only the monitor of an explicit `PROVIDER_PROXY_URL`. With neither, production
+ * keeps providers blocked and development gets `undefined` (direct). Call it before any provider is
  * built: they read `PROVIDER_PROXY_URL`.
  */
 export const startEgress = (
   env: Record<string, string | undefined> = process.env
 ): Egress | undefined => {
-  const external = getProviderProxyUrl(env)
+  const external = env.PROVIDER_PROXY_URL?.trim()
+    ? getProviderProxyUrl(env)
+    : undefined
   const profile = env.WARP_WIREGUARD_CONF_B64?.trim()
-  if (external === undefined && !profile) return undefined
+  if (external === undefined && !profile) {
+    if (env.NODE_ENV !== 'production') return undefined
+    log('not_configured', { missing: 'WARP_WIREGUARD_CONF_B64' })
+  }
 
-  // An unreadable profile keeps providers blocked instead of going direct.
-  const proxy = external ?? `http://${BIND_ADDRESS}`
+  // A missing or unreadable profile keeps providers blocked instead of going direct.
+  const proxy = external ?? WARP_PROXY_URL
   const conf =
     external === undefined && profile ? readProfile(profile) : undefined
   const launcher = conf === undefined ? undefined : createLauncher(conf)

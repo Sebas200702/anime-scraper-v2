@@ -16,6 +16,8 @@ export interface EgressGuard {
   ready(): Promise<boolean>
   /** Tests the tunnel now, after a request through it failed. */
   confirm(): Promise<boolean>
+  /** `outages` counts every time a working tunnel went down. */
+  status(): { readonly up: boolean; readonly outages: number }
 }
 
 let active: EgressGuard | undefined
@@ -26,6 +28,20 @@ export const setEgressGuard = (guard: EgressGuard | undefined): void => {
 }
 
 /**
+ * Starts watching the tunnel. The returned function tells whether it was down
+ * at any point since, even if it already recovered.
+ */
+export const watchEgress = (): (() => boolean) => {
+  const guard = active
+  if (guard === undefined) return () => false
+  const start = guard.status()
+  return () => {
+    const { up, outages } = guard.status()
+    return !start.up || !up || outages !== start.outages
+  }
+}
+
+/**
  * Runs one proxied request. A failure caused by the tunnel is reported as
  * {@link EgressDownError}, so callers do not blame (and pause) the source.
  */
@@ -33,10 +49,11 @@ export const throughEgress = async <T>(send: () => Promise<T>): Promise<T> => {
   const guard = active
   if (guard === undefined) return send()
   if (!(await guard.ready())) throw new EgressDownError()
+  const wasDown = watchEgress()
   try {
     return await send()
   } catch (error) {
-    if (!(await guard.confirm())) throw new EgressDownError(error)
+    if (!(await guard.confirm()) || wasDown()) throw new EgressDownError(error)
     throw error
   }
 }

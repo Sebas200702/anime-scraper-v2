@@ -10,7 +10,7 @@ export const parseUnhealthyAfterMs = (raw: string | undefined): number => {
 }
 
 /** True when the tunnel has been continuously down for longer than the limit. */
-export const isEgressUnhealthy = (
+export const isEgressDown = (
   status: TunnelStatus | null,
   now: number,
   thresholdMs: number
@@ -19,24 +19,39 @@ export const isEgressUnhealthy = (
   return now - Date.parse(status.since) > thresholdMs
 }
 
+export interface EgressVerdict {
+  /** Down for longer than the limit. */
+  readonly down: boolean
+  /** Replacing the container may help: `/health` should answer 503. */
+  readonly replace: boolean
+}
+
 /**
- * Stateful wrapper around `isEgressUnhealthy` that warns once per outage, so
- * the reason for the container restart is visible in `docker logs`.
+ * Judges the tunnel for `/health` and warns once per outage.
+ *
+ * @remarks
+ * Only a tunnel that worked in this process asks for a replacement. One that
+ * never came up has a cause a new container would inherit (revoked account,
+ * blocked UDP, missing profile): replacing it would loop forever and kill the
+ * ingest runs, which do not use the tunnel.
  */
 export const createEgressWatch = (
   thresholdMs: number,
   warn: (message: string) => void = console.warn
 ) => {
   let warned = false
-  return (status: TunnelStatus | null, now: number): boolean => {
-    const unhealthy = isEgressUnhealthy(status, now, thresholdMs)
-    if (!unhealthy) warned = false
-    else if (!warned) {
-      warned = true
+  return (status: TunnelStatus | null, now: number): EgressVerdict => {
+    const down = isEgressDown(status, now, thresholdMs)
+    const replace = down && (status?.outages ?? 0) > 0
+    if (down && !warned) {
+      const action = replace
+        ? '/health now answers 503 so the container gets replaced'
+        : 'it never worked in this container, so a restart will not help: check WARP_WIREGUARD_CONF_B64 and outbound UDP'
       warn(
-        `[egress] tunnel down for more than ${Math.round(thresholdMs / 1000)}s: /health now answers 503 so the container gets replaced`
+        `[egress] tunnel down for more than ${Math.round(thresholdMs / 1000)}s: ${action}`
       )
     }
-    return unhealthy
+    warned = down
+    return { down, replace }
   }
 }

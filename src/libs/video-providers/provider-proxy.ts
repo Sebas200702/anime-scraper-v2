@@ -14,12 +14,19 @@ import { throughEgress } from '../egress/guard.js'
 const HTTP_PROXY = /^https?:\/\/[^\s/]+/i
 const SOCKS_PROXY = /^socks/i
 
-/** Returns the validated proxy URL from the environment, or `undefined`. */
+/** Where the server's own WARP `wireproxy` listens inside the container. */
+export const WARP_PROXY_URL = 'http://127.0.0.1:1081'
+
+/**
+ * Returns the validated proxy URL from the environment. Without one,
+ * production uses the WARP address (so server and `docker exec` scripts fail
+ * instead of going direct) and development gets `undefined`.
+ */
 export const getProviderProxyUrl = (
   env: Record<string, string | undefined> = process.env
 ): string | undefined => {
   const raw = env.PROVIDER_PROXY_URL?.trim()
-  if (!raw) return undefined
+  if (!raw) return env.NODE_ENV === 'production' ? WARP_PROXY_URL : undefined
   if (SOCKS_PROXY.test(raw)) {
     throw new Error(
       'PROVIDER_PROXY_URL must be an http(s):// proxy; socks is not supported by the provider fetchers'

@@ -20,6 +20,8 @@ export interface TunnelStatus {
   readonly up: boolean
   readonly endpoint: string | null
   readonly restarts: number
+  /** Times a working tunnel went down; 0 and down = it never worked. */
+  readonly outages: number
   readonly since: string
 }
 
@@ -34,6 +36,7 @@ export class TunnelMonitor implements EgressGuard {
   private stopped = false
   private since = new Date()
   private restarts = 0
+  private outages = 0
   private index = 0
   private probing: Promise<boolean> | undefined
   private wake: (() => void) | undefined
@@ -55,6 +58,7 @@ export class TunnelMonitor implements EgressGuard {
       up: this.up,
       endpoint: this.options.endpoints?.[this.index] ?? null,
       restarts: this.restarts,
+      outages: this.outages,
       since: this.since.toISOString(),
     }
   }
@@ -95,6 +99,7 @@ export class TunnelMonitor implements EgressGuard {
   private mark(up: boolean): void {
     if (this.up === up) return
     this.up = up
+    if (!up) this.outages += 1
     this.since = new Date()
     this.options.log?.(up ? 'up' : 'down', { ...this.status() })
     if (up) for (const notify of this.waiting) notify()

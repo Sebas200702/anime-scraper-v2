@@ -183,25 +183,29 @@ petición real cada 30 s y cada vez que falla un proveedor. Si no responde:
 
 - las peticiones fallan (`egress tunnel down`) sin usar la IP del VPS y sin
   pausar la fuente 30 min;
+- `/v1/resolve*` responde **503** si no encontró nada, en vez de "sin fuentes",
+  y no lo guarda en la caché negativa;
 - reinicia `wireproxy`, primero con el mismo endpoint y luego con los demás
   puertos UDP de WARP (2408, 500, 1701, 4500), hasta recuperarlo.
 
 `GET /health` muestra el estado en `egress` (`up`, `endpoint`, `restarts`,
 `since`) y `egressDown`; los logs registran `"scope":"egress"`. Si el túnel
 lleva caído de forma continua más de 10 minutos (`EGRESS_UNHEALTHY_AFTER_SECONDS`,
-entero positivo; otro valor usa el default de 600), la recuperación en proceso
-falló (cuenta revocada, UDP 2408 filtrado, `wireproxy` colgado): `/health`
-responde **503**, se registra un `[egress] tunnel down ...` una vez por caída y el
-HEALTHCHECK de Swarm reemplaza el contenedor. Con el túnel arriba, caído menos del
-umbral o sin WARP configurado, `/health` no cambia. Si queda en `still_down`,
+entero positivo; otro valor usa el default de 600), `egressDown` pasa a `true` y
+se registra un `[egress] tunnel down ...` una vez por caída. Si el túnel había
+funcionado en ese contenedor, `/health` responde además **503** y el HEALTHCHECK
+de Swarm lo reemplaza. Si nunca llegó a funcionar (cuenta revocada, UDP filtrado,
+perfil ausente), sigue en 200: otro contenedor fallaría igual y el bucle de
+reinicios cortaría la ingesta. Vigila `egressDown` desde fuera. Si queda en `still_down`,
 genera credenciales nuevas o revisa que el VPS permita UDP saliente. El detalle de
 `wireproxy` está en `/tmp/wireproxy.log`.
 
 También puedes definir `PROVIDER_PROXY_URL` con cualquier proxy `http(s)://` (no
 se aceptan `socks`: el `fetch` de Bun los ignoraría en silencio). Tiene prioridad
 sobre WARP y se vigila igual, pero no se reinicia. Sin ninguna de las dos
-variables el scraper sale directo: solo para desarrollo local. Los schedules por
-`docker exec` no usan proveedores, así que no heredan el proxy.
+variables, con `NODE_ENV=production` (la imagen Docker) los proveedores quedan
+bloqueados; solo en desarrollo local salen directo. Los scripts por `docker exec`
+que usan proveedores (`miruroSeed`, `miruroCanary`) salen por el mismo túnel.
 
 ## Fuentes de video en español
 

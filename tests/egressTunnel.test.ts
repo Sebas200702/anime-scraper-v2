@@ -10,8 +10,8 @@ import {
   decodeWireguardConf,
   listEndpoints,
 } from '../src/libs/egress/wireguard-conf.js'
-import { SiteClient } from '../src/libs/manga-providers/site-client.js'
 import { createMemoryStore } from '../src/libs/manga-providers/kv-store.js'
+import { SiteClient } from '../src/libs/manga-providers/site-client.js'
 import { createProviderFetch } from '../src/libs/video-providers/provider-proxy.js'
 
 const until = async (check: () => boolean): Promise<void> => {
@@ -65,6 +65,7 @@ describe('TunnelMonitor', () => {
     state.works = () => true
     await until(() => monitor.status().up)
     expect(monitor.status().restarts).toBeGreaterThan(0)
+    expect(monitor.status().outages).toBe(1)
   })
 
   test('a failed request marks a dead tunnel down at once', async () => {
@@ -79,7 +80,11 @@ describe('TunnelMonitor', () => {
 
 describe('throughEgress', () => {
   const guard = (up: boolean, alive = up) =>
-    setEgressGuard({ ready: async () => up, confirm: async () => alive })
+    setEgressGuard({
+      ready: async () => up,
+      confirm: async () => alive,
+      status: () => ({ up, outages: 0 }),
+    })
 
   test('never sends a request while the tunnel is down', async () => {
     guard(false)
@@ -97,6 +102,20 @@ describe('throughEgress', () => {
       throw new Error('source timeout')
     })
     await expect(request).rejects.toThrow('source timeout')
+  })
+
+  test('a tunnel that drops and returns mid-request is not a source error', async () => {
+    let outages = 1
+    setEgressGuard({
+      ready: async () => true,
+      confirm: async () => true,
+      status: () => ({ up: true, outages }),
+    })
+    const request = throughEgress(async () => {
+      outages += 1
+      throw new Error('timeout')
+    })
+    await expect(request).rejects.toBeInstanceOf(EgressDownError)
   })
 
   test('a dead tunnel does not pause the source', async () => {
