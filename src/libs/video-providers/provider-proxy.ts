@@ -49,10 +49,10 @@ export const createProviderFetch = (
 ): typeof fetch => {
   if (!proxyUrl) return globalThis.fetch
   return ((input, init) =>
-    throughEgress(() =>
+    throughEgress((route) =>
       globalThis.fetch(input, {
         ...init,
-        proxy: proxyUrl,
+        proxy: route ?? proxyUrl,
       } as unknown as RequestInit)
     )) as typeof fetch
 }

@@ -18,6 +18,10 @@ export interface EgressGuard {
   confirm(): Promise<boolean>
   /** `outages` counts every time a working tunnel went down. */
   status(): { readonly up: boolean; readonly outages: number }
+  /** Proxy of this line; callers use their configured one when absent. */
+  readonly proxyUrl?: string | undefined
+  /** The line to use now, when the guard picks between several. */
+  route?(): EgressGuard
 }
 
 let active: EgressGuard | undefined
@@ -44,16 +48,23 @@ export const watchEgress = (): (() => boolean) => {
 /**
  * Runs one proxied request. A failure caused by the tunnel is reported as
  * {@link EgressDownError}, so callers do not blame (and pause) the source.
+ * `send` receives the proxy to use, when the guard chose one.
  */
-export const throughEgress = async <T>(send: () => Promise<T>): Promise<T> => {
+export const throughEgress = async <T>(
+  send: (proxyUrl?: string) => Promise<T>
+): Promise<T> => {
   const guard = active
   if (guard === undefined) return send()
   if (!(await guard.ready())) throw new EgressDownError()
-  const wasDown = watchEgress()
+  // Judge the line this request used, even if the traffic moved to another.
+  const line = guard.route?.() ?? guard
+  const { outages } = line.status()
   try {
-    return await send()
+    return await send(line.proxyUrl)
   } catch (error) {
-    if (!(await guard.confirm()) || wasDown()) throw new EgressDownError(error)
+    if (!(await line.confirm()) || line.status().outages !== outages) {
+      throw new EgressDownError(error)
+    }
     throw error
   }
 }

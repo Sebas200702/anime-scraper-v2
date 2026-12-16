@@ -46,7 +46,7 @@ export const createEgressWatch = (
     if (down && !warned) {
       const action = replace
         ? '/health now answers 503 so the container gets replaced'
-        : 'it never worked in this container, so a restart will not help: check WARP_WIREGUARD_CONF_B64 and outbound UDP'
+        : 'it never worked in this container, so a restart will not help: check WARP_WIREGUARD_CONF_B64, outbound UDP and EGRESS_FALLBACK_PROXIES'
       warn(
         `[egress] tunnel down for more than ${Math.round(thresholdMs / 1000)}s: ${action}`
       )
