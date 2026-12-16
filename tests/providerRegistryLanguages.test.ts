@@ -72,6 +72,27 @@ describe('ProviderRegistry language normalization', () => {
     expect(subtitles.every((s) => s.label === undefined)).toBe(true)
   })
 
+  test('drops forced tracks, which only translate on-screen signs', async () => {
+    const tracks = [
+      ['sp', 'Spanish (Spain, European, Forced)', 'https://s/forced.vtt'],
+      ['sp', 'Spanish (Spain, European)', 'https://s/full.vtt'],
+      ['sp', 'Spanish (Spain, European, SDH)', 'https://s/sdh.vtt'],
+      ['en', 'English (CR ASS) English [Forced])', 'https://s/en-forced.vtt'],
+    ].map(([language = '', label, src = '']) => ({
+      provider: 'sun',
+      language,
+      label,
+      src,
+    }))
+    const registry = new ProviderRegistry([stub('miruro', [source()], tracks)])
+    const full = ['https://s/full.vtt', 'https://s/sdh.vtt']
+
+    const all = await registry.resolveAll(lookup)
+    expect(all.subtitles.map(({ src }) => src)).toEqual(full)
+    const promoted = await registry.resolveAndPromote(lookup)
+    expect(promoted.subtitles.map(({ src }) => src)).toEqual(full)
+  })
+
   test('dedups subtitles on canonical code + src across providers', async () => {
     const shared = 'https://s/en.vtt'
     const registry = new ProviderRegistry(
