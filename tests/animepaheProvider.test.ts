@@ -121,7 +121,12 @@ const normalizeHeaders = (
   if (Array.isArray(headers)) {
     return Object.fromEntries(headers)
   }
-  return { ...headers }
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(headers)) {
+    if (typeof v === 'string') out[k] = v
+    else if (Array.isArray(v)) out[k] = v.join(', ')
+  }
+  return out
 }
 
 const createMockFetch = (
@@ -149,7 +154,10 @@ const createMockFetch = (
   return { fetchImpl, urls, requests }
 }
 
-const fullRoutes = (): Record<string, string> => ({
+const fullRoutes = (): Record<
+  string,
+  string | (() => Response | Promise<Response>)
+> => ({
   [SEARCH_FRIEREN_URL]: SEARCH_JSON,
   [RELEASE_PAGE_1_URL]: RELEASE_PAGE_1_JSON,
   [RELEASE_PAGE_2_URL]: RELEASE_PAGE_2_JSON,

@@ -60,7 +60,7 @@ describe('AnimeKaiProvider', () => {
     const requestedUrls: string[] = []
     const embedRequests: Array<{ url: string; referer: string | null }> = []
 
-    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+    const fetchImpl: typeof fetch = (async (input: string | URL | Request) => {
       const url = String(input)
       requestedUrls.push(url)
 
@@ -87,10 +87,10 @@ describe('AnimeKaiProvider', () => {
         })
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const embedFetchImpl: typeof fetch = (async (
-      input: RequestInfo | URL,
+      input: string | URL | Request,
       init?: RequestInit
     ) => {
       const url = String(input)
@@ -143,7 +143,7 @@ describe('AnimeKaiProvider', () => {
         })
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new AnimeKaiProvider({ fetchImpl, embedFetchImpl })
     expect(provider.id).toBe('animekai')
@@ -212,7 +212,7 @@ describe('AnimeKaiProvider', () => {
   it('respects preferredAudio and falls back to the next server on failure', async () => {
     const requestedUrls: string[] = []
 
-    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+    const fetchImpl: typeof fetch = (async (input: string | URL | Request) => {
       const url = String(input)
       requestedUrls.push(url)
 
@@ -241,7 +241,7 @@ describe('AnimeKaiProvider', () => {
         })
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new AnimeKaiProvider({ fetchImpl })
     const result = await provider.resolveEpisode({
@@ -262,7 +262,7 @@ describe('AnimeKaiProvider', () => {
     let searchCalls = 0
     let watchCalls = 0
 
-    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+    const fetchImpl: typeof fetch = (async (input: string | URL | Request) => {
       const url = String(input)
       if (url.startsWith('https://animekai.to/browser?keyword=')) {
         searchCalls++
@@ -291,7 +291,7 @@ describe('AnimeKaiProvider', () => {
         })
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new AnimeKaiProvider({ fetchImpl })
     const ep1 = await provider.resolveEpisode({
@@ -316,7 +316,7 @@ describe('AnimeKaiProvider', () => {
   it('falls back to Latin synonym when primary title yields no match', async () => {
     const queries: string[] = []
 
-    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+    const fetchImpl: typeof fetch = (async (input: string | URL | Request) => {
       const url = String(input)
       if (url.startsWith('https://animekai.to/browser?keyword=')) {
         queries.push(decodeURIComponent(url.split('keyword=')[1] ?? ''))
@@ -345,7 +345,7 @@ describe('AnimeKaiProvider', () => {
         })
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new AnimeKaiProvider({ fetchImpl })
     const result = await provider.resolveEpisode({
@@ -365,7 +365,7 @@ describe('AnimeKaiProvider', () => {
   it('degrades to empty result on network errors, malformed JSON, and missing inputs without throwing', async () => {
     const throwingFetch: typeof fetch = (async () => {
       throw new Error('network down')
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new AnimeKaiProvider({ fetchImpl: throwingFetch })
     expect(
@@ -390,12 +390,12 @@ describe('AnimeKaiProvider', () => {
     ).toEqual({ sources: [], subtitles: [] })
 
     const badJsonProvider = new AnimeKaiProvider({
-      fetchImpl: (async (input: RequestInfo | URL) => {
+      fetchImpl: (async (input: string | URL | Request) => {
         const url = String(input)
         if (url.includes('/browser')) return htmlResponse(SEARCH_HTML)
         if (url.includes('/watch/')) return htmlResponse(WATCH_HTML)
         return new Response('not-json{{{', { status: 200 })
-      }) as typeof fetch,
+      }) as unknown as typeof fetch,
     })
 
     expect(

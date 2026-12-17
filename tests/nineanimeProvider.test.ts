@@ -75,7 +75,7 @@ describe('NineAnimeProvider', () => {
       xRequestedWith: string | null
     }> = []
 
-    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+    const fetchImpl: typeof fetch = (async (input: string | URL | Request) => {
       const url = String(input)
       if (url.startsWith('https://9anime.mov/api/search?q=')) {
         return jsonResponse(SEARCH_JSON)
@@ -84,10 +84,10 @@ describe('NineAnimeProvider', () => {
         return jsonResponse(EPISODES_JSON)
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const embedFetchImpl: typeof fetch = (async (
-      input: RequestInfo | URL,
+      input: string | URL | Request,
       init?: RequestInit
     ) => {
       const url = String(input)
@@ -150,7 +150,7 @@ describe('NineAnimeProvider', () => {
         })
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new NineAnimeProvider({ fetchImpl, embedFetchImpl })
     expect(provider.id).toBe('nineanime')
@@ -228,7 +228,7 @@ describe('NineAnimeProvider', () => {
   })
 
   it('supports array search responses and HTML /ajax/episode/list fallback', async () => {
-    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+    const fetchImpl: typeof fetch = (async (input: string | URL | Request) => {
       const url = String(input)
       if (url.startsWith('https://9anime.mov/api/search?q=')) {
         return jsonResponse([
@@ -252,7 +252,7 @@ describe('NineAnimeProvider', () => {
         })
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new NineAnimeProvider({ fetchImpl })
     const result = await provider.resolveEpisode({
@@ -273,7 +273,7 @@ describe('NineAnimeProvider', () => {
     let searchCalls = 0
     const embedUrls: string[] = []
 
-    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+    const fetchImpl: typeof fetch = (async (input: string | URL | Request) => {
       const url = String(input)
       if (url.startsWith('https://9anime.mov/api/search?q=')) {
         searchCalls++
@@ -283,9 +283,11 @@ describe('NineAnimeProvider', () => {
         return jsonResponse(EPISODES_JSON)
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
-    const embedFetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+    const embedFetchImpl: typeof fetch = (async (
+      input: string | URL | Request
+    ) => {
       const url = String(input)
       embedUrls.push(url)
       if (url.startsWith('https://megaplay.buzz/stream/s-2/')) {
@@ -297,7 +299,7 @@ describe('NineAnimeProvider', () => {
         })
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new NineAnimeProvider({ fetchImpl, embedFetchImpl })
     const ep1 = await provider.resolveEpisode({
@@ -322,7 +324,7 @@ describe('NineAnimeProvider', () => {
   it('falls back to Latin synonym when primary title has no search hits', async () => {
     const queries: string[] = []
 
-    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+    const fetchImpl: typeof fetch = (async (input: string | URL | Request) => {
       const url = String(input)
       if (url.startsWith('https://9anime.mov/api/search?q=')) {
         queries.push(decodeURIComponent(url.split('q=')[1] ?? ''))
@@ -341,7 +343,7 @@ describe('NineAnimeProvider', () => {
         })
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new NineAnimeProvider({ fetchImpl })
     const result = await provider.resolveEpisode({
@@ -361,7 +363,7 @@ describe('NineAnimeProvider', () => {
   it('degrades to empty result on network errors, malformed responses, and missing inputs without throwing', async () => {
     const throwingFetch: typeof fetch = (async () => {
       throw new Error('ECONNRESET')
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new NineAnimeProvider({ fetchImpl: throwingFetch })
     expect(
@@ -386,12 +388,12 @@ describe('NineAnimeProvider', () => {
     ).toEqual({ sources: [], subtitles: [] })
 
     const missingDataIdProvider = new NineAnimeProvider({
-      fetchImpl: (async (input: RequestInfo | URL) => {
+      fetchImpl: (async (input: string | URL | Request) => {
         const url = String(input)
         if (url.includes('/api/search')) return jsonResponse(SEARCH_JSON)
         if (url.includes('/api/episodes/')) return jsonResponse(EPISODES_JSON)
         return htmlResponse('<div>no data-id here</div>')
-      }) as typeof fetch,
+      }) as unknown as typeof fetch,
     })
 
     expect(
@@ -415,7 +417,7 @@ describe('NineAnimeProvider', () => {
       'https://cdn.nexabloom.top/frieren/sub/master.m3u8'
     )
 
-    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+    const fetchImpl: typeof fetch = (async (input: string | URL | Request) => {
       const url = String(input)
       if (url.startsWith('https://9anime.mov/api/search?q=')) {
         return jsonResponse({
@@ -448,7 +450,7 @@ describe('NineAnimeProvider', () => {
         return jsonResponse({ enc: encDub, tracks: [] })
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new NineAnimeProvider({ fetchImpl })
     const result = await provider.resolveEpisode({
@@ -468,7 +470,7 @@ describe('NineAnimeProvider', () => {
       file: 'https://cdn.nexabloom.top/mal/master.m3u8',
     })
 
-    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+    const fetchImpl: typeof fetch = (async (input: string | URL | Request) => {
       const url = String(input)
       urls.push(url)
       if (url === 'https://megaplay.buzz/stream/mal/52991/1/sub') {
@@ -478,7 +480,7 @@ describe('NineAnimeProvider', () => {
         return jsonResponse({ enc: encSub, tracks: [] })
       }
       return new Response('Not found', { status: 404 })
-    }) as typeof fetch
+    }) as unknown as typeof fetch
 
     const provider = new NineAnimeProvider({ fetchImpl })
     const result = await provider.resolveEpisode({

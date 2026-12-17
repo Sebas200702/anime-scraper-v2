@@ -155,7 +155,12 @@ const normalizeHeaders = (
   if (!headers) return {}
   if (headers instanceof Headers) return Object.fromEntries(headers.entries())
   if (Array.isArray(headers)) return Object.fromEntries(headers)
-  return { ...headers }
+  const out: Record<string, string> = {}
+  for (const [k, v] of Object.entries(headers)) {
+    if (typeof v === 'string') out[k] = v
+    else if (Array.isArray(v)) out[k] = v.join(', ')
+  }
+  return out
 }
 
 const createMockFetch = (

@@ -44,7 +44,9 @@ const createMockFetch = (
     const headers: Record<string, string> = {}
     if (init?.headers && !(init.headers instanceof Headers)) {
       if (Array.isArray(init.headers)) {
-        for (const [k, v] of init.headers) headers[k] = v
+        for (const [k, v] of init.headers) {
+          if (k !== undefined && v !== undefined) headers[k] = v
+        }
       } else {
         for (const [k, v] of Object.entries(init.headers)) {
           if (typeof v === 'string') headers[k] = v
