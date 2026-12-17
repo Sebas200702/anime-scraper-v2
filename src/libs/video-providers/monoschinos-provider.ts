@@ -48,6 +48,24 @@ const stripHtmlText = (raw: string): string =>
     .replace(/\s+/g, ' ')
     .trim()
 
+const stripAudioSlugSuffix = (slug: string): string =>
+  slug.replace(/-(?:sub-espanol|latino|castellano)$/i, '')
+
+const buildEpisodeUrls = (
+  origin: string,
+  slug: string,
+  episodeNumber: number
+): readonly string[] => {
+  const stripped = stripAudioSlugSuffix(slug)
+  if (stripped && stripped !== slug) {
+    return [
+      `${origin}/ver/${stripped}-episodio-${episodeNumber}`,
+      `${origin}/ver/${slug}-episodio-${episodeNumber}`,
+    ]
+  }
+  return [`${origin}/ver/${slug}-episodio-${episodeNumber}`]
+}
+
 const extractSearchCandidates = (html: string): SlugCandidate[] => {
   const candidates: SlugCandidate[] = []
   for (const match of html.matchAll(
@@ -63,7 +81,11 @@ const extractSearchCandidates = (html: string): SlugCandidate[] => {
     const attrTitle = /\btitle=["']([^"']+)["']/i.exec(attrs)?.[1]
     const title = stripHtmlText(h3 ?? h2 ?? attrTitle ?? inner)
     if (!title) continue
-    candidates.push({ slug, title })
+    const yearText = /<span\b[^>]*>\s*((?:19|20)\d{2})\s*<\/span>/i.exec(
+      inner
+    )?.[1]
+    const year = yearText ? Number(yearText) : null
+    candidates.push({ slug, title, year })
   }
   return candidates
 }
@@ -196,9 +218,21 @@ export class MonosChinosProvider implements VideoSourceProvider {
       const slug = await this.resolveSlug(lookup, title)
       if (slug === null) return EMPTY_RESULT
 
-      const episodeUrl = `${this.origin}/ver/${slug}-episodio-${lookup.episodeNumber}`
-      const html = await this.fetchText(episodeUrl)
-      if (html === null) return EMPTY_RESULT
+      let episodeUrl: string | null = null
+      let html: string | null = null
+      for (const candidateUrl of buildEpisodeUrls(
+        this.origin,
+        slug,
+        lookup.episodeNumber
+      )) {
+        const text = await this.fetchText(candidateUrl)
+        if (text !== null) {
+          episodeUrl = candidateUrl
+          html = text
+          break
+        }
+      }
+      if (episodeUrl === null || html === null) return EMPTY_RESULT
 
       for (const embedUrl of orderEmbeds(extractEmbedUrls(html))) {
         const resolved = await resolveEmbed(embedUrl, {

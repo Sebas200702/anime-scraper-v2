@@ -2,7 +2,34 @@ import { describe, expect, it } from 'bun:test'
 import {
   NINEANIME_PRIORITY,
   NineAnimeProvider,
+  decryptMegaPlayEnc,
 } from '../src/libs/video-providers/nineanime-provider.js'
+
+const encryptMegaPlayPayload = async (payload: unknown): Promise<string> => {
+  const pad = (value: string, len: number): Uint8Array<ArrayBuffer> => {
+    const encoded = new TextEncoder().encode(value)
+    const out = new Uint8Array(new ArrayBuffer(len))
+    out.set(encoded.subarray(0, Math.min(len, encoded.length)))
+    return out
+  }
+  const key = await crypto.subtle.importKey(
+    'raw',
+    pad('i?LMTAx0Q6,:}50U', 32),
+    { name: 'AES-CBC' },
+    false,
+    ['encrypt']
+  )
+  const cipher = await crypto.subtle.encrypt(
+    { name: 'AES-CBC', iv: pad("W0;27ToaUpl_P%'c", 16) },
+    key,
+    new TextEncoder().encode(JSON.stringify(payload))
+  )
+  return Buffer.from(cipher)
+    .toString('base64')
+    .replace(/\+/g, '-')
+    .replace(/\//g, '_')
+    .replace(/=+$/g, '')
+}
 
 const SEARCH_JSON = {
   results: [
@@ -50,7 +77,7 @@ describe('NineAnimeProvider', () => {
 
     const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.startsWith('https://9anime.mov/api/search?keyword=')) {
+      if (url.startsWith('https://9anime.mov/api/search?q=')) {
         return jsonResponse(SEARCH_JSON)
       }
       if (url === 'https://9anime.mov/api/episodes/18542') {
@@ -203,7 +230,7 @@ describe('NineAnimeProvider', () => {
   it('supports array search responses and HTML /ajax/episode/list fallback', async () => {
     const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.startsWith('https://9anime.mov/api/search?keyword=')) {
+      if (url.startsWith('https://9anime.mov/api/search?q=')) {
         return jsonResponse([
           { id: 18542, title: "Frieren: Beyond Journey's End" },
         ])
@@ -248,7 +275,7 @@ describe('NineAnimeProvider', () => {
 
     const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.startsWith('https://9anime.mov/api/search?keyword=')) {
+      if (url.startsWith('https://9anime.mov/api/search?q=')) {
         searchCalls++
         return jsonResponse(SEARCH_JSON)
       }
@@ -297,8 +324,8 @@ describe('NineAnimeProvider', () => {
 
     const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
       const url = String(input)
-      if (url.startsWith('https://9anime.mov/api/search?keyword=')) {
-        queries.push(decodeURIComponent(url.split('keyword=')[1] ?? ''))
+      if (url.startsWith('https://9anime.mov/api/search?q=')) {
+        queries.push(decodeURIComponent(url.split('q=')[1] ?? ''))
         if (url.includes('Beyond')) return jsonResponse(SEARCH_JSON)
         return jsonResponse({ results: [] })
       }
@@ -373,5 +400,98 @@ describe('NineAnimeProvider', () => {
         episodeNumber: 1,
       })
     ).toEqual({ sources: [], subtitles: [] })
+  })
+
+  it('resolves live 9anime.mov watch pages with encrypted MegaPlay enc payload', async () => {
+    const encSub = await encryptMegaPlayPayload({
+      file: 'https://cdn.nexabloom.top/frieren/sub/master.m3u8',
+    })
+    const encDub = await encryptMegaPlayPayload({
+      file: 'https://cdn.nexabloom.top/frieren/dub/master.m3u8',
+    })
+
+    const decrypted = await decryptMegaPlayEnc(encSub)
+    expect(decrypted?.file).toBe(
+      'https://cdn.nexabloom.top/frieren/sub/master.m3u8'
+    )
+
+    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input)
+      if (url.startsWith('https://9anime.mov/api/search?q=')) {
+        return jsonResponse({
+          results: [
+            {
+              id: 137,
+              title: 'Frieren: Beyond Journey\u2019s End',
+              slug: 'frieren-beyond-journeys-end',
+              url: '/5yqw7aw-6767',
+            },
+          ],
+        })
+      }
+      if (url === 'https://9anime.mov/5yqw7aw-6767-ep-1') {
+        return htmlResponse(`
+          <div class="as-server-btn" data-type="sub" data-url="https://gogoanime.me.uk/newplayer.php?id=frieren-18542?ep=107257&amp;type=hd-1&amp;category=sub">HD-1</div>
+          <div class="as-server-btn" data-type="dub" data-url="https://megaplay.buzz/stream/mal/52991/1/dub">DUB-1</div>
+        `)
+      }
+      if (url === 'https://megaplay.buzz/stream/s-2/107257/sub') {
+        return htmlResponse('<div data-id="13461"></div>')
+      }
+      if (url === 'https://megaplay.buzz/stream/mal/52991/1/dub') {
+        return htmlResponse('<div data-id="13454"></div>')
+      }
+      if (url === 'https://megaplay.buzz/stream/getSources?id=13461') {
+        return jsonResponse({ enc: encSub, tracks: [] })
+      }
+      if (url === 'https://megaplay.buzz/stream/getSources?id=13454') {
+        return jsonResponse({ enc: encDub, tracks: [] })
+      }
+      return new Response('Not found', { status: 404 })
+    }) as typeof fetch
+
+    const provider = new NineAnimeProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      title: "Frieren: Beyond Journey's End",
+      episodeNumber: 1,
+    })
+
+    expect(result.sources.map((s) => [s.audio, s.src])).toEqual([
+      ['sub', 'https://cdn.nexabloom.top/frieren/sub/master.m3u8'],
+      ['dub', 'https://cdn.nexabloom.top/frieren/dub/master.m3u8'],
+    ])
+  })
+
+  it('uses direct MegaPlay /stream/mal shortcut when malId is provided', async () => {
+    const urls: string[] = []
+    const encSub = await encryptMegaPlayPayload({
+      file: 'https://cdn.nexabloom.top/mal/master.m3u8',
+    })
+
+    const fetchImpl: typeof fetch = (async (input: RequestInfo | URL) => {
+      const url = String(input)
+      urls.push(url)
+      if (url === 'https://megaplay.buzz/stream/mal/52991/1/sub') {
+        return htmlResponse('<div data-id="13461"></div>')
+      }
+      if (url === 'https://megaplay.buzz/stream/getSources?id=13461') {
+        return jsonResponse({ enc: encSub, tracks: [] })
+      }
+      return new Response('Not found', { status: 404 })
+    }) as typeof fetch
+
+    const provider = new NineAnimeProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      malId: 52991,
+      title: 'Sousou no Frieren',
+      episodeNumber: 1,
+      preferredAudio: ['sub'],
+    })
+
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.src).toBe(
+      'https://cdn.nexabloom.top/mal/master.m3u8'
+    )
+    expect(urls.some((u) => u.includes('/api/search'))).toBe(false)
   })
 })

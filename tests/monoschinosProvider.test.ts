@@ -280,6 +280,29 @@ describe('MonosChinosProvider', () => {
     expect(result).toEqual({ sources: [], subtitles: [] })
   })
 
+  test('strips -sub-espanol suffix when resolving episode URLs', async () => {
+    const ep1 = `${ORIGIN}/ver/sousou-no-frieren-episodio-1`
+    const { fetchImpl, urls } = createMockFetch({
+      [SEARCH_FRIEREN]: `
+        <a href="${ORIGIN}/anime/sousou-no-frieren-sub-espanol">
+          <h3>Sousou no Frieren</h3>
+          <span>2023</span>
+        </a>
+      `,
+      [ep1]: EPISODE_HTML,
+      [YOURUPLOAD]: YOURUPLOAD_HTML,
+    })
+    const provider = new MonosChinosProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      title: 'Sousou no Frieren',
+      episodeNumber: 1,
+    })
+
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.src).toBe('https://vidcache.net/mc/video.mp4')
+    expect(urls).toContain(ep1)
+  })
+
   test('network failure returns empty and never throws', async () => {
     const fetchImpl = (async () => {
       throw new Error('network down')

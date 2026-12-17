@@ -45,7 +45,9 @@ const isHttpUrl = (value: unknown): value is string => {
 
 const extractSlugFromHref = (href: string): string | null => {
   const cleaned = decodeHtmlEntities(href).trim()
-  if (cleaned === '') return null
+  if (cleaned === '' || /^(?:javascript|mailto|tel):/i.test(cleaned)) {
+    return null
+  }
 
   let pathname: string
   if (/^https?:\/\//i.test(cleaned)) {
@@ -54,8 +56,12 @@ const extractSlugFromHref = (href: string): string | null => {
     } catch {
       return null
     }
-  } else if (cleaned.startsWith('/')) {
-    pathname = cleaned.split(/[?#]/)[0] ?? ''
+  } else if (cleaned.startsWith('/') || cleaned.startsWith('./')) {
+    try {
+      pathname = new URL(cleaned, 'https://placeholder.invalid/').pathname
+    } catch {
+      return null
+    }
   } else {
     return null
   }
@@ -97,9 +103,52 @@ const extractSearchCandidates = (html: string): SlugCandidate[] => {
       .replace(/\s+/g, ' ')
       .trim()
     if (!title) continue
-    candidates.push({ slug, title })
+
+    const yearText = /<u\b[^>]*>\s*((?:19|20)\d{2})\s*<\/u>/i.exec(block)?.[1]
+    const year = yearText ? Number(yearText) : null
+    candidates.push({ slug, title, year })
   }
   return candidates
+}
+
+const decodeHex = (hex: string): string => {
+  if (hex.length === 0 || hex.length % 2 !== 0 || !/^[0-9a-fA-F]+$/.test(hex)) {
+    return ''
+  }
+  const bytes = new Uint8Array(hex.length / 2)
+  for (let i = 0; i < bytes.length; i++) {
+    bytes[i] = Number.parseInt(hex.slice(i * 2, i * 2 + 2), 16)
+  }
+  return new TextDecoder().decode(bytes)
+}
+
+const extractDataEncrypt = (html: string): string | null =>
+  /\bdata-encrypt=["']([0-9a-fA-F]+)["']/i.exec(html)?.[1] ?? null
+
+const extractHexEncryptedEmbeds = (html: string, origin: string): string[] => {
+  const seen = new Set<string>()
+  for (const match of html.matchAll(/\bencrypt=["']([0-9a-fA-F]+)["']/gi)) {
+    const decoded = decodeHex(match[1] ?? '')
+    if (!decoded) continue
+    const resolved = unwrapEmbedUrl(decoded, origin)
+    if (resolved !== null) seen.add(resolved)
+  }
+  return [...seen]
+}
+
+const buildEpisodeUrls = (
+  origin: string,
+  slug: string,
+  episodeNumber: number
+): readonly string[] => {
+  const coded = /^(.+)-([A-Za-z0-9]{4})$/.exec(slug)
+  if (coded?.[1] && coded[2] && /[A-Z]/.test(coded[2])) {
+    return [
+      `${origin}/ver/${coded[1]}-${episodeNumber}-${coded[2]}`,
+      `${origin}/ver/${slug}-${episodeNumber}`,
+    ]
+  }
+  return [`${origin}/ver/${slug}-${episodeNumber}`]
 }
 
 const unescapeJsString = (value: string): string =>
@@ -214,8 +263,32 @@ export class AnimeFenixProvider implements VideoSourceProvider {
     }
   }
 
+  private async postForm(
+    url: string,
+    body: string,
+    referer: string
+  ): Promise<string | null> {
+    try {
+      const response = await this.fetchImpl(url, {
+        method: 'POST',
+        headers: {
+          'User-Agent': BROWSER_USER_AGENT,
+          'Content-Type': 'application/x-www-form-urlencoded; charset=UTF-8',
+          'X-Requested-With': 'XMLHttpRequest',
+          Referer: referer,
+        },
+        body,
+        signal: AbortSignal.timeout(this.timeoutMs),
+      })
+      if (!response.ok) return null
+      return await response.text()
+    } catch {
+      return null
+    }
+  }
+
   private searchUrl(query: string): string {
-    return `${this.origin}/animes?q=${encodeURIComponent(query)}`
+    return `${this.origin}/animes?buscar=${encodeURIComponent(query)}`
   }
 
   private async resolveSlug(
@@ -273,11 +346,45 @@ export class AnimeFenixProvider implements VideoSourceProvider {
       const slug = await this.resolveSlug(lookup, title)
       if (slug === null) return EMPTY_RESULT
 
-      const episodeUrl = `${this.origin}/ver/${slug}-${lookup.episodeNumber}`
-      const html = await this.fetchText(episodeUrl)
-      if (html === null) return EMPTY_RESULT
+      let episodeUrl: string | null = null
+      let html: string | null = null
+      for (const candidateUrl of buildEpisodeUrls(
+        this.origin,
+        slug,
+        lookup.episodeNumber
+      )) {
+        const text = await this.fetchText(candidateUrl)
+        if (text !== null) {
+          episodeUrl = candidateUrl
+          html = text
+          break
+        }
+      }
+      if (episodeUrl === null || html === null) return EMPTY_RESULT
 
-      for (const embedUrl of orderEmbeds(extractEmbedUrls(html, this.origin))) {
+      const embedSet = new Set<string>()
+      const dataEncrypt = extractDataEncrypt(html)
+      if (dataEncrypt !== null) {
+        const optHtml = await this.postForm(
+          `${this.origin}/fnx`,
+          `acc=opt&i=${encodeURIComponent(dataEncrypt)}`,
+          episodeUrl
+        )
+        if (optHtml !== null) {
+          for (const url of extractHexEncryptedEmbeds(optHtml, this.origin)) {
+            embedSet.add(url)
+          }
+        }
+      }
+
+      for (const url of extractHexEncryptedEmbeds(html, this.origin)) {
+        embedSet.add(url)
+      }
+      for (const url of extractEmbedUrls(html, this.origin)) {
+        embedSet.add(url)
+      }
+
+      for (const embedUrl of orderEmbeds([...embedSet])) {
         const resolved = await resolveEmbed(embedUrl, {
           fetchImpl: this.embedFetchImpl,
           timeoutMs: this.timeoutMs,

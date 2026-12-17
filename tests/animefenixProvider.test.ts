@@ -5,7 +5,7 @@ import {
 } from '../src/libs/video-providers/animefenix-provider.js'
 
 const ORIGIN = 'https://ww1.animefenix.vip'
-const SEARCH_FRIEREN = `${ORIGIN}/animes?q=${encodeURIComponent('Sousou no Frieren')}`
+const SEARCH_FRIEREN = `${ORIGIN}/animes?buscar=${encodeURIComponent('Sousou no Frieren')}`
 const EPISODE_FRIEREN = `${ORIGIN}/ver/sousou-no-frieren-3`
 const YOURUPLOAD = 'https://www.yourupload.com/embed/fenix123'
 const MP4UPLOAD = 'https://www.mp4upload.com/embed-fenix456.html'
@@ -191,8 +191,8 @@ describe('AnimeFenixProvider', () => {
   })
 
   test('falls back to Latin synonyms and decodes HTML entities in titles', async () => {
-    const primarySearch = `${ORIGIN}/animes?q=${encodeURIComponent("Frieren: Beyond Journey's End")}`
-    const synonymSearch = `${ORIGIN}/animes?q=${encodeURIComponent('Sousou no Frieren')}`
+    const primarySearch = `${ORIGIN}/animes?buscar=${encodeURIComponent("Frieren: Beyond Journey's End")}`
+    const synonymSearch = `${ORIGIN}/animes?buscar=${encodeURIComponent('Sousou no Frieren')}`
     const { fetchImpl, urls } = createMockFetch({
       [primarySearch]: '<div class="list-series"></div>',
       [synonymSearch]: `
@@ -273,6 +273,59 @@ describe('AnimeFenixProvider', () => {
       lookup
     )
     expect(result).toEqual({ sources: [], subtitles: [] })
+  })
+
+  test('resolves live ./slug-code hrefs and POST /fnx hex-encrypted embeds', async () => {
+    const toHex = (value: string): string =>
+      Buffer.from(value, 'utf8').toString('hex')
+    const fnxUrl = `${ORIGIN}/fnx`
+    const codedEp = `${ORIGIN}/ver/sousou-no-frieren-1-j0QC`
+    let postedBody = ''
+
+    const fetchImpl = (async (
+      input: string | URL | Request,
+      init?: RequestInit
+    ) => {
+      const url = typeof input === 'string' ? input : input.toString()
+      if (url === SEARCH_FRIEREN) {
+        return new Response(
+          `<article class="li">
+            <figure class="i"><a href="./sousou-no-frieren-j0QC"><u>2023</u></a></figure>
+            <h3 class="h"><a href="./sousou-no-frieren-j0QC">Sousou no Frieren</a></h3>
+          </article>`,
+          { status: 200 }
+        )
+      }
+      if (url === codedEp) {
+        return new Response(
+          '<ul class="opt" data-encrypt="333831332d31"></ul>',
+          { status: 200 }
+        )
+      }
+      if (url === fnxUrl && init?.method === 'POST') {
+        postedBody = String(init.body ?? '')
+        return new Response(
+          `<li encrypt="${toHex(MP4UPLOAD)}"><b>mp4upload</b></li>`,
+          { status: 200 }
+        )
+      }
+      if (url === MP4UPLOAD) {
+        return new Response(MP4UPLOAD_HTML, { status: 200 })
+      }
+      return new Response('not found', { status: 404 })
+    }) as typeof fetch
+
+    const provider = new AnimeFenixProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      title: 'Sousou no Frieren',
+      episodeNumber: 1,
+    })
+
+    expect(postedBody).toBe('acc=opt&i=333831332d31')
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.src).toBe(
+      'https://a4.mp4upload.com:183/d/fenix/video.mp4'
+    )
   })
 
   test('network failure returns empty and never throws', async () => {
