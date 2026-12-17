@@ -5,7 +5,8 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { check, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
 import { character } from './character.js'
 import { demographic, genre, theme } from './animeTaxonomy.js'
 import { manga } from './manga.js'
@@ -87,6 +88,10 @@ export const mangaCharacter = pgTable(
   (t) => [
     primaryKey({ columns: [t.mangaId, t.characterId, t.role] }),
     index('manga_character_character_id_idx').on(t.characterId),
+    check(
+      'manga_character_role_check',
+      sql`${t.role} IN ('Main', 'Supporting', 'Background')`
+    ),
   ]
 )
 export const mangaProducer = pgTable(
@@ -120,5 +125,13 @@ export const mangaRelation = pgTable(
   (t) => [
     primaryKey({ columns: [t.mangaId, t.relatedMangaId, t.relationType] }),
     index('manga_relation_related_manga_id_idx').on(t.relatedMangaId),
+    check(
+      'manga_relation_type_check',
+      sql`${t.relationType} IN ('Sequel', 'Prequel', 'Side Story', 'Alternative Setting', 'Alternative Version', 'Parent Story', 'Full Story', 'Spin-off', 'Summary', 'Character', 'Adaptation', 'Other')`
+    ),
+    check(
+      'manga_relation_no_self_check',
+      sql`${t.mangaId} <> ${t.relatedMangaId}`
+    ),
   ]
 )

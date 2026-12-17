@@ -1,4 +1,14 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
+import {
+  checkEmpty,
+  checkUnresolved,
+  resolveErrorStatus,
+} from '../libs/egress/resolve-check.js'
+import type {
+  MangaPages,
+  MangaResolveHandle,
+  MangaResolveRequest,
+} from '../libs/manga-providers/types.js'
 import type { ResolvedLyrics } from '../libs/music-providers/lyrics-types.js'
 import { createMusicIdRoute } from '../libs/music-providers/music-id-route.js'
 import type { MusicPreview } from '../libs/music-providers/preview-types.js'
@@ -9,6 +19,7 @@ import type {
   ResolveHandle,
   ResolveMode,
 } from '../libs/video-providers/registry.js'
+import { createMangaRoutes } from './mangaRoutes.js'
 
 const DEFAULT_NEGATIVE_CACHE_TTL_MS = 5 * 60 * 1000
 const DEFAULT_PORT = 8098
@@ -18,6 +29,8 @@ export interface ProviderServerDeps {
   readonly subtitleProviderIds?: readonly string[]
   readonly secret?: string
   readonly negativeCacheTtlMs?: number
+  /** How long a completed resolve stays joinable. Default 30 s. */
+  readonly resultRetentionMs?: number
   readonly now?: () => number
   readonly resolve: (
     request: ResolveAndPromoteRequest
@@ -39,6 +52,16 @@ export interface ProviderServerDeps {
   readonly resolveLyrics?: (
     musicId: number
   ) => Promise<{ readonly lyrics: ResolvedLyrics | null } | null>
+  /** Starts one on-demand manga chapter resolve. Omit to disable the route. */
+  readonly startMangaResolve?: (
+    request: MangaResolveRequest
+  ) => MangaResolveHandle
+  /** Stateless page lookup for one chapter. Omit to disable the route. */
+  readonly resolveMangaPages?: (
+    provider: string,
+    ref: string,
+    language?: string
+  ) => Promise<MangaPages | undefined>
 }
 
 interface ParsedResolveBody extends ResolveAndPromoteRequest {
@@ -122,30 +145,62 @@ const parseResolveBody = (
   }
 }
 
+const PENDING_RESULT: ResolveAndPromoteResult = {
+  resolved: false,
+  sourcesPromoted: 0,
+  subtitlesPromoted: 0,
+  providers: [],
+  complete: false,
+  pendingProviders: [],
+  sources: [],
+  subtitles: [],
+}
+
+/** How long a finished resolve stays joinable so a retry reads its result. */
+const DEFAULT_RESULT_RETENTION_MS = 30_000
+
 export const createProviderServerHandler = (
   deps: ProviderServerDeps
 ): ((request: Request) => Promise<Response>) => {
   const negativeCacheTtlMs =
     deps.negativeCacheTtlMs ?? DEFAULT_NEGATIVE_CACHE_TTL_MS
+  const resultRetentionMs =
+    deps.resultRetentionMs ?? DEFAULT_RESULT_RETENTION_MS
   const now = deps.now ?? (() => Date.now())
   const inFlight = new Map<string, ResolveHandle>()
   const negativeCache = new Map<string, number>()
-  const startResolve =
+  const startResolve = checkUnresolved(
     deps.start ??
-    ((request: ResolveAndPromoteRequest): ResolveHandle => {
-      const promise = deps.resolve(request)
-      return { first: promise, full: promise }
-    })
+      ((request: ResolveAndPromoteRequest): ResolveHandle => {
+        const promise = deps.resolve(request)
+        let latest: ResolveAndPromoteResult | undefined
+        promise.then(
+          (result) => {
+            latest = result
+          },
+          () => undefined
+        )
+        return {
+          first: promise,
+          full: promise,
+          current: () => latest ?? PENDING_RESULT,
+        }
+      })
+  )
   const isAuthorized = (request: Request): boolean =>
     !deps.secret ||
     deps.secret.length === 0 ||
     verifyBearerSecret(request.headers.get('authorization'), deps.secret)
   const musicRoutes = new Map<string, (request: Request) => Promise<Response>>()
   if (deps.resolveMusic) {
+    const resolveMusic = checkEmpty(
+      deps.resolveMusic,
+      (result) => result?.sources.length === 0
+    )
     musicRoutes.set(
       '/v1/resolve-music',
       createMusicIdRoute({
-        resolve: deps.resolveMusic,
+        resolve: resolveMusic,
         isAuthorized,
         json: jsonResponse,
         toBody: (result) => ({ sources: [...result.sources] }),
@@ -153,10 +208,14 @@ export const createProviderServerHandler = (
     )
   }
   if (deps.resolvePreview) {
+    const resolvePreview = checkEmpty(
+      deps.resolvePreview,
+      (result) => result?.previews.length === 0
+    )
     musicRoutes.set(
       '/v1/resolve-preview',
       createMusicIdRoute({
-        resolve: deps.resolvePreview,
+        resolve: resolvePreview,
         isAuthorized,
         json: jsonResponse,
         toBody: (result) => ({ previews: [...result.previews] }),
@@ -167,12 +226,24 @@ export const createProviderServerHandler = (
     musicRoutes.set(
       '/v1/resolve-lyrics',
       createMusicIdRoute({
-        resolve: deps.resolveLyrics,
+        resolve: checkEmpty(
+          deps.resolveLyrics,
+          (result) => result?.lyrics === null
+        ),
         isAuthorized,
         json: jsonResponse,
       })
     )
   }
+
+  const mangaRoutes = createMangaRoutes({
+    startResolve: deps.startMangaResolve,
+    resolvePages: deps.resolveMangaPages,
+    isAuthorized,
+    json: jsonResponse,
+    negativeCacheTtlMs,
+    now,
+  })
 
   return async (request: Request): Promise<Response> => {
     const url = new URL(request.url)
@@ -190,6 +261,10 @@ export const createProviderServerHandler = (
     const musicRoute =
       request.method === 'POST' ? musicRoutes.get(url.pathname) : undefined
     if (musicRoute) return musicRoute(request)
+
+    const mangaRoute =
+      request.method === 'POST' ? mangaRoutes.get(url.pathname) : undefined
+    if (mangaRoute) return mangaRoute(request)
 
     if (request.method === 'POST' && url.pathname === '/v1/resolve') {
       if (deps.secret && deps.secret.length > 0) {
@@ -230,6 +305,8 @@ export const createProviderServerHandler = (
               subtitlesPromoted: 0,
               complete: true,
               pendingProviders: [],
+              sources: [],
+              subtitles: [],
             })
           }
           negativeCache.delete(cacheKey)
@@ -237,13 +314,26 @@ export const createProviderServerHandler = (
       }
 
       let handle = inFlight.get(cacheKey)
+      if (forceRefresh && handle?.current().complete) {
+        inFlight.delete(cacheKey)
+        handle = undefined
+      }
       if (handle === undefined) {
         const started = startResolve(resolveReq)
         const entry: ResolveHandle = started
         // Negative cache and in-flight cleanup happen once, on full completion.
         started.full.then(
           (result) => {
-            if (inFlight.get(cacheKey) === entry) inFlight.delete(cacheKey)
+            // Empty results are governed by the negative cache; only a
+            // resolved handle stays joinable so a retry can read it.
+            if (result.resolved) {
+              const timer = setTimeout(() => {
+                if (inFlight.get(cacheKey) === entry) inFlight.delete(cacheKey)
+              }, resultRetentionMs)
+              timer.unref?.()
+            } else if (inFlight.get(cacheKey) === entry) {
+              inFlight.delete(cacheKey)
+            }
             if (!result.resolved) {
               negativeCache.set(cacheKey, now() + negativeCacheTtlMs)
             } else {
@@ -259,7 +349,8 @@ export const createProviderServerHandler = (
       }
 
       try {
-        const result = await (mode === 'first' ? handle.first : handle.full)
+        const settled = await (mode === 'first' ? handle.first : handle.full)
+        const result = mode === 'first' ? handle.current() : settled
         return jsonResponse({
           resolved: result.resolved,
           sourcesPromoted: result.sourcesPromoted,
@@ -267,11 +358,13 @@ export const createProviderServerHandler = (
           providers: [...result.providers],
           complete: result.complete,
           pendingProviders: [...result.pendingProviders],
+          sources: [...result.sources],
+          subtitles: [...result.subtitles],
         })
       } catch (error) {
         const message =
           error instanceof Error ? error.message : 'Internal server error'
-        return jsonResponse({ error: message }, 500)
+        return jsonResponse({ error: message }, resolveErrorStatus(error))
       }
     }
 

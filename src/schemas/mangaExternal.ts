@@ -5,7 +5,7 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
+import { bigint, integer, pgTable, text, timestamp } from 'drizzle-orm/pg-core'
 import { manga } from './manga.js'
 
 export const mangaExternalIds = pgTable('manga_external_ids', {
@@ -17,6 +17,9 @@ export const mangaExternalIds = pgTable('manga_external_ids', {
   kitsuId: integer('kitsu_id'),
   tvdbId: integer('tvdb_id'),
   anilistSiteId: text('anilist_site_id'),
+  mangadexId: text('mangadex_id'),
+  mangaupdatesId: bigint('mangaupdates_id', { mode: 'number' }),
+  mangabakaId: integer('mangabaka_id'),
   createdAt: timestamp('created_at')
     .notNull()
     .$defaultFn(() => new Date()),

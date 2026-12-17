@@ -26,7 +26,11 @@ export const createMusicDbStore = (
 ): MusicStore => ({
   async loadLookup(musicId) {
     const [track] = await db
-      .select({ title: music.title, type: music.type })
+      .select({
+        title: music.title,
+        type: music.type,
+        duration: music.duration,
+      })
       .from(music)
       .where(eq(music.id, musicId))
       .limit(1)
@@ -57,6 +61,7 @@ export const createMusicDbStore = (
         type,
         ...(link.sequence !== null ? { sequence: link.sequence } : {}),
         artists: artists.map((row) => row.name),
+        ...(track.duration ? { durationMs: track.duration * 1000 } : {}),
       },
     }
   },

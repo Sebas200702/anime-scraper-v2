@@ -1,4 +1,5 @@
 import { normalizeMediaType } from '../shared/mediaType.js'
+import { isTvdbAnimated } from '../shared/tvdbAnimation.js'
 import type {
   ArtworksProcessorResult,
   NewMedia,
@@ -25,6 +26,8 @@ export function processTvdbSeriesArtworks(
   const recordType = type === 'movie' ? 'movie' : 'series'
 
   if (!rawData.data || !Array.isArray(rawData.data.artworks)) return []
+  // Un tvdb_id mal mapeado a una serie de acción real no aporta arte.
+  if (!isTvdbAnimated(rawData.data.genres)) return []
 
   const artworks: NewMedia[] = []
   for (const artwork of rawData.data.artworks) {

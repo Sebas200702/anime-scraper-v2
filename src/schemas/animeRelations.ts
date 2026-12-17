@@ -10,7 +10,8 @@ import { music } from './music.js'
 import { character } from './character.js'
 import { producer } from './producer.js'
 import { staff } from './staff.js'
-import { index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { check, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
 import { demographic, genre, theme } from './animeTaxonomy.js'
 
 export const animeStaff = pgTable(
@@ -60,6 +61,10 @@ export const animeCharacter = pgTable(
   (t) => [
     primaryKey({ columns: [t.animeId, t.characterId, t.role] }),
     index('anime_character_character_id_idx').on(t.characterId),
+    check(
+      'anime_character_role_check',
+      sql`${t.role} IN ('Main', 'Supporting', 'Background')`
+    ),
   ]
 )
 export const animeRelatedAnime = pgTable(
@@ -76,6 +81,14 @@ export const animeRelatedAnime = pgTable(
   (t) => [
     primaryKey({ columns: [t.animeId, t.relatedAnimeId, t.relationType] }),
     index('anime_relation_related_anime_id_idx').on(t.relatedAnimeId),
+    check(
+      'anime_relation_type_check',
+      sql`${t.relationType} IN ('Sequel', 'Prequel', 'Side Story', 'Alternative Setting', 'Alternative Version', 'Parent Story', 'Full Story', 'Spin-off', 'Summary', 'Character', 'Adaptation', 'Other')`
+    ),
+    check(
+      'anime_relation_no_self_check',
+      sql`${t.animeId} <> ${t.relatedAnimeId}`
+    ),
   ]
 )
 export const animeProducer = pgTable(

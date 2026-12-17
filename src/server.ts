@@ -11,6 +11,22 @@
 import { sql } from 'drizzle-orm'
 import { CONFIG } from './config/config.js'
 import { closeDb, db, pool } from './libs/db.js'
+import {
+  createEgressWatch,
+  parseUnhealthyAfterMs,
+} from './libs/egress/egress-health.js'
+import { startEgress } from './libs/egress/start.js'
+import { createMangaDbStore } from './libs/manga-providers/db-store.js'
+import { InMangaProvider } from './libs/manga-providers/inmanga-provider.js'
+import { MangaDexProvider } from './libs/manga-providers/mangadex-provider.js'
+import { MangaFlixProvider } from './libs/manga-providers/mangaflix-provider.js'
+import { MangaKatanaProvider } from './libs/manga-providers/mangakatana-provider.js'
+import { MangaLivreProvider } from './libs/manga-providers/mangalivre-provider.js'
+import { MangaPillProvider } from './libs/manga-providers/mangapill-provider.js'
+import { ManhwaWebProvider } from './libs/manga-providers/manhwaweb-provider.js'
+import { NovelCoolProvider } from './libs/manga-providers/novelcool-provider.js'
+import { MangaProviderRegistry } from './libs/manga-providers/registry.js'
+import { WeebCentralProvider } from './libs/manga-providers/weebcentral-provider.js'
 import { AnimeThemesMusicProvider } from './libs/music-providers/animethemes-provider.js'
 import { createMusicDbStore } from './libs/music-providers/db-store.js'
 import { DeezerPreviewProvider } from './libs/music-providers/deezer-preview-provider.js'
@@ -53,6 +69,12 @@ const PORT = Number(process.env.PORT ?? 3000)
 const STALE_AFTER_MS =
   Number(process.env.HEALTH_STALE_SECONDS ?? 8 * 3600) * 1000
 const STATUS_TOKEN = process.env.STATUS_TOKEN
+
+// Before the registries below: their providers read PROVIDER_PROXY_URL.
+const egress = startEgress()
+const egressWatch = createEgressWatch(
+  parseUnhealthyAfterMs(process.env.EGRESS_UNHEALTHY_AFTER_SECONDS)
+)
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body, null, 2), {
@@ -118,17 +140,24 @@ const health = async () => {
     ? Date.now() - new Date(run.finished_at).getTime()
     : null
   const stale = age !== null && age > STALE_AFTER_MS
+  const egressStatus = egress?.monitor.status() ?? null
+  const { down: egressDown, replace } = egressWatch(egressStatus, Date.now())
+  const unhealthy = stale || replace
 
   return json(
     {
-      ok: !stale,
+      ok: !unhealthy,
       db: true,
       uptimeSeconds: Math.floor(process.uptime()),
       due,
       stale,
+      // Down past EGRESS_UNHEALTHY_AFTER_SECONDS: in-process recovery failed.
+      // 503 (Swarm replaces the container) only if the tunnel had worked here.
+      egressDown,
+      egress: egressStatus,
       lastRun: run ?? null,
     },
-    stale ? 503 : 200
+    unhealthy ? 503 : 200
   )
 }
 
@@ -218,10 +247,29 @@ const lyricsResolver = new MusicLyricsResolver(
   musicStore
 )
 
+// Manga source plugins (on-demand, silent): add new providers to this array.
+const mangaRegistry = new MangaProviderRegistry(
+  [
+    new MangaDexProvider(),
+    new MangaLivreProvider(),
+    new WeebCentralProvider(),
+    new ManhwaWebProvider(),
+    new NovelCoolProvider(),
+    new MangaPillProvider(),
+    new MangaKatanaProvider(),
+    new InMangaProvider(),
+    new MangaFlixProvider(),
+  ],
+  createMangaDbStore()
+)
+
 const providerHandler = createProviderServerHandler({
   resolveMusic: (musicId) => musicRegistry.resolve(musicId),
   resolvePreview: (musicId) => previewResolver.resolve(musicId),
   resolveLyrics: (musicId) => lyricsResolver.resolve(musicId),
+  startMangaResolve: (request) => mangaRegistry.startResolve(request),
+  resolveMangaPages: (provider, ref, language) =>
+    mangaRegistry.resolvePages(provider, ref, language),
   resolve: (request) => providerRegistry.resolveAndPromote(request),
   start: (request) => providerRegistry.startResolveAndPromote(request),
   secret: process.env.PROVIDER_SERVICE_SECRET,
@@ -240,7 +288,9 @@ const server = Bun.serve({
       url.pathname === '/v1/resolve' ||
       url.pathname === '/v1/resolve-music' ||
       url.pathname === '/v1/resolve-preview' ||
-      url.pathname === '/v1/resolve-lyrics'
+      url.pathname === '/v1/resolve-lyrics' ||
+      url.pathname === '/v1/resolve-manga' ||
+      url.pathname === '/v1/resolve-manga-pages'
     ) {
       return await providerHandler(request)
     }
@@ -262,6 +312,7 @@ const shutdown = async () => {
   if (shuttingDown) return
   shuttingDown = true
   server.stop()
+  await egress?.stop()
   await closeDb().catch(() => {})
   process.exit(0)
 }

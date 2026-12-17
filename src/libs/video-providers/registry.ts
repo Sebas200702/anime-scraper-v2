@@ -8,8 +8,6 @@ import {
   dedupeSources,
   dedupeSubtitles,
   loadPreResolveContext,
-  upsertSources,
-  upsertSubtitles,
 } from './promote.js'
 import type {
   NormalizedSubtitleTrack,
@@ -43,6 +41,21 @@ export interface ResolveAndPromoteResult {
   readonly complete: boolean
   /** Video provider ids that had not settled when this result was taken. */
   readonly pendingProviders: readonly string[]
+  /** Deduped sources gathered so far, in provider order. */
+  readonly sources: readonly NormalizedVideoSource[]
+  /** Deduped subtitle tracks gathered so far. */
+  readonly subtitles: readonly NormalizedSubtitleTrack[]
+}
+
+const EMPTY_RESULT: ResolveAndPromoteResult = {
+  resolved: false,
+  sourcesPromoted: 0,
+  subtitlesPromoted: 0,
+  providers: [],
+  complete: false,
+  pendingProviders: [],
+  sources: [],
+  subtitles: [],
 }
 
 export type ResolveMode = 'first' | 'all'
@@ -58,6 +71,8 @@ export interface ResolveAndPromoteOptions {
 export interface ResolveHandle {
   readonly first: Promise<ResolveAndPromoteResult>
   readonly full: Promise<ResolveAndPromoteResult>
+  /** Live snapshot: includes providers that settled after `first` resolved. */
+  current(): ResolveAndPromoteResult
 }
 
 /**
@@ -241,7 +256,10 @@ export class ProviderRegistry {
       resolveFirst = resolve
       rejectFirst = reject
     })
-    const full = this.runResolve(request, resolveFirst).then(
+    let current = (): ResolveAndPromoteResult => EMPTY_RESULT
+    const full = this.runResolve(request, resolveFirst, (read) => {
+      current = read
+    }).then(
       (result) => {
         resolveFirst(result)
         return result
@@ -254,24 +272,23 @@ export class ProviderRegistry {
     // A caller awaits only one of the two; never leave the other unhandled.
     first.catch(() => undefined)
     full.catch(() => undefined)
-    return { first, full }
+    return { first, full, current: () => current() }
   }
 
   private async runResolve(
     request: ResolveAndPromoteRequest,
-    signalFirst: (result: ResolveAndPromoteResult) => void
+    signalFirst: (result: ResolveAndPromoteResult) => void,
+    exposeSnapshot: (read: () => ResolveAndPromoteResult) => void
   ): Promise<ResolveAndPromoteResult> {
     const { db } = this
     let anilistId = request.anilistId
     let title = request.title
-    let episodeId = request.episodeId
     let synonyms: readonly string[] = []
 
     if (db !== null) {
       const context = await loadPreResolveContext(db, request)
       anilistId = context.anilistId ?? anilistId
       title = context.title ?? title
-      episodeId = context.episodeId
       synonyms = context.synonyms
       if (
         context.episodeNeedsMetadata &&
@@ -283,16 +300,6 @@ export class ProviderRegistry {
           .finally(() => {
             this.enrichInFlight.delete(request.malId)
           })
-      }
-      if (episodeId === undefined) {
-        return {
-          resolved: false,
-          sourcesPromoted: 0,
-          subtitlesPromoted: 0,
-          providers: [],
-          complete: true,
-          pendingProviders: [],
-        }
       }
     }
 
@@ -316,8 +323,8 @@ export class ProviderRegistry {
     const seenSubtitles = new Set<string>()
     let sourcesPromoted = 0
     let subtitlesPromoted = 0
-    let persistError: unknown
-    let hasPersistError = false
+    const collectedSources: NormalizedVideoSource[] = []
+    const collectedSubtitles: NormalizedSubtitleTrack[] = []
     let signaled = false
 
     const snapshot = (): ResolveAndPromoteResult => ({
@@ -329,16 +336,17 @@ export class ProviderRegistry {
         .map(([id]) => id),
       complete: pending.size === 0 && pendingSubtitleCount === 0,
       pendingProviders: [...pending],
+      sources: [...collectedSources],
+      subtitles: [...collectedSubtitles],
     })
+    exposeSnapshot(snapshot)
 
-    const persist = async (
+    const collect = (
       sources: NormalizedVideoSource[],
       subtitles: NormalizedSubtitleTrack[]
-    ): Promise<void> => {
-      if (db !== null && episodeId !== undefined) {
-        await upsertSources(db, episodeId, sources)
-        await upsertSubtitles(db, episodeId, subtitles)
-      }
+    ): void => {
+      collectedSources.push(...sources)
+      collectedSubtitles.push(...subtitles)
       sourcesPromoted += sources.length
       subtitlesPromoted += subtitles.length
     }
@@ -347,24 +355,6 @@ export class ProviderRegistry {
       console.warn(
         `[providers] ${label} failed: ${error instanceof Error ? error.message : String(error)}`
       )
-    }
-
-    const persistSafely = async (
-      label: string,
-      sources: NormalizedVideoSource[],
-      subtitles: NormalizedSubtitleTrack[]
-    ): Promise<boolean> => {
-      try {
-        await persist(sources, subtitles)
-        return true
-      } catch (error) {
-        if (!hasPersistError) {
-          hasPersistError = true
-          persistError = error
-        }
-        warn(label, error)
-        return false
-      }
     }
 
     const settleVideo = async (
@@ -386,9 +376,9 @@ export class ProviderRegistry {
           warn(provider.id, error)
         }
       }
-      const persisted = await persistSafely(provider.id, sources, subtitles)
+      collect(sources, subtitles)
       pending.delete(provider.id)
-      if (persisted && sources.length > 0) {
+      if (sources.length > 0) {
         contributing.set(provider.id, index)
         if (!signaled) {
           signaled = true
@@ -415,7 +405,7 @@ export class ProviderRegistry {
           warn(`${provider.id} subtitles`, error)
         }
       }
-      await persistSafely(`${provider.id} subtitles`, [], subtitles)
+      collect([], subtitles)
       pendingSubtitleCount -= 1
     }
 
@@ -424,10 +414,6 @@ export class ProviderRegistry {
       ...this.subtitleProviders.map(settleSubtitle),
     ])
 
-    // Persistence failing with nothing promoted must surface, not look empty.
-    if (hasPersistError && sourcesPromoted === 0) {
-      throw persistError
-    }
     return snapshot()
   }
 }

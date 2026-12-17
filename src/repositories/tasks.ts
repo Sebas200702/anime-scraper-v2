@@ -11,7 +11,7 @@ import {
   type TaskStatus,
 } from '../schemas/ingest.js'
 import { mapTaskRow, type RawTaskRow } from '../shared/taskMapper.js'
-import { HOT_ANIME_IDS_SQL } from './tasks/animeSets.js'
+import { HOT_ANIME_IDS_SQL, HOT_MANGA_IDS_SQL } from './tasks/animeSets.js'
 import { rearmHotTasks } from './tasks/hotRearm.js'
 import type { NewScrapingTask, ScrapingTask } from '../types/index.js'
 
@@ -473,6 +473,14 @@ export const taskRepository = {
    */
   async hotAnimeIds(): Promise<Set<number>> {
     const rows = await db.execute(HOT_ANIME_IDS_SQL)
+    return new Set(
+      (rows.rows as unknown as { mal_id: number }[]).map((r) => r.mal_id)
+    )
+  },
+
+  /** Manga en publicación (refresh `hot` del catálogo de capítulos). */
+  async hotMangaIds(): Promise<Set<number>> {
+    const rows = await db.execute(HOT_MANGA_IDS_SQL)
     return new Set(
       (rows.rows as unknown as { mal_id: number }[]).map((r) => r.mal_id)
     )

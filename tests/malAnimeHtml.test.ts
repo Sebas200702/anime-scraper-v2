@@ -1,5 +1,8 @@
 import { describe, expect, test } from 'bun:test'
-import { parseMalAnimeCharacters } from '../src/shared/malAnimeHtml.js'
+import {
+  parseMalAnimeCharacters,
+  parseMalRelations,
+} from '../src/shared/malAnimeHtml.js'
 
 // Fixture mínima con la estructura real de la ficha de MAL.
 const HTML = `
@@ -65,5 +68,67 @@ describe('parseMalAnimeCharacters (ficha HTML de MAL)', () => {
       animeCharacters: [],
       animeStaff: [],
     })
+  })
+})
+
+// Estructura real de "Related Entries": MAL parte las relaciones en tiles
+// (`div.entry`) y en una tabla (`table.entries-table`).
+const RELATED_HTML = `
+<div class="related-entries">
+  <div class="entries-tile">
+    <div class="entry borderClass ">
+      <div class="content">
+        <div class="relation">
+          Adaptation
+          (Manga)
+        </div>
+        <div class="title"><a href="https://myanimelist.net/manga/703/Trigun">Trigun</a></div>
+      </div>
+    </div>
+    <div class="entry borderClass ">
+      <div class="content">
+        <div class="relation">Sequel (TV)</div>
+        <div class="title"><a href="https://myanimelist.net/anime/1735/Naruto__Shippuuden">Naruto: Shippuuden</a></div>
+      </div>
+    </div>
+  </div>
+  <table class="entries-table">
+    <tr><td class="ar fw-n borderClass nowrap">Side Story:</td>
+      <td><ul class="entries">
+        <li><a href="https://myanimelist.net/anime/4106/Trigun__Badlands_Rumble">Trigun: Badlands Rumble</a> (Movie)</li>
+        <li><a href="https://myanimelist.net/anime/10659/Other">Other</a> (OVA)</li>
+      </ul></td></tr>
+    <tr><td class="ar fw-n borderClass nowrap">Alternative Version:</td>
+      <td><ul class="entries">
+        <li><a href="https://myanimelist.net/anime/52093/Trigun_Stampede">Trigun Stampede</a> (TV)</li>
+      </ul></td></tr>
+    <tr><td class="ar fw-n borderClass nowrap">Other:</td>
+      <td><ul class="entries">
+        <li><a href="https://myanimelist.net/manga/704/Not_Anime">Not Anime</a> (Manga)</li>
+      </ul></td></tr>
+  </table>
+</div>`
+
+describe('parseMalRelations (Related Entries de MAL)', () => {
+  test('lee los tiles y la tabla, y descarta entradas que no son anime', () => {
+    expect(
+      parseMalRelations(RELATED_HTML).map((r) => [r.type, r.relatedMalId])
+    ).toEqual([
+      ['Sequel', 1735],
+      ['Side Story', 4106],
+      ['Side Story', 10659],
+      ['Alternative Version', 52093],
+    ])
+  })
+
+  test('devuelve el título de cada entrada de la tabla', () => {
+    const entry = parseMalRelations(RELATED_HTML).find(
+      (r) => r.relatedMalId === 52093
+    )
+    expect(entry?.title).toBe('Trigun Stampede')
+  })
+
+  test('sin bloque de relaciones devuelve una lista vacía', () => {
+    expect(parseMalRelations('<html><body></body></html>')).toEqual([])
   })
 })

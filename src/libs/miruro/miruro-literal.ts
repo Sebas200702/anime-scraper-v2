@@ -238,7 +238,9 @@ export const parseMiruroLiteral = (
         i += 9
         return Number.NEGATIVE_INFINITY
       }
-      const defer = /^__sveltekit_jjd15k\.defer\((\d+)\)/.exec(payload.slice(i))
+      const defer = /^__sveltekit_[a-z0-9]+\.defer\((\d+)\)/.exec(
+        payload.slice(i)
+      )
       if (defer !== null) {
         i += defer[0].length
         return { defer: Number(defer[1]) }
@@ -362,7 +364,9 @@ export const parseMiruroLiteral = (
         return
       }
     }
-    const defer = /^__sveltekit_jjd15k\.defer\((\d+)\)/.exec(payload.slice(i))
+    const defer = /^__sveltekit_[a-z0-9]+\.defer\((\d+)\)/.exec(
+      payload.slice(i)
+    )
     if (defer !== null) {
       i += defer[0].length
       return

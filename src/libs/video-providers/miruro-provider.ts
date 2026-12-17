@@ -434,6 +434,12 @@ export class MiruroProvider implements VideoSourceProvider {
         const watchUrl = `${this.miruroOrigin}/watch/${resolvedTitle.token}/${resolvedTitle.slug}?ep=${lookup.episodeNumber}&audio=${audio}`
         const html = await this.fetchText(watchUrl)
         const watch = parseMiruroWatch(html, audio)
+        // Miruro answers an episode it does not have yet with another one
+        // (usually the latest). Persisting that under the requested episode
+        // would play the previous episode's video, so it is dropped.
+        if (watch.episodeNumber !== lookup.episodeNumber) {
+          return { rows: [], subs: [] }
+        }
         return buildMiruroEpisodeRows(watch, resolvedTitle.token, now)
       })
     )
@@ -454,6 +460,9 @@ export class MiruroProvider implements VideoSourceProvider {
           quality: row.quality ?? null,
           headers: row.headers ?? null,
           sealedSrc: row.sealedSrc,
+          ...(row.thumbnails !== undefined
+            ? { thumbnails: row.thumbnails }
+            : {}),
           priority: row.priority ?? DEFAULT_SOURCE_PRIORITY,
           fetchedAt: row.fetchedAt ?? now,
         })
@@ -484,6 +493,7 @@ export class MiruroProvider implements VideoSourceProvider {
       priority: resolveEffectivePriority(row.provider, row.priority),
       audioLanguage: MIRURO_AUDIO_LANGUAGE[row.audio as VideoAudioTrack],
       hardsubLanguage: null,
+      ...(row.thumbnails !== undefined ? { thumbnails: row.thumbnails } : {}),
     }))
 
     return { sources, subtitles }

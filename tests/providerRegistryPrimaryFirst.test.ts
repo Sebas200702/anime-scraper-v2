@@ -85,12 +85,9 @@ describe('primary-first resolve', () => {
     expect(result.complete).toBe(false)
     expect(result.pendingProviders).toEqual(['slow'])
     expect(result.providers).toEqual(['fast'])
-    expect(inserts).toHaveLength(1)
-
+    expect(result.sources.map((s) => s.provider)).toEqual(['fast'])
+    expect(inserts).toHaveLength(0)
     slow.resolve([source('slow')])
-    await new Promise((resolve) => setTimeout(resolve, 5))
-    expect(inserts).toHaveLength(2)
-    expect(inserts[1]?.rows).toHaveLength(1)
   })
 
   test("'all' (default) waits for every provider", async () => {
@@ -132,7 +129,7 @@ describe('primary-first resolve', () => {
     })
   })
 
-  test('one batched insert per provider settle, deduped by provider+audio', async () => {
+  test('sources are deduped by provider+audio and never inserted', async () => {
     const { db, inserts } = fakeDb()
     const registry = new ProviderRegistry(
       [
@@ -146,12 +143,12 @@ describe('primary-first resolve', () => {
       db
     )
     const result = await registry.resolveAndPromote(request)
-    expect(inserts).toHaveLength(1)
-    expect(inserts[0]?.rows).toHaveLength(2)
+    expect(inserts).toHaveLength(0)
+    expect(result.sources).toHaveLength(2)
     expect(result.sourcesPromoted).toBe(2)
   })
 
-  test('subtitle providers promote on their own settle', async () => {
+  test('subtitle providers contribute on their own settle', async () => {
     const { db, inserts } = fakeDb()
     const subtitleProvider: SubtitleProvider = {
       id: 'subs',
@@ -167,7 +164,8 @@ describe('primary-first resolve', () => {
     )
     const result = await registry.resolveAndPromote(request)
     expect(result.subtitlesPromoted).toBe(1)
-    expect(inserts).toHaveLength(2)
+    expect(result.subtitles).toHaveLength(1)
+    expect(inserts).toHaveLength(0)
   })
 })
 
@@ -191,6 +189,8 @@ describe('resolve server mode', () => {
     providers: resolved ? ['a'] : [],
     complete,
     pendingProviders: complete ? [] : ['slow'],
+    sources: [],
+    subtitles: [],
   })
 
   test('rejects an invalid mode with 400', async () => {
@@ -210,12 +210,17 @@ describe('resolve server mode', () => {
     const first = deferred<ReturnType<typeof result>>()
     const full = deferred<ReturnType<typeof result>>()
     let starts = 0
+    let latest = result(false, false)
     const handler = createProviderServerHandler({
       providerIds: [],
       resolve: async () => result(false, true),
       start: () => {
         starts += 1
-        return { first: first.promise, full: full.promise }
+        return {
+          first: first.promise,
+          full: full.promise,
+          current: () => latest,
+        }
       },
     })
     const firstCall = post(handler, {
@@ -224,7 +229,8 @@ describe('resolve server mode', () => {
       mode: 'first',
     })
     const allCall = post(handler, { malId: 1, episodeNumber: 1 })
-    first.resolve(result(true, false))
+    latest = result(true, false)
+    first.resolve(latest)
     const firstBody = await (await firstCall).json()
     expect(firstBody).toMatchObject({
       resolved: true,
@@ -232,7 +238,8 @@ describe('resolve server mode', () => {
       pendingProviders: ['slow'],
     })
     expect(starts).toBe(1)
-    full.resolve(result(true, true))
+    latest = result(true, true)
+    full.resolve(latest)
     expect(await (await allCall).json()).toMatchObject({
       resolved: true,
       complete: true,
@@ -248,7 +255,11 @@ describe('resolve server mode', () => {
       start: () => {
         starts += 1
         const promise = Promise.resolve(result(false, true))
-        return { first: promise, full: promise }
+        return {
+          first: promise,
+          full: promise,
+          current: () => result(false, true),
+        }
       },
     })
     await post(handler, { malId: 2, episodeNumber: 1, mode: 'first' })

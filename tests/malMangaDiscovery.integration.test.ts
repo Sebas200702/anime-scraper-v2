@@ -67,7 +67,12 @@ describe.skipIf(!RUN)('malDiscovery · ranking de manga (Postgres)', () => {
 
     const inserted = await save({
       nodes: [
-        { id: KNOWN, title: 'Título MAL', media_type: 'manga', status: 'x' },
+        {
+          id: KNOWN,
+          title: 'Título MAL',
+          media_type: 'manga',
+          status: 'on_hiatus',
+        },
         {
           id: UNKNOWN,
           title: 'Manga Nuevo',
@@ -86,7 +91,7 @@ describe.skipIf(!RUN)('malDiscovery · ranking de manga (Postgres)', () => {
     expect(await row(KNOWN)).toEqual({
       title: 'Título Local',
       type: 'manhwa',
-      status: 'x',
+      status: 'on_hiatus',
       chapters: null,
       volumes: null,
       year: null,
@@ -216,9 +221,9 @@ describe.skipIf(!RUN)('malDiscovery · ranking de manga (Postgres)', () => {
                              chapters, score, scored_by, members,
                              popularity_rank, ranking, favorites, background,
                              source, serialization)
-          VALUES (${KNOWN}, 'Título Local', 'manhwa', 'Local EN', 'publishing',
+          VALUES (${KNOWN}, 'Título Local', 'manhwa', 'Local EN', 'currently_publishing',
                   5, 6.5, 3, 10, 99, 77, 8, 'BG', 'Fuente', 'Revista'),
-                 (${KEPT}, 'Conservado', 'manga', NULL, 'publishing',
+                 (${KEPT}, 'Conservado', 'manga', NULL, 'currently_publishing',
                   12, 8.25, 20, 30, 40, NULL, NULL, NULL, NULL, NULL)`
     )
     await db.execute(
@@ -379,12 +384,12 @@ describe.skipIf(!RUN)('malDiscovery · ranking de manga (Postgres)', () => {
     await cleanup()
     await db.execute(
       sql`INSERT INTO manga (mal_id, title, type, status, chapters, volumes)
-          VALUES (${KNOWN}, 'Título Local', 'manhwa', 'publishing', 12, 3),
+          VALUES (${KNOWN}, 'Título Local', 'manhwa', 'currently_publishing', 12, 3),
                  (${KEPT}, 'K', 'manga', NULL, NULL, NULL)`
     )
     await db.execute(
       sql`INSERT INTO manga_relation (manga_id, related_manga_id, relation_type)
-          VALUES (${KNOWN}, ${KEPT}, 'SEQUEL')`
+          VALUES (${KNOWN}, ${KEPT}, 'Sequel')`
     )
     expect(
       await save({
@@ -392,7 +397,7 @@ describe.skipIf(!RUN)('malDiscovery · ranking de manga (Postgres)', () => {
           {
             id: KNOWN,
             title: 'X',
-            status: 'publishing',
+            status: 'currently_publishing',
             num_chapters: 0,
             num_volumes: 0,
           },

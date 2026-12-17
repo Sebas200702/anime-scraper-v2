@@ -2,11 +2,7 @@ import { and, eq, sql } from 'drizzle-orm'
 import type { NodePgDatabase } from 'drizzle-orm/node-postgres'
 import { anime, animeTitleSynonym } from '../../schemas/anime.js'
 import { animeExternalIds } from '../../schemas/animeExternal.js'
-import {
-  episode,
-  episodeSource,
-  episodeSubtitle,
-} from '../../schemas/episode.js'
+import { episode } from '../../schemas/episode.js'
 import {
   normalizeSourceLanguages,
   normalizeSubtitleTrack,
@@ -215,70 +211,3 @@ export const dedupeSubtitles = (
 
 const excluded = (column: { name: string }) =>
   sql`excluded.${sql.identifier(column.name)}`
-
-/** One batched `INSERT … ON CONFLICT (episode_id, provider, audio) DO UPDATE`. */
-export const upsertSources = async (
-  db: NodePgDatabase,
-  episodeId: number,
-  sources: readonly NormalizedVideoSource[]
-): Promise<void> => {
-  if (sources.length === 0) return
-  const rows = sources.map((source) => ({
-    episodeId,
-    src: source.src,
-    provider: source.provider,
-    serverName: source.serverName,
-    format: source.format,
-    quality: source.quality,
-    audio: source.audio,
-    headers: source.headers ? { ...source.headers } : null,
-    priority: source.priority,
-    audioLanguage: source.audioLanguage,
-    hardsubLanguage: source.hardsubLanguage,
-  }))
-  await db
-    .insert(episodeSource)
-    .values(rows)
-    .onConflictDoUpdate({
-      target: [
-        episodeSource.episodeId,
-        episodeSource.provider,
-        episodeSource.audio,
-      ],
-      set: {
-        src: excluded(episodeSource.src),
-        serverName: excluded(episodeSource.serverName),
-        format: excluded(episodeSource.format),
-        quality: excluded(episodeSource.quality),
-        headers: excluded(episodeSource.headers),
-        priority: excluded(episodeSource.priority),
-        audioLanguage: excluded(episodeSource.audioLanguage),
-        hardsubLanguage: excluded(episodeSource.hardsubLanguage),
-      },
-    })
-}
-
-/** One batched `INSERT … ON CONFLICT DO NOTHING`. */
-export const upsertSubtitles = async (
-  db: NodePgDatabase,
-  episodeId: number,
-  subtitles: readonly NormalizedSubtitleTrack[]
-): Promise<void> => {
-  if (subtitles.length === 0) return
-  await db
-    .insert(episodeSubtitle)
-    .values(
-      subtitles.map((subtitle) => ({
-        episodeId,
-        language: subtitle.language,
-        src: subtitle.src,
-      }))
-    )
-    .onConflictDoNothing({
-      target: [
-        episodeSubtitle.episodeId,
-        episodeSubtitle.language,
-        episodeSubtitle.src,
-      ],
-    })
-}

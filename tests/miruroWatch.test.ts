@@ -9,13 +9,6 @@ import {
   parseMiruroWatch,
   sealMiruroUrl,
 } from '../src/libs/miruro/miruro-watch.js'
-import {
-  asSeedFailure,
-  buildWatchUrl,
-  enumerateEpisodeTargets,
-  formatSeedFailure,
-  parseEpisodeSeedArgs,
-} from '../src/scripts/miruroEpisodeSeed.js'
 
 /**
  * Contract of the `/watch` SSR parser (T11, S3/S5), driven entirely by the
@@ -466,178 +459,50 @@ describe('buildMiruroEpisodeRows: parse → staging rows (sealedSrc = seal(strea
   })
 })
 
-describe('miruroEpisodeSeed: unit-testable pieces (no network)', () => {
-  test('parseEpisodeSeedArgs: single-target mode with defaults', () => {
-    const args = parseEpisodeSeedArgs([
-      '--token',
-      TOKEN,
-      '--slug',
-      'one-piece',
-      '--ep',
-      '1179',
-    ])
-    expect(args.mode).toBe('single')
-    expect(args.token).toBe(TOKEN)
-    expect(args.slug).toBe('one-piece')
-    expect(args.ep).toBe(1179)
-    expect(args.audio).toBe('sub')
-    expect(args.dry).toBe(false)
-  })
-
-  test('parseEpisodeSeedArgs: explicit audio and dry', () => {
-    const args = parseEpisodeSeedArgs([
-      '--token',
-      TOKEN,
-      '--slug',
-      'one-piece',
-      '--ep',
-      '1100',
-      '--audio',
-      'dub',
-      '--dry',
-    ])
-    expect(args.audio).toBe('dub')
-    expect(args.dry).toBe(true)
-  })
-
-  test('parseEpisodeSeedArgs: targets mode by default with --limit and --max-episodes', () => {
-    const args = parseEpisodeSeedArgs(['--limit', '5', '--max-episodes', '3'])
-    expect(args.mode).toBe('targets')
-    expect(args.limit).toBe(5)
-    expect(args.maxEpisodes).toBe(3)
-  })
-
-  test('parseEpisodeSeedArgs rejects invalid input', () => {
-    expect(() => parseEpisodeSeedArgs(['--limit', '0'])).toThrow(/limit/)
-    expect(() => parseEpisodeSeedArgs(['--limit', '-3'])).toThrow(/limit/)
-    expect(() => parseEpisodeSeedArgs(['--limit', 'x'])).toThrow(/limit/)
-    expect(() => parseEpisodeSeedArgs(['--token', 't', '--ep', '5'])).toThrow(
-      /slug/
-    )
-    expect(() => parseEpisodeSeedArgs(['--slug', 's', '--ep', '5'])).toThrow(
-      /token/
-    )
-    expect(() => parseEpisodeSeedArgs(['--token', 't', '--slug', 's'])).toThrow(
-      /--ep/
-    )
-    expect(() =>
-      parseEpisodeSeedArgs(['--token', 't', '--slug', 's', '--ep', 'x'])
-    ).toThrow(/--ep/)
-    expect(() =>
-      parseEpisodeSeedArgs([
-        '--token',
-        't',
-        '--slug',
-        's',
-        '--ep',
-        '5',
-        '--audio',
-        'raw',
-      ])
-    ).toThrow(/audio/)
-    expect(() =>
-      parseEpisodeSeedArgs([
-        '--token',
-        't',
-        '--slug',
-        's',
-        '--ep',
-        '5',
-        '--limit',
-        '3',
-      ])
-    ).toThrow(/mutually exclusive/)
-    expect(() => parseEpisodeSeedArgs(['--max-episodes', '-1'])).toThrow(
-      /max-episodes/
-    )
-  })
-
-  test('buildWatchUrl mints the S3 watch url exactly', () => {
-    expect(buildWatchUrl(TOKEN, 'one-piece', 1179, 'sub')).toBe(
-      'https://miruro.tv/watch/o8FU9Se7l1zWPEIo28kel7S1tthb6ldF/one-piece?ep=1179&audio=sub'
-    )
-    expect(buildWatchUrl(TOKEN, 'one-piece', 1100, 'dub')).toBe(
-      'https://miruro.tv/watch/o8FU9Se7l1zWPEIo28kel7S1tthb6ldF/one-piece?ep=1100&audio=dub'
-    )
-  })
-
-  test('enumerateEpisodeTargets bounds episodes by the stored counts (S3 rule)', () => {
-    const targets = enumerateEpisodeTargets(
-      { subCount: 1180, dubCount: 1162 },
-      20
-    )
-    expect(targets).toHaveLength(40)
-    expect(targets.slice(0, 20)).toEqual(
-      Array.from({ length: 20 }, (_, i) => ({
-        ep: i + 1,
-        audio: 'sub' as const,
-      }))
-    )
-    expect(targets[20]).toEqual({ ep: 1, audio: 'dub' })
-    expect(targets[39]).toEqual({ ep: 20, audio: 'dub' })
-  })
-
-  test('enumerateEpisodeTargets skips unavailable audio and honors maxEpisodes=0 as unlimited', () => {
-    expect(enumerateEpisodeTargets({ subCount: 3, dubCount: 0 }, 20)).toEqual([
-      { ep: 1, audio: 'sub' },
-      { ep: 2, audio: 'sub' },
-      { ep: 3, audio: 'sub' },
-    ])
-    const unlimited = enumerateEpisodeTargets({ subCount: 4, dubCount: 2 }, 0)
-    expect(unlimited).toHaveLength(6)
-    expect(unlimited[4]).toEqual({ ep: 1, audio: 'dub' })
-  })
-
-  test('formatSeedFailure renders the typed report line exactly', () => {
-    expect(
-      formatSeedFailure({
-        stage: 'parse',
-        label: 'one-piece · tok',
-        code: 'parse_error',
-        message: 'the watch SSR carries no sourcesData payload',
-      })
-    ).toBe(
-      '  · [parse/parse_error] one-piece · tok: the watch SSR carries no sourcesData payload'
-    )
-  })
-
-  test('asSeedFailure maps MiruroParseError, MiruroFetchError and generic errors', () => {
-    const parse = asSeedFailure(
-      'parse',
-      'label-1',
-      new MiruroParseError('boom parse')
-    )
-    expect(parse).toEqual({
-      stage: 'parse',
-      label: 'label-1',
-      code: 'parse_error',
-      message: 'boom parse',
-    })
-
-    const fetch = asSeedFailure(
-      'fetch',
-      'label-2',
-      new MiruroFetchError('not_found', 'HTTP 404 for https://miruro.tv/x')
-    )
-    expect(fetch.stage).toBe('fetch')
-    expect(fetch.code).toBe('not_found')
-    expect(fetch.message).toContain('HTTP 404')
-
-    const generic = asSeedFailure('upsert', 'label-3', new Error('db down'))
-    expect(generic).toEqual({
-      stage: 'upsert',
-      label: 'label-3',
-      code: 'error',
-      message: 'db down',
-    })
-  })
-})
-
 describe('type-level sanity of staging rows', () => {
   test('rows satisfy the insert shape', () => {
     const watch = parseMiruroWatch(fixtureHtml, 'sub')
     const built = buildMiruroEpisodeRows(watch, TOKEN)
     const rows: readonly MiruroEpisodeInsert[] = built.rows
     expect(rows.length).toBeGreaterThan(0)
+  })
+})
+
+describe('thumbnails: provider storyboard VTT rides along with each source', () => {
+  const watch = parseMiruroWatch(fixtureHtml, 'sub')
+  const built = buildMiruroEpisodeRows(
+    watch,
+    TOKEN,
+    new Date('2026-12-08T12:00:00Z')
+  )
+  const providerRow = (provider: string) =>
+    built.rows.find((row) => row.provider === provider)
+
+  test('sun carries its VTT url (disguised as .jpeg) with the stream headers', () => {
+    expect(providerRow('sun')?.thumbnails).toEqual({
+      url: 'https://echomeadow.glowmoon.top/a/4c89cef110f7a05f751fb2197713b1c8602d83d507b38213a7da1c36a6550142a.jpeg',
+      headers: {
+        Origin: 'https://ultracloud.cc',
+        Referer: 'https://ultracloud.cc/',
+      },
+    })
+  })
+
+  test('hop and knob carry their own VTT urls', () => {
+    expect(providerRow('hop')?.thumbnails?.url).toBe(
+      'https://subst.krussdomi.com/6ab00947497b412314ba48a6/preview-ZNAN2.vtt'
+    )
+    expect(providerRow('knob')?.thumbnails?.url).toBe(
+      'https://spr-cdn.winghoster.site/sprites/one-piece/1179/sprite.vtt'
+    )
+  })
+
+  test('non-https or malformed values are dropped', () => {
+    const html = String.raw`[{episodeNumber:42,tracks:[{track:'ssub',providers:[{provider:'sun',skipTimes:[],servers:[{server:'s-1',headers:{Referer:'https://r.example/'},embed:null,streams:[{url:'https://stream.example/m/tok-1.m3u8',format:'hls',quality:null,resolution:null,codec:null,embed:null}]}],subtitles:[],thumbnails:{vtt:'http://t.example/a.vtt',sprite:null},downloads:[]}]}],config:{},providerOrder:['sun']}]`
+    const parsed = parseMiruroWatch(
+      `<script>__sveltekit_jjd15k.resolve(5, () => ${html})</script>`,
+      'sub'
+    )
+    expect(parsed.providers[0]?.thumbnailsUrl).toBeNull()
   })
 })

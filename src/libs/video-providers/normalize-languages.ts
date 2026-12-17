@@ -11,15 +11,23 @@ const canonicalCode = (value: string | null | undefined): string | null =>
     ? null
     : (canonicalizeLanguage(value)?.code ?? null)
 
+/** Upstream mark of a track that only translates signs, not dialogue. */
+const FORCED_LABEL_RE = /\bforced\b/i
+
 /**
  * Canonicalizes a subtitle track. Returns null for unknown codes: the track is
- * dropped rather than shipped under an invented language. The upstream label
- * only disambiguates the code and is not persisted (`episode_subtitle` has no
+ * dropped rather than shipped under an invented language. Forced tracks are
+ * dropped too: they hold a handful of sign cues and Miruro lists them before
+ * the full track of the same language, so a consumer that keeps one track per
+ * language would show an episode without dialogue subtitles. The upstream label
+ * only serves these two checks and is not persisted (`episode_subtitle` has no
  * label column; AniDev derives labels from the canonical code).
  */
 export const normalizeSubtitleTrack = (
   track: NormalizedSubtitleTrack
 ): NormalizedSubtitleTrack | null => {
+  if (track.label !== undefined && FORCED_LABEL_RE.test(track.label))
+    return null
   const canonical = canonicalizeLanguage(track.language, track.label)
   if (canonical === null) return null
   return {

@@ -885,6 +885,8 @@ describe('createProviderServerHandler', () => {
         providers: [],
         complete: true,
         pendingProviders: [],
+        sources: [],
+        subtitles: [],
       }),
     })
 
@@ -907,6 +909,8 @@ describe('createProviderServerHandler', () => {
         providers: ['miruro'],
         complete: true,
         pendingProviders: [],
+        sources: [],
+        subtitles: [],
       }),
     })
 
@@ -951,6 +955,8 @@ describe('createProviderServerHandler', () => {
       providers: ['miruro'],
       complete: true,
       pendingProviders: [],
+      sources: [],
+      subtitles: [],
     })
   })
 
@@ -964,6 +970,8 @@ describe('createProviderServerHandler', () => {
         providers: ['miruro'],
         complete: true,
         pendingProviders: [],
+        sources: [],
+        subtitles: [],
       }),
     })
 
@@ -1009,6 +1017,8 @@ describe('createProviderServerHandler', () => {
           providers: ['miruro'],
           complete: true,
           pendingProviders: [],
+          sources: [],
+          subtitles: [],
         }
       },
     })
@@ -1037,6 +1047,8 @@ describe('createProviderServerHandler', () => {
       providers: ['miruro'],
       complete: true,
       pendingProviders: [],
+      sources: [],
+      subtitles: [],
     })
     expect(await r2.json()).toEqual({
       resolved: true,
@@ -1045,6 +1057,8 @@ describe('createProviderServerHandler', () => {
       providers: ['miruro'],
       complete: true,
       pendingProviders: [],
+      sources: [],
+      subtitles: [],
     })
   })
 
@@ -1065,6 +1079,8 @@ describe('createProviderServerHandler', () => {
           providers: [],
           complete: true,
           pendingProviders: [],
+          sources: [],
+          subtitles: [],
         }
       },
     })
@@ -1088,6 +1104,8 @@ describe('createProviderServerHandler', () => {
       providers: [],
       complete: true,
       pendingProviders: [],
+      sources: [],
+      subtitles: [],
     })
     expect(resolveCalls).toBe(1)
 
@@ -1102,6 +1120,8 @@ describe('createProviderServerHandler', () => {
       subtitlesPromoted: 0,
       complete: true,
       pendingProviders: [],
+      sources: [],
+      subtitles: [],
     })
     expect(resolveCalls).toBe(1)
 

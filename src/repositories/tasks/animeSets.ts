@@ -48,3 +48,9 @@ export const closingRefreshDue = (alias: string) =>
       ` AND a.aired_to >= now() - interval '${CLOSING_WINDOW_DAYS} days'` +
       ` AND (${alias}.last_scraped_at IS NULL OR ${alias}.last_scraped_at < a.aired_to))`
   )
+
+/**
+ * Manga "hot": en publicación, con capítulo nuevo cada semana. Solo lo usa la
+ * política de refresh por tarea (`manga_metadata_hydration`).
+ */
+export const HOT_MANGA_IDS_SQL = sql`SELECT mal_id FROM manga WHERE status = 'currently_publishing'`

@@ -1,0 +1,73 @@
+{
+ "result": "ok",
+ "response": "collection",
+ "data": [
+  {
+   "id": "8ea8b785-4ef9-4938-ae79-f43fafff969c",
+   "type": "chapter",
+   "attributes": {
+    "volume": "1",
+    "chapter": "1",
+    "title": "Un perro y una motosierra",
+    "translatedLanguage": "es",
+    "externalUrl": null,
+    "isUnavailable": false,
+    "publishAt": "2022-04-23T13:35:58+00:00",
+    "readableAt": "2022-04-23T13:35:58+00:00",
+    "createdAt": "2022-04-22T16:58:52+00:00",
+    "updatedAt": "2022-04-26T13:24:38+00:00",
+    "version": 5,
+    "pages": 55
+   },
+   "relationships": [
+    {
+     "id": "fe5c7fe8-923d-459b-9edf-9e5fd80e50cd",
+     "type": "scanlation_group"
+    },
+    {
+     "id": "a77742b1-befd-49a4-bff5-1ad4e6b0ef7b",
+     "type": "manga"
+    },
+    {
+     "id": "ee880976-0030-4455-a82d-d9be7e2b8119",
+     "type": "user"
+    }
+   ]
+  },
+  {
+   "id": "52a066fc-8de9-47df-ad11-2089d89e7e26",
+   "type": "chapter",
+   "attributes": {
+    "volume": "1",
+    "chapter": "1",
+    "title": "Perro y Motosierra",
+    "translatedLanguage": "es-la",
+    "externalUrl": null,
+    "isUnavailable": false,
+    "publishAt": "2022-01-02T21:33:06+00:00",
+    "readableAt": "2022-01-02T21:33:06+00:00",
+    "createdAt": "2022-01-02T21:33:05+00:00",
+    "updatedAt": "2023-04-28T20:34:32+00:00",
+    "version": 7,
+    "pages": 58
+   },
+   "relationships": [
+    {
+     "id": "c4e9be5f-9667-4ee9-8ada-d13e7bd123c4",
+     "type": "scanlation_group"
+    },
+    {
+     "id": "a77742b1-befd-49a4-bff5-1ad4e6b0ef7b",
+     "type": "manga"
+    },
+    {
+     "id": "93cc91fd-a329-4216-9512-fece0a892f6e",
+     "type": "user"
+    }
+   ]
+  }
+ ],
+ "limit": 3,
+ "offset": 0,
+ "total": 428
+}

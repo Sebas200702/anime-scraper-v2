@@ -79,7 +79,9 @@ export const normalizeProxy = (
 
   try {
     const url = new URL(SCHEME.test(trimmed) ? trimmed : `http://${trimmed}`)
-    if (!url.hostname || !url.port) return null
+    // `URL` drops a default port (`:80`), so look for it in the entry too.
+    const hasPort = url.port !== '' || /:\d+\/?$/.test(trimmed)
+    if (!url.hostname || !hasPort) return null
 
     if (!url.username && credentials?.user && credentials.pass) {
       url.username = credentials.user

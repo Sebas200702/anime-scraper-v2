@@ -231,6 +231,18 @@ const mapSubtitle = (raw: unknown, provider: string): MiruroWatchSubtitle => {
   }
 }
 
+/** Reads `thumbnails.vtt` (or a bare string); only absolute https urls pass. */
+const mapThumbnailsUrl = (raw: unknown): string | null => {
+  const record = asRecord(raw)
+  const candidate = typeof raw === 'string' ? raw : record?.vtt
+  if (typeof candidate !== 'string') return null
+  try {
+    return new URL(candidate).protocol === 'https:' ? candidate : null
+  } catch {
+    return null
+  }
+}
+
 const mapProvider = (
   raw: unknown,
   track: MiruroWatchTrack,
@@ -254,6 +266,7 @@ const mapProvider = (
     position,
     servers: serversRaw.map((server) => mapServer(server, name)),
     subtitles: subtitlesRaw.map((subtitle) => mapSubtitle(subtitle, name)),
+    thumbnailsUrl: mapThumbnailsUrl(record.thumbnails),
   }
 }
 
@@ -449,6 +462,7 @@ export const buildMiruroEpisodeRows = (
           `${provider.audio}/${provider.provider}/${server.server}`
         )
       }
+      const headers = stagedHeaders(provider.provider, server.headers)
       rows.push({
         token,
         episodeNumber: watch.episodeNumber,
@@ -457,8 +471,16 @@ export const buildMiruroEpisodeRows = (
         serverName: server.server,
         format: stream.format,
         quality: stream.quality,
-        headers: stagedHeaders(provider.provider, server.headers),
+        headers,
         sealedSrc: sealMiruroUrl(stream.url),
+        ...(provider.thumbnailsUrl !== null
+          ? {
+              thumbnails: {
+                url: provider.thumbnailsUrl,
+                ...(headers !== null ? { headers } : {}),
+              },
+            }
+          : {}),
         priority: 100,
         fetchedAt,
       })

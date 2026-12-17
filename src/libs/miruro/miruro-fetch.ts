@@ -4,6 +4,7 @@
  * (same vocabulary as `FetchErrorKind`) so seeds and canaries can report them.
  */
 import { Impit } from 'impit'
+import { throughEgress } from '../egress/guard.js'
 import { classifyStatus } from '../httpError.js'
 import { getProviderProxyUrl } from '../video-providers/provider-proxy.js'
 
@@ -21,12 +22,13 @@ export class MiruroFetchError extends Error {
   }
 }
 
-let client: Impit | null = null
+const clients = new Map<string | undefined, Impit>()
 
-const getClient = (): Impit => {
-  if (client === null) {
-    const proxyUrl = getProviderProxyUrl()
+const getClient = (proxyUrl = getProviderProxyUrl()): Impit => {
+  let client = clients.get(proxyUrl)
+  if (client === undefined) {
     client = new Impit({ browser: 'chrome', ...(proxyUrl ? { proxyUrl } : {}) })
+    clients.set(proxyUrl, client)
   }
   return client
 }
@@ -34,9 +36,9 @@ const getClient = (): Impit => {
 export const fetchMiruroHtml: MiruroFetchText = async (url) => {
   let response: Awaited<ReturnType<Impit['fetch']>>
   try {
-    response = await getClient().fetch(url, {
-      timeout: DEFAULT_MIRURO_FETCH_TIMEOUT_MS,
-    })
+    const send = (route?: string) =>
+      getClient(route).fetch(url, { timeout: DEFAULT_MIRURO_FETCH_TIMEOUT_MS })
+    response = await (getProviderProxyUrl() ? throughEgress(send) : send())
   } catch (error) {
     const name = error instanceof Error ? error.name : ''
     const code = /timeout/i.test(name) ? 'timeout' : 'network'

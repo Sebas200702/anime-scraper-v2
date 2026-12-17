@@ -1,0 +1,68 @@
+{
+ "_id": "chainsaw-man-2022_1692739982121",
+ "the_real_name": "Chainsaw Man",
+ "name_esp": "Chainsaw Man",
+ "_erotico": "no",
+ "_tipo": "manga",
+ "real_id": "chainsaw-man-2022_1692739982121",
+ "chapters": [
+  {
+   "chapter": 1,
+   "img": [],
+   "link": "https://manhwaweb.com/leer/chainsaw-man-2022_1692739982121-1_01",
+   "create": 1692740006201,
+   "versions": [
+    {
+     "link": "https://manhwaweb.com/leer/chainsaw-man-2022_1692739982121-1_01",
+     "joint": [],
+     "create": 1692740006201
+    }
+   ]
+  },
+  {
+   "chapter": 2,
+   "img": [],
+   "link": "https://manhwaweb.com/leer/chainsaw-man-2022_1692739982121-2_01",
+   "create": 1692740006201,
+   "versions": [
+    {
+     "link": "https://manhwaweb.com/leer/chainsaw-man-2022_1692739982121-2_01",
+     "joint": [],
+     "create": 1692740006201
+    }
+   ]
+  },
+  {
+   "chapter": 7.5,
+   "img": [],
+   "link": "https://manhwaweb.com/leer/chainsaw-man-2022_1692739982121-7.5_01",
+   "create": 1692740006201,
+   "versions": [
+    {
+     "link": "https://manhwaweb.com/leer/chainsaw-man-2022_1692739982121-7.5_01",
+     "joint": [],
+     "create": 1692740006201
+    }
+   ]
+  },
+  {
+   "chapter": 232,
+   "img": [],
+   "link": "https://manhwaweb.com/leer/chainsaw-man-2022_1692739982121-232_01",
+   "create": 1774386371857,
+   "versions": [
+    {
+     "link": "https://manhwaweb.com/leer/chainsaw-man-2022_1692739982121-232_01",
+     "joint": [
+      {
+       "_id": 17606583027251,
+       "tipo": "uploader",
+       "name": "Servants"
+      }
+     ],
+     "create": 1774386371857
+    }
+   ]
+  }
+ ]
+}

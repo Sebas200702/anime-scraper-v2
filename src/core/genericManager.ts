@@ -9,7 +9,7 @@ import { SINGLE_IP_SOURCES, SOURCE_HOSTS } from '../config/sources.js'
 import { KEY_SCOPED_HOSTS } from '../config/sources.js'
 import type { RefreshPolicy } from '../config/sources.js'
 import { capitalize } from '../shared/parsers.js'
-import { animeIdForTask } from '../shared/refreshTarget.js'
+import { animeIdForTask, mangaIdForTask } from '../shared/refreshTarget.js'
 import { sanitizeError } from '../utils/sanitizeError.js'
 import { FetchError } from '../libs/httpError.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
@@ -71,6 +71,7 @@ export class GenericManager {
   private readonly refreshCache = new Map<string, RefreshPolicy>()
   private readonly incremental: IncrementalOptions = {}
   private hotCache?: { ids: Set<number>; at: number }
+  private hotMangaCache?: { ids: Set<number>; at: number }
   private cachedRepository: any = null
   private cachedModules: { services: any; processors: any } | null = null
   private statsInterval: ReturnType<typeof setInterval> | null = null
@@ -185,10 +186,25 @@ export class GenericManager {
     if (policy.hot === null) return policy.cold
 
     const animeId = animeIdForTask(task)
-    if (!animeId) return policy.cold
+    if (animeId) {
+      const hot = await this.hotAnimeIds()
+      return hot.has(animeId) ? policy.hot : policy.cold
+    }
 
-    const hot = await this.hotAnimeIds()
-    return hot.has(animeId) ? policy.hot : policy.cold
+    // Manga en publicación: el catálogo de capítulos crece cada semana.
+    const mangaId = mangaIdForTask(task)
+    if (!mangaId) return policy.cold
+    const hotManga = await this.hotMangaIds()
+    return hotManga.has(mangaId) ? policy.hot : policy.cold
+  }
+
+  /** Set de manga en publicación, cacheado 10 min por corrida. */
+  private async hotMangaIds(): Promise<Set<number>> {
+    const now = Date.now()
+    if (!this.hotMangaCache || now - this.hotMangaCache.at > 10 * 60_000) {
+      this.hotMangaCache = { ids: await taskRepository.hotMangaIds(), at: now }
+    }
+    return this.hotMangaCache.ids
   }
 
   /** Fetch + mapeo en el proceso padre, con la IP que decidió el orquestador. */

@@ -21,7 +21,7 @@
 import { readFile } from 'node:fs/promises'
 import { db } from '../libs/db.js'
 import { taskRepository } from '../repositories/tasks.js'
-import { decideMapping } from '../shared/mappingRepair.js'
+import { decideMapping, shouldDropTvdbMedia } from '../shared/mappingRepair.js'
 
 const APPLY = process.argv.includes('--apply')
 const CROSSMAP = '.cache/kitsu_crossmap.json'
@@ -86,7 +86,11 @@ const main = async () => {
       cross.byMal[String(malId)],
       dump[String(malId)]?.[0] ?? null
     )
-    const { kitsuId: newKitsu, tvdbId: newTvdb, anilistId: newAnilist } = decision
+    const {
+      kitsuId: newKitsu,
+      tvdbId: newTvdb,
+      anilistId: newAnilist,
+    } = decision
     const tvdbTrusted = decision.tvdbTrusted
 
     if (newKitsu === oldKitsu) kitsuKept++
@@ -167,8 +171,14 @@ const main = async () => {
   )
   console.log(`✓ ${rearmed} tareas de episodios re-encoladas`)
 
-  // 4) Media de TVDB del anime equivocado + re-encolar artworks.
-  const staleTvdb = tvdbMoved.filter((c) => !c.tvdbTrusted)
+  // 4) Media de TVDB de la serie equivocada (id no confiable o reemplazado por
+  // otro, incluso confiable) + re-encolar artworks.
+  const staleTvdb = tvdbMoved.filter((c) =>
+    shouldDropTvdbMedia(c.oldTvdb, {
+      tvdbId: c.newTvdb,
+      tvdbTrusted: c.tvdbTrusted,
+    })
+  )
   if (staleTvdb.length > 0) {
     const ids = staleTvdb.map((c) => c.animeId)
     let mediaDeleted = 0

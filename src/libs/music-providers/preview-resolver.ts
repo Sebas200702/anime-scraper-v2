@@ -2,7 +2,7 @@ import type { MusicPreview, MusicPreviewProvider } from './preview-types.js'
 import type { MusicStore } from './registry.js'
 import { settleProvider } from './run-provider.js'
 
-const DEFAULT_DEADLINE_MS = 8_000
+const DEFAULT_DEADLINE_MS = 10_000
 
 export type MusicLookupStore = Pick<MusicStore, 'loadLookup'>
 

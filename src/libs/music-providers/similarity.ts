@@ -1,19 +1,10 @@
-import { normalizeText } from '../../utils/normalize.js'
+import { cleanTitle } from './title-normalize.js'
 
 /** Minimum title similarity for a provider hit to count as the same track. */
 export const MIN_TITLE_SIMILARITY = 0.6
 
-const BRACKETED = /\([^)]*\)|\[[^\]]*\]|（[^）]*）|【[^】]*】|<[^>]*>/gu
-const NON_WORD = /[^\p{L}\p{N}]+/gu
-
-const compact = (value: string): string =>
-  normalizeText(value).replaceAll(NON_WORD, '')
-
-/** Bracketed suffixes ("(TV stretch)", "[Remastered]") never decide a match. */
-const comparable = (value: string): string => {
-  const stripped = compact(normalizeText(value).replaceAll(BRACKETED, ' '))
-  return stripped === '' ? compact(value) : stripped
-}
+/** Bracketed/feat./version suffixes never decide a match (see `cleanTitle`). */
+const comparable = (value: string): string => cleanTitle(value)
 
 const bigrams = (value: string): Map<string, number> => {
   const counts = new Map<string, number>()

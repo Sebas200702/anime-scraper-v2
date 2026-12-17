@@ -5,18 +5,38 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { date, index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, check, date, index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
 
-export const music = pgTable('music', {
-  id: integer('id').primaryKey().notNull(),
-  title: text('title'),
-  type: text('type').notNull(),
-  album: text('album'),
-  duration: integer('duration'),
-  releaseDate: date('release_date'),
-  lyrics: text('lyrics'),
-  source: text('source'),
-})
+export const music = pgTable(
+  'music',
+  {
+    id: integer('id').primaryKey().notNull(),
+    title: text('title'),
+    type: text('type').notNull(),
+    album: text('album'),
+    duration: integer('duration'),
+    releaseDate: date('release_date'),
+    lyrics: text('lyrics'),
+    source: text('source'),
+    isSafe: boolean('is_safe').notNull().default(true),
+    popularity: integer('popularity'),
+  },
+  (t) => [
+    check('music_type_check', sql`${t.type} IN ('OP', 'ED')`),
+    // Popularity order of the `safe` music list: the top page is a short walk
+    // of this index instead of a sort over a per-row subquery.
+    index('music_safe_popularity_idx')
+      .on(t.popularity.desc().nullsLast(), t.id)
+      .where(sql`${t.isSafe}`),
+    // Backs the music title search, which matches the title lower-cased and
+    // without spaces (`musicTitleMatchSql`): the expression must stay equal.
+    index('music_title_search_trgm_idx').using(
+      'gin',
+      sql`replace(lower(coalesce(${t.title}, '')), ' ', '') gin_trgm_ops`
+    ),
+  ]
+)
 export const musicVersion = pgTable(
   'music_version',
   {

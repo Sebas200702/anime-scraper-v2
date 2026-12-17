@@ -5,7 +5,8 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { index, integer, pgTable, real, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, index, integer, pgTable, real, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
 
 export const anime = pgTable(
   'anime',
@@ -41,6 +42,7 @@ export const anime = pgTable(
     rank: integer('rank'),
     members: integer('members'),
     favorites: integer('favorites'),
+    isAdult: boolean('is_adult').notNull().default(false),
   },
   (t) => [
     index('anime_year_idx').on(t.year),
@@ -50,6 +52,28 @@ export const anime = pgTable(
     index('anime_type_idx').on(t.type),
     index('anime_rating_idx').on(t.rating),
     index('anime_broadcast_day_idx').on(t.broadcastDay),
+    // Covering lookup for joins that only need the parental floor and the
+    // popularity of an anime (search filters, ranking, enrichment): an
+    // index-only nested loop instead of a hash over the whole (wide) table.
+    index('anime_mal_id_rating_members_idx').on(t.malId, t.rating, t.members),
+    // Case-insensitive title equality (manga preview adaptation lookup).
+    index('anime_title_lower_idx').on(sql`lower(${t.title})`),
+    index('anime_title_english_lower_idx').on(sql`lower(${t.titleEnglish})`),
+    // Keyset/ordered lists: most members, best score/rank, airing-first popularity.
+    // Index-only scans of the `safe` catalog (`NOT is_adult`), e.g. its counts.
+    index('anime_safe_mal_id_idx').on(t.malId).where(sql`NOT ${t.isAdult}`),
+    index('anime_members_mal_id_idx').on(t.members.desc().nullsLast(), t.malId),
+    index('anime_score_rank_mal_id_idx').on(
+      t.score.desc().nullsLast(),
+      t.rank.asc().nullsLast(),
+      t.malId
+    ),
+    index('anime_airing_popularity_rank_idx')
+      .on(
+        sql`((${t.status} = 'Currently Airing')) DESC NULLS LAST`,
+        t.popularityRank
+      )
+      .where(sql`${t.popularityRank} > 0`),
   ]
 )
 export const animeTitleSynonym = pgTable(
