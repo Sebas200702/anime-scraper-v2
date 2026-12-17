@@ -11,7 +11,7 @@ lists their ids. Offline tests live in `tests/<name>Provider.test.ts`
 | Class | Provider id | Priority | Origin | Audio rows | Status |
 | --- | --- | --- | --- | --- | --- |
 | `AnimeAv1Provider` | `animeav1` | 20 | `animeav1.com` | `sub` (SUB ES), `dub` (LAT) | Active |
-| `AnimeFlvProvider` | `animeflv` | 21 | `www3.animeflv.net` | `sub` (SUB ES) | Disabled in `server.ts` (blocked on live probe: timeouts without residential/WARP egress; code kept) |
+| `AnimeFlvProvider` | `animeflv` | 21 | `www3.animeflv.net` | `sub` (SUB ES) | Active (uses `PROVIDER_PROXY_URL`/WARP on VPS) |
 | `TioAnimeProvider` | `tioanime` | 22 | `tioanime.com` | `sub` (SUB ES) | Active |
 | `AnimeFenixProvider` | `animefenix` | 23 | `ww1.animefenix.vip` | `sub` (SUB ES) | Active |
 | `LatanimeProvider` | `latanime` | 24 | `latanime.org` | `sub` (SUB ES), `dub` (LAT) | Active |
