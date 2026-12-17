@@ -200,6 +200,17 @@ reinicios cortaría la ingesta. Vigila `egressDown` desde fuera. Si queda en `st
 genera credenciales nuevas o revisa que el VPS permita UDP saliente. El detalle de
 `wireproxy` está en `/tmp/wireproxy.log`.
 
+**Salida de respaldo (Webshare).** Con `EGRESS_FALLBACK_PROXIES` (uno o varios
+`http://usuario:clave@host:puerto`, separados por coma o espacio; es un secreto)
+los proveedores salen por esos proxies mientras WARP está caído, y vuelven a WARP
+en cuanto se recupera. Si un proxy falla se pasa al siguiente. Cubre lo que
+reiniciar `wireproxy` no arregla: cuenta revocada o UDP bloqueado. `/health`
+indica la línea en uso en `egress.via` (`primary`, `fallback` o `null`) y el
+estado de cada una; vigila `via: "fallback"` porque WARP sigue roto y se gasta
+tráfico de pago. `egressDown` solo se activa si caen las dos. Algunas fuentes
+bloquean IPs de datacenter, así que con el respaldo puede haber menos resultados.
+Los scripts por `docker exec` no usan el respaldo.
+
 También puedes definir `PROVIDER_PROXY_URL` con cualquier proxy `http(s)://` (no
 se aceptan `socks`: el `fetch` de Bun los ignoraría en silencio). Tiene prioridad
 sobre WARP y se vigila igual, pero no se reinicia. Sin ninguna de las dos

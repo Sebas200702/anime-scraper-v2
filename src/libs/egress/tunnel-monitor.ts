@@ -1,6 +1,8 @@
 import type { EgressGuard } from './guard.js'
 
 export interface TunnelMonitorOptions {
+  /** Proxy that requests on this line must use. */
+  readonly proxyUrl?: () => string
   /** `true` when a real request makes it through the tunnel. */
   readonly probe: () => Promise<boolean>
   /** (Re)starts the tunnel on an endpoint. Omit for an external proxy. */
@@ -43,6 +45,10 @@ export class TunnelMonitor implements EgressGuard {
   private readonly waiting = new Set<() => void>()
 
   constructor(private readonly options: TunnelMonitorOptions) {}
+
+  get proxyUrl(): string | undefined {
+    return this.options.proxyUrl?.()
+  }
 
   start(): void {
     void this.run()
