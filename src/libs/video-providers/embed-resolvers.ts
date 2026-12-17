@@ -3,11 +3,11 @@
  *
  * @remarks
  * Ported from the Pigamer37 animeflv-stremio-addon (`lib/streamParsing.js`).
- * Supports seven embed hosts, ranked with non-IP-bound hosts first and
- * IP-bound hosts last: YourUpload, MP4Upload, Ok.ru, Sendvid, Uqload, VOE,
- * and DoodStream (including mirrors). Every failure (unknown host, HTTP
- * error, network error, timeout, no video in the page) resolves to `null`;
- * this module never throws.
+ * Supports nine embed hosts, ranked with non-IP-bound hosts first and
+ * IP-bound hosts last: YourUpload, MP4Upload, Ok.ru, Sendvid, Sibnet, Kwik,
+ * Uqload, VOE, and DoodStream (including mirrors). Every failure (unknown
+ * host, HTTP error, network error, timeout, no video in the page) resolves to
+ * `null`; this module never throws.
  */
 
 const BROWSER_USER_AGENT =
@@ -20,6 +20,8 @@ type EmbedHost =
   | 'mp4upload'
   | 'okru'
   | 'sendvid'
+  | 'sibnet'
+  | 'kwik'
   | 'uqload'
   | 'voe'
   | 'dood'
@@ -30,6 +32,8 @@ const HOST_RELIABILITY: readonly EmbedHost[] = [
   'mp4upload',
   'okru',
   'sendvid',
+  'sibnet',
+  'kwik',
   'uqload',
   'voe',
   'dood',
@@ -66,6 +70,13 @@ const detectHost = (url: URL): EmbedHost | null => {
   if (/(^|\.)mp4upload\.com$/.test(hostname)) return 'mp4upload'
   if (/(^|\.)(ok|odnoklassniki)\.ru$/.test(hostname)) return 'okru'
   if (/(^|\.)sendvid\.com$/.test(hostname)) return 'sendvid'
+  if (
+    /(^|\.)video\.sibnet\.ru$/.test(hostname) ||
+    /(^|\.)sibnet\.ru$/.test(hostname)
+  ) {
+    return 'sibnet'
+  }
+  if (/(^|\.)kwik\.(si|cx|link)$/.test(hostname)) return 'kwik'
   if (/(^|\.)uqload\d*\.[a-z]{2,}$/.test(hostname)) return 'uqload'
   if (
     /(^|\.)voe\.sx$/.test(hostname) ||
@@ -251,6 +262,27 @@ const SENDVID_SOURCE_PATTERNS = [
 const extractSendvid = (html: string): string | null =>
   firstMatch(html, SENDVID_SOURCE_PATTERNS)
 
+const extractSibnet = (html: string): string | null =>
+  /player\.src\(\[\{\s*src\s*:\s*["']([^"']+)["']/i.exec(html)?.[1] ?? null
+
+const KWIK_DIRECT_PATTERN = /(https?:\/\/[^"'\s]+\.m3u8[^"'\s]*)/i
+
+const KWIK_UNPACKED_PATTERNS = [
+  /const\s+source\s*=\s*['"](https?:\/\/[^'"]+\.m3u8[^'"]*)['"]/i,
+  KWIK_DIRECT_PATTERN,
+]
+
+const extractKwik = (html: string): string | null => {
+  const direct = KWIK_DIRECT_PATTERN.exec(html)?.[1]
+  if (direct) return direct
+  for (const script of html.matchAll(/<script[^>]*>([\s\S]*?)<\/script>/gi)) {
+    const unpacked = unpackPacker(script[1] ?? '')
+    const value = unpacked && firstMatch(unpacked, KWIK_UNPACKED_PATTERNS)
+    if (value) return value
+  }
+  return null
+}
+
 const VOE_SOURCE_PATTERNS = [
   /'hls'\s*:\s*['"]([^'"]+)['"]/i,
   /"hls"\s*:\s*"([^"]+)"/i,
@@ -329,6 +361,8 @@ const extractors: Readonly<Record<EmbedHost, EmbedExtractor>> = {
   mp4upload: extractMp4Upload,
   okru: extractOkru,
   sendvid: extractSendvid,
+  sibnet: extractSibnet,
+  kwik: extractKwik,
   uqload: extractUqload,
   voe: extractVoe,
   dood: extractDood,
@@ -339,6 +373,7 @@ const playbackReferer = (host: EmbedHost, embed: URL): string => {
   if (host === 'mp4upload') return 'https://a1.mp4upload.com'
   if (host === 'okru') return 'https://ok.ru/'
   if (host === 'sendvid') return 'https://sendvid.com/'
+  if (host === 'sibnet') return 'https://video.sibnet.ru/'
   return `${embed.origin}/`
 }
 

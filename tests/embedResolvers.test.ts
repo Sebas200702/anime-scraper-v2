@@ -157,6 +157,64 @@ describe('resolveEmbed', () => {
     })
   })
 
+  test('Sibnet: relative player.src becomes absolute mp4 with Referer', async () => {
+    const url = 'https://video.sibnet.ru/shell.php?videoid=987654'
+    const rootUrl = 'https://sibnet.ru/shell.php?videoid=111'
+    const emptyUrl = 'https://video.sibnet.ru/shell.php?videoid=empty'
+    const { fetchImpl } = createMockFetch({
+      [url]: fixture('sibnet.html'),
+      [rootUrl]:
+        '<script>player.src([{ src: "https://video.sibnet.ru/v/xyz/111.mp4" }]);</script>',
+      [emptyUrl]: '<html><body>no player</body></html>',
+    })
+    expect(await resolveEmbed(url, { ...OPTIONS, fetchImpl })).toEqual({
+      src: 'https://video.sibnet.ru/v/abcdef123456/987654.mp4',
+      format: 'mp4',
+      headers: { Referer: 'https://video.sibnet.ru/' },
+      host: 'sibnet',
+    })
+    expect(await resolveEmbed(rootUrl, { ...OPTIONS, fetchImpl })).toEqual({
+      src: 'https://video.sibnet.ru/v/xyz/111.mp4',
+      format: 'mp4',
+      headers: { Referer: 'https://video.sibnet.ru/' },
+      host: 'sibnet',
+    })
+    expect(await resolveEmbed(emptyUrl, { ...OPTIONS, fetchImpl })).toBeNull()
+  })
+
+  test('Kwik: packed script and direct m3u8 across kwik mirrors', async () => {
+    const packedUrl = 'https://kwik.si/e/ep1'
+    const directUrl = 'https://kwik.cx/e/ep2'
+    const linkUrl = 'https://kwik.link/e/ep3'
+    const emptyUrl = 'https://kwik.si/e/empty'
+    const { fetchImpl } = createMockFetch({
+      [packedUrl]: fixture('kwik.html'),
+      [directUrl]:
+        '<script>const url = "https://vault.owocdn.top/direct/master.m3u8?sig=1";</script>',
+      [linkUrl]: fixture('kwik.html'),
+      [emptyUrl]: '<html><body><script>const x = 1;</script></body></html>',
+    })
+    expect(await resolveEmbed(packedUrl, { ...OPTIONS, fetchImpl })).toEqual({
+      src: 'https://vault.owocdn.top/stream/abc/uwu.m3u8',
+      format: 'hls',
+      headers: { Referer: 'https://kwik.si/' },
+      host: 'kwik',
+    })
+    expect(await resolveEmbed(directUrl, { ...OPTIONS, fetchImpl })).toEqual({
+      src: 'https://vault.owocdn.top/direct/master.m3u8?sig=1',
+      format: 'hls',
+      headers: { Referer: 'https://kwik.cx/' },
+      host: 'kwik',
+    })
+    expect(await resolveEmbed(linkUrl, { ...OPTIONS, fetchImpl })).toEqual({
+      src: 'https://vault.owocdn.top/stream/abc/uwu.m3u8',
+      format: 'hls',
+      headers: { Referer: 'https://kwik.link/' },
+      host: 'kwik',
+    })
+    expect(await resolveEmbed(emptyUrl, { ...OPTIONS, fetchImpl })).toBeNull()
+  })
+
   test('VOE: direct hls source and mirror mp4 source', async () => {
     const url = 'https://voe.sx/e/ep1'
     const mirrorUrl = 'https://jilliandescribecompany.com/e/ep2'
@@ -327,7 +385,9 @@ describe('orderEmbeds', () => {
       'https://bysekoze.com/e/1',
       'https://uqload.io/embed-1.html',
       'https://voe.sx/e/2',
+      'https://kwik.si/e/1',
       'https://sendvid.com/embed/1',
+      'https://video.sibnet.ru/shell.php?videoid=1',
       'https://example.com/unknown',
       'https://ok.ru/videoembed/1',
       'https://www.mp4upload.com/embed-1.html',
@@ -338,6 +398,8 @@ describe('orderEmbeds', () => {
       'https://www.mp4upload.com/embed-1.html',
       'https://ok.ru/videoembed/1',
       'https://sendvid.com/embed/1',
+      'https://video.sibnet.ru/shell.php?videoid=1',
+      'https://kwik.si/e/1',
       'https://uqload.io/embed-1.html',
       'https://voe.sx/e/2',
       'https://bysekoze.com/e/1',
