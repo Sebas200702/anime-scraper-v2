@@ -13,14 +13,19 @@ synthetic fixtures under `tests/fixtures/<name>/`).
 | `AnimeAv1Provider` | `animeav1` | 20 | `animeav1.com` | `sub` (SUB ES), `dub` (LAT) |
 | `AnimeFlvProvider` | `animeflv` | 21 | `www3.animeflv.net` | `sub` (SUB ES) |
 | `TioAnimeProvider` | `tioanime` | 22 | `tioanime.com` | `sub` (SUB ES) |
+| `AnimeFenixProvider` | `animefenix` | 23 | `ww1.animefenix.vip` | `sub` (SUB ES) |
 | `LatanimeProvider` | `latanime` | 24 | `latanime.org` | `sub` (SUB ES), `dub` (LAT) |
 | `LatanimeEsProvider` | `latanime-es` | 25 | `latanime.org` | `dub` (CAST) |
 | `HenaojaraSubLatProvider` | `henaojara` | 26 | `ww1.henaojara.net` | `sub` (SUB ES), `dub` (LAT) |
 | `HenaojaraEsProvider` | `henaojara-es` | 27 | `ww1.henaojara.net` | `dub` (CAST) |
 | `AnimeGratisProvider` | `animegratis` | 28 | `animegratis.net` | `sub` (SUB ES), `dub` (LAT) |
 | `AnimeGratisEsProvider` | `animegratis-es` | 29 | `animegratis.net` | `dub` (CAST) |
+| `MonosChinosProvider` | `monoschinos` | 31 | `monoschinos.st` | `sub` (SUB ES) |
+| `AnimeOnlineProvider` | `animeonline` | 32 | `ww3.animeonline.ninja` | `sub` (SUB ES), `dub` (LAT) |
+| `AnimeOnlineEsProvider` | `animeonline-es` | 33 | `ww3.animeonline.ninja` | `dub` (CAST) |
 
-Lower priority number wins. They sit after Tatakai (5) and before JKAnime (30).
+Lower priority number wins. Most sit after Tatakai (5) and before JKAnime (30),
+with MonosChinos (31) and AnimeOnline (32–33) right after JKAnime.
 Registration order in `server.ts` does not decide anything; priority does.
 Origins can be overridden through each constructor's `origin` option.
 
@@ -65,6 +70,8 @@ Wrong hits are worse than misses: ambiguity returns no source.
 | MP4Upload | optional `referer` option | `https://a1.mp4upload.com` |
 | Ok.ru | optional `referer` option | `https://ok.ru/` |
 | Sendvid | optional `referer` option | `https://sendvid.com/` |
+| Sibnet (`video.sibnet.ru`) | optional `referer` option | `https://video.sibnet.ru/` |
+| Kwik (`kwik.si` / `.cx` / `.link`) | optional `referer` option | the embed origin + `/` |
 | Uqload (`uqload*.tld`) | optional `referer` option | the embed origin + `/` |
 | Voe (`voe.sx`, mirrors) | optional `referer` option | the embed origin + `/` |
 | Dood / Bysekoze (`dood.*`, mirrors) | optional `referer` option | the embed origin + `/` |

@@ -23,11 +23,18 @@ import { MusicProviderRegistry } from './libs/music-providers/registry.js'
 import { UtaNetLyricsProvider } from './libs/music-providers/utanet-lyrics-provider.js'
 import { AllAnimeProvider } from './libs/video-providers/allanime-provider.js'
 import { AnimeAv1Provider } from './libs/video-providers/animeav1-provider.js'
+import { AnimeFenixProvider } from './libs/video-providers/animefenix-provider.js'
 import { AnimeFlvProvider } from './libs/video-providers/animeflv-provider.js'
 import {
   AnimeGratisEsProvider,
   AnimeGratisProvider,
 } from './libs/video-providers/animegratis-provider.js'
+import { AnimeKaiProvider } from './libs/video-providers/animekai-provider.js'
+import {
+  AnimeOnlineEsProvider,
+  AnimeOnlineProvider,
+} from './libs/video-providers/animeonline-provider.js'
+import { AnimePaheProvider } from './libs/video-providers/animepahe-provider.js'
 import { HenaojaraSubLatProvider } from './libs/video-providers/henaojara-provider.js'
 import { JkAnimeProvider } from './libs/video-providers/jkanime-provider.js'
 import {
@@ -35,6 +42,8 @@ import {
   LatanimeProvider,
 } from './libs/video-providers/latanime-provider.js'
 import { MiruroProvider } from './libs/video-providers/miruro-provider.js'
+import { MonosChinosProvider } from './libs/video-providers/monoschinos-provider.js'
+import { NineAnimeProvider } from './libs/video-providers/nineanime-provider.js'
 import { OpenSubtitlesProvider } from './libs/video-providers/opensubtitles-provider.js'
 import { ProviderRegistry } from './libs/video-providers/registry.js'
 import { TatakaiProvider } from './libs/video-providers/tatakai-provider.js'
@@ -172,9 +181,13 @@ const providerRegistry = new ProviderRegistry(
       timeoutMs: CONFIG.TOKO_TIMEOUT_MS,
     }),
     new AllAnimeProvider(),
+    new AnimePaheProvider(),
+    new AnimeKaiProvider(),
+    new NineAnimeProvider(),
     new AnimeAv1Provider(),
     new AnimeFlvProvider(),
     new TioAnimeProvider(),
+    new AnimeFenixProvider(),
     new LatanimeProvider(),
     new LatanimeEsProvider(),
     new HenaojaraSubLatProvider(),
@@ -182,6 +195,9 @@ const providerRegistry = new ProviderRegistry(
     // playback audit (app docs/reports/playback-sources-audit.md). Code kept.
     new AnimeGratisProvider(),
     new AnimeGratisEsProvider(),
+    new MonosChinosProvider(),
+    new AnimeOnlineProvider(),
+    new AnimeOnlineEsProvider(),
   ],
   db,
   [new OpenSubtitlesProvider()]
