@@ -1,23 +1,32 @@
+import { throughEgress } from '../egress/guard.js'
+
 /**
- * Optional outbound proxy for the video providers (Miruro, JKAnime).
+ * Optional outbound proxy for every provider (video, manga, music).
  *
  * @remarks
- * Their sites sit behind Cloudflare, which challenges datacenter IPs with a
- * 403. `PROVIDER_PROXY_URL` routes only provider traffic through another egress
- * (the container entrypoint starts a WARP `wireproxy` on 127.0.0.1:1081 when
- * `WARP_WIREGUARD_CONF_B64` is set). Only HTTP(S) proxies are accepted: Bun's
+ * It hides the server's IP, which some sites also block (403). With
+ * `WARP_WIREGUARD_CONF_B64` the server starts a WARP `wireproxy` and sets
+ * `PROVIDER_PROXY_URL` (see `libs/egress`). While that tunnel is down requests
+ * fail; they never go out directly. Only HTTP(S) proxies are accepted: Bun's
  * `fetch` would silently ignore a `socks5://` URL and go out directly.
  */
 
 const HTTP_PROXY = /^https?:\/\/[^\s/]+/i
 const SOCKS_PROXY = /^socks/i
 
-/** Returns the validated proxy URL from the environment, or `undefined`. */
+/** Where the server's own WARP `wireproxy` listens inside the container. */
+export const WARP_PROXY_URL = 'http://127.0.0.1:1081'
+
+/**
+ * Returns the validated proxy URL from the environment. Without one,
+ * production uses the WARP address (so server and `docker exec` scripts fail
+ * instead of going direct) and development gets `undefined`.
+ */
 export const getProviderProxyUrl = (
   env: Record<string, string | undefined> = process.env
 ): string | undefined => {
   const raw = env.PROVIDER_PROXY_URL?.trim()
-  if (!raw) return undefined
+  if (!raw) return env.NODE_ENV === 'production' ? WARP_PROXY_URL : undefined
   if (SOCKS_PROXY.test(raw)) {
     throw new Error(
       'PROVIDER_PROXY_URL must be an http(s):// proxy; socks is not supported by the provider fetchers'
@@ -40,8 +49,10 @@ export const createProviderFetch = (
 ): typeof fetch => {
   if (!proxyUrl) return globalThis.fetch
   return ((input, init) =>
-    globalThis.fetch(input, {
-      ...init,
-      proxy: proxyUrl,
-    } as unknown as RequestInit)) as typeof fetch
+    throughEgress(() =>
+      globalThis.fetch(input, {
+        ...init,
+        proxy: proxyUrl,
+      } as unknown as RequestInit)
+    )) as typeof fetch
 }

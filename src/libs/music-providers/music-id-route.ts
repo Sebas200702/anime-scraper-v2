@@ -1,3 +1,5 @@
+import { resolveErrorStatus } from '../egress/resolve-check.js'
+
 /**
  * Shared shape of the `{ musicId }` provider-server endpoints
  * (`/v1/resolve-music`, `/v1/resolve-preview`, `/v1/resolve-lyrics`):
@@ -64,7 +66,7 @@ export const createMusicIdRoute = <T>(
     } catch (error) {
       const message =
         error instanceof Error ? error.message : 'Internal server error'
-      return json({ error: message }, 500)
+      return json({ error: message }, resolveErrorStatus(error))
     }
   }
 }

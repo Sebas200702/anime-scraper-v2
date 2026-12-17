@@ -1,10 +1,15 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
-import type { ResolvedLyrics } from '../libs/music-providers/lyrics-types.js'
+import {
+  checkEmpty,
+  checkUnresolved,
+  resolveErrorStatus,
+} from '../libs/egress/resolve-check.js'
 import type {
   MangaPages,
   MangaResolveHandle,
   MangaResolveRequest,
 } from '../libs/manga-providers/types.js'
+import type { ResolvedLyrics } from '../libs/music-providers/lyrics-types.js'
 import { createMusicIdRoute } from '../libs/music-providers/music-id-route.js'
 import type { MusicPreview } from '../libs/music-providers/preview-types.js'
 import type { NormalizedMusicSource } from '../libs/music-providers/types.js'
@@ -164,33 +169,38 @@ export const createProviderServerHandler = (
   const now = deps.now ?? (() => Date.now())
   const inFlight = new Map<string, ResolveHandle>()
   const negativeCache = new Map<string, number>()
-  const startResolve =
+  const startResolve = checkUnresolved(
     deps.start ??
-    ((request: ResolveAndPromoteRequest): ResolveHandle => {
-      const promise = deps.resolve(request)
-      let latest: ResolveAndPromoteResult | undefined
-      promise.then(
-        (result) => {
-          latest = result
-        },
-        () => undefined
-      )
-      return {
-        first: promise,
-        full: promise,
-        current: () => latest ?? PENDING_RESULT,
-      }
-    })
+      ((request: ResolveAndPromoteRequest): ResolveHandle => {
+        const promise = deps.resolve(request)
+        let latest: ResolveAndPromoteResult | undefined
+        promise.then(
+          (result) => {
+            latest = result
+          },
+          () => undefined
+        )
+        return {
+          first: promise,
+          full: promise,
+          current: () => latest ?? PENDING_RESULT,
+        }
+      })
+  )
   const isAuthorized = (request: Request): boolean =>
     !deps.secret ||
     deps.secret.length === 0 ||
     verifyBearerSecret(request.headers.get('authorization'), deps.secret)
   const musicRoutes = new Map<string, (request: Request) => Promise<Response>>()
   if (deps.resolveMusic) {
+    const resolveMusic = checkEmpty(
+      deps.resolveMusic,
+      (result) => result?.sources.length === 0
+    )
     musicRoutes.set(
       '/v1/resolve-music',
       createMusicIdRoute({
-        resolve: deps.resolveMusic,
+        resolve: resolveMusic,
         isAuthorized,
         json: jsonResponse,
         toBody: (result) => ({ sources: [...result.sources] }),
@@ -198,10 +208,14 @@ export const createProviderServerHandler = (
     )
   }
   if (deps.resolvePreview) {
+    const resolvePreview = checkEmpty(
+      deps.resolvePreview,
+      (result) => result?.previews.length === 0
+    )
     musicRoutes.set(
       '/v1/resolve-preview',
       createMusicIdRoute({
-        resolve: deps.resolvePreview,
+        resolve: resolvePreview,
         isAuthorized,
         json: jsonResponse,
         toBody: (result) => ({ previews: [...result.previews] }),
@@ -212,7 +226,10 @@ export const createProviderServerHandler = (
     musicRoutes.set(
       '/v1/resolve-lyrics',
       createMusicIdRoute({
-        resolve: deps.resolveLyrics,
+        resolve: checkEmpty(
+          deps.resolveLyrics,
+          (result) => result?.lyrics === null
+        ),
         isAuthorized,
         json: jsonResponse,
       })
@@ -347,7 +364,7 @@ export const createProviderServerHandler = (
       } catch (error) {
         const message =
           error instanceof Error ? error.message : 'Internal server error'
-        return jsonResponse({ error: message }, 500)
+        return jsonResponse({ error: message }, resolveErrorStatus(error))
       }
     }
 

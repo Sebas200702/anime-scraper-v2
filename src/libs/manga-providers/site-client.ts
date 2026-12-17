@@ -1,3 +1,4 @@
+import { EgressDownError } from '../egress/guard.js'
 import { createProviderFetch } from '../video-providers/provider-proxy.js'
 import { BROWSER_USER_AGENT, MANGA_FETCH_TIMEOUT_MS } from './constants.js'
 import { MinIntervalGate } from './http.js'
@@ -91,7 +92,7 @@ export class SiteClient {
         signal: AbortSignal.timeout(MANGA_FETCH_TIMEOUT_MS),
       })
     } catch (error) {
-      await this.failed()
+      if (!(error instanceof EgressDownError)) await this.failed()
       throw error
     }
     if (response.status === 429) {

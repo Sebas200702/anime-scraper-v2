@@ -4,6 +4,7 @@
  * (same vocabulary as `FetchErrorKind`) so seeds and canaries can report them.
  */
 import { Impit } from 'impit'
+import { throughEgress } from '../egress/guard.js'
 import { classifyStatus } from '../httpError.js'
 import { getProviderProxyUrl } from '../video-providers/provider-proxy.js'
 
@@ -34,9 +35,9 @@ const getClient = (): Impit => {
 export const fetchMiruroHtml: MiruroFetchText = async (url) => {
   let response: Awaited<ReturnType<Impit['fetch']>>
   try {
-    response = await getClient().fetch(url, {
-      timeout: DEFAULT_MIRURO_FETCH_TIMEOUT_MS,
-    })
+    const send = () =>
+      getClient().fetch(url, { timeout: DEFAULT_MIRURO_FETCH_TIMEOUT_MS })
+    response = await (getProviderProxyUrl() ? throughEgress(send) : send())
   } catch (error) {
     const name = error instanceof Error ? error.name : ''
     const code = /timeout/i.test(name) ? 'timeout' : 'network'

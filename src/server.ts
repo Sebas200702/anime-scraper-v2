@@ -11,6 +11,11 @@
 import { sql } from 'drizzle-orm'
 import { CONFIG } from './config/config.js'
 import { closeDb, db, pool } from './libs/db.js'
+import {
+  createEgressWatch,
+  parseUnhealthyAfterMs,
+} from './libs/egress/egress-health.js'
+import { startEgress } from './libs/egress/start.js'
 import { createMangaDbStore } from './libs/manga-providers/db-store.js'
 import { InMangaProvider } from './libs/manga-providers/inmanga-provider.js'
 import { MangaDexProvider } from './libs/manga-providers/mangadex-provider.js'
@@ -57,6 +62,12 @@ const PORT = Number(process.env.PORT ?? 3000)
 const STALE_AFTER_MS =
   Number(process.env.HEALTH_STALE_SECONDS ?? 8 * 3600) * 1000
 const STATUS_TOKEN = process.env.STATUS_TOKEN
+
+// Before the registries below: their providers read PROVIDER_PROXY_URL.
+const egress = startEgress()
+const egressWatch = createEgressWatch(
+  parseUnhealthyAfterMs(process.env.EGRESS_UNHEALTHY_AFTER_SECONDS)
+)
 
 const json = (body: unknown, status = 200) =>
   new Response(JSON.stringify(body, null, 2), {
@@ -122,17 +133,24 @@ const health = async () => {
     ? Date.now() - new Date(run.finished_at).getTime()
     : null
   const stale = age !== null && age > STALE_AFTER_MS
+  const egressStatus = egress?.monitor.status() ?? null
+  const { down: egressDown, replace } = egressWatch(egressStatus, Date.now())
+  const unhealthy = stale || replace
 
   return json(
     {
-      ok: !stale,
+      ok: !unhealthy,
       db: true,
       uptimeSeconds: Math.floor(process.uptime()),
       due,
       stale,
+      // Down past EGRESS_UNHEALTHY_AFTER_SECONDS: in-process recovery failed.
+      // 503 (Swarm replaces the container) only if the tunnel had worked here.
+      egressDown,
+      egress: egressStatus,
       lastRun: run ?? null,
     },
-    stale ? 503 : 200
+    unhealthy ? 503 : 200
   )
 }
 
@@ -277,6 +295,7 @@ const shutdown = async () => {
   if (shuttingDown) return
   shuttingDown = true
   server.stop()
+  await egress?.stop()
   await closeDb().catch(() => {})
   process.exit(0)
 }
