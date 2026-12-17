@@ -21,7 +21,9 @@ import { NeteaseLyricsProvider } from './libs/music-providers/netease-lyrics-pro
 import { MusicPreviewResolver } from './libs/music-providers/preview-resolver.js'
 import { MusicProviderRegistry } from './libs/music-providers/registry.js'
 import { UtaNetLyricsProvider } from './libs/music-providers/utanet-lyrics-provider.js'
+import { AllAnimeProvider } from './libs/video-providers/allanime-provider.js'
 import { AnimeAv1Provider } from './libs/video-providers/animeav1-provider.js'
+import { AnimeFlvProvider } from './libs/video-providers/animeflv-provider.js'
 import {
   AnimeGratisEsProvider,
   AnimeGratisProvider,
@@ -169,7 +171,9 @@ const providerRegistry = new ProviderRegistry(
       origin: CONFIG.TOKO_API_URL,
       timeoutMs: CONFIG.TOKO_TIMEOUT_MS,
     }),
+    new AllAnimeProvider(),
     new AnimeAv1Provider(),
+    new AnimeFlvProvider(),
     new TioAnimeProvider(),
     new LatanimeProvider(),
     new LatanimeEsProvider(),
