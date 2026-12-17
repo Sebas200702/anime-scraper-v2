@@ -63,6 +63,7 @@ const VARIANTS: Readonly<Record<Variant, VariantSpec>> = {
 export interface HenaojaraProviderOptions {
   readonly origin?: string
   readonly fetchImpl?: typeof fetch
+  readonly embedFetchImpl?: typeof fetch
   readonly timeoutMs?: number
 }
 
@@ -138,6 +139,7 @@ class HenaojaraProvider implements VideoSourceProvider {
   private readonly config: HenaojaraProviderConfig
   private readonly origin: string
   private readonly fetchImpl: typeof fetch
+  private readonly embedFetchImpl: typeof fetch
   private readonly timeoutMs: number
   private readonly slugCache = new Map<string, string>()
 
@@ -152,6 +154,8 @@ class HenaojaraProvider implements VideoSourceProvider {
       ''
     )
     this.fetchImpl = options.fetchImpl ?? createProviderFetch()
+    this.embedFetchImpl =
+      options.embedFetchImpl ?? options.fetchImpl ?? globalThis.fetch
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   }
 
@@ -257,7 +261,7 @@ class HenaojaraProvider implements VideoSourceProvider {
 
     for (const embedUrl of orderEmbeds(extractEmbedUrls(listHtml))) {
       const resolved = await resolveEmbed(embedUrl, {
-        fetchImpl: this.fetchImpl,
+        fetchImpl: this.embedFetchImpl,
         timeoutMs: this.timeoutMs,
         referer: episodeUrl,
       })

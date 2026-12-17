@@ -3,10 +3,11 @@
  *
  * @remarks
  * Ported from the Pigamer37 animeflv-stremio-addon (`lib/streamParsing.js`).
- * Only the hosts that serve a stream URL without IP binding or browser-only
- * tokens are supported: YourUpload, MP4Upload and Uqload. Every failure
- * (unknown host, HTTP error, network error, timeout, no video in the page)
- * resolves to `null`; this module never throws.
+ * Supports seven embed hosts, ranked with non-IP-bound hosts first and
+ * IP-bound hosts last: YourUpload, MP4Upload, Ok.ru, Sendvid, Uqload, VOE,
+ * and DoodStream (including mirrors). Every failure (unknown host, HTTP
+ * error, network error, timeout, no video in the page) resolves to `null`;
+ * this module never throws.
  */
 
 const BROWSER_USER_AGENT =
@@ -14,13 +15,24 @@ const BROWSER_USER_AGENT =
 
 const HEADER_WHITELIST = new Set(['referer', 'origin', 'user-agent'])
 
-type EmbedHost = 'yourupload' | 'mp4upload' | 'uqload'
+type EmbedHost =
+  | 'yourupload'
+  | 'mp4upload'
+  | 'okru'
+  | 'sendvid'
+  | 'uqload'
+  | 'voe'
+  | 'dood'
 
-/** Lower index = more reliable; unresolvable hosts sort last. */
+/** Lower index = more reliable; non-IP-bound hosts first, IP-bound last. */
 const HOST_RELIABILITY: readonly EmbedHost[] = [
   'yourupload',
   'mp4upload',
+  'okru',
+  'sendvid',
   'uqload',
+  'voe',
+  'dood',
 ]
 
 export interface ResolvedEmbed {
@@ -37,11 +49,40 @@ export interface ResolveEmbedOptions {
   readonly referer?: string
 }
 
+interface ExtractorContext {
+  readonly embed: URL
+  readonly fetchImpl: typeof fetch
+  readonly timeoutMs: number
+}
+
+type EmbedExtractor = (
+  html: string,
+  ctx: ExtractorContext
+) => string | null | Promise<string | null>
+
 const detectHost = (url: URL): EmbedHost | null => {
   const hostname = url.hostname.toLowerCase()
   if (/(^|\.)yourupload\.com$/.test(hostname)) return 'yourupload'
   if (/(^|\.)mp4upload\.com$/.test(hostname)) return 'mp4upload'
+  if (/(^|\.)(ok|odnoklassniki)\.ru$/.test(hostname)) return 'okru'
+  if (/(^|\.)sendvid\.com$/.test(hostname)) return 'sendvid'
   if (/(^|\.)uqload\d*\.[a-z]{2,}$/.test(hostname)) return 'uqload'
+  if (
+    /(^|\.)voe\.sx$/.test(hostname) ||
+    /(^|\.)voe-unblock\.[a-z]{2,}$/.test(hostname) ||
+    /(^|\.)(reputationsheriffkennethsand|markstyleall|mikaylaarealike|jilliandescribecompany)\.com$/.test(
+      hostname
+    )
+  ) {
+    return 'voe'
+  }
+  if (
+    /(^|\.)dood\.(la|ws|to|sh|so|pm|wf|re|watch|li|yt)$/.test(hostname) ||
+    /(^|\.)doodstream\.(com|co)$/.test(hostname) ||
+    /(^|\.)(d0000?d|ds2play|d0o0d|bysekoze)\.com$/.test(hostname)
+  ) {
+    return 'dood'
+  }
   return null
 }
 
@@ -134,16 +175,170 @@ const extractUqload = (html: string): string | null => {
   return null
 }
 
-const extractors: Readonly<Record<EmbedHost, (html: string) => string | null>> =
-  {
-    yourupload: extractYourUpload,
-    mp4upload: extractMp4Upload,
-    uqload: extractUqload,
+const HTML_ENTITIES: Readonly<Record<string, string>> = {
+  '&quot;': '"',
+  '&amp;': '&',
+  '&#39;': "'",
+  '&lt;': '<',
+  '&gt;': '>',
+}
+
+const decodeHtmlEntities = (value: string): string =>
+  value.replace(
+    /&(?:quot|amp|#39|lt|gt);/g,
+    (entity) => HTML_ENTITIES[entity] ?? entity
+  )
+
+const OKRU_QUALITY_ORDER = ['full', 'hd', 'sd', 'low', 'mobile'] as const
+
+interface OkruMetadata {
+  readonly hlsManifestUrl?: unknown
+  readonly ondemandHls?: unknown
+  readonly videos?: ReadonlyArray<{
+    readonly name?: unknown
+    readonly url?: unknown
+  }>
+}
+
+const extractOkru = (html: string): string | null => {
+  const match = /data-options\s*=\s*(?:"([^"]+)"|'([^']+)')/i.exec(html)
+  const encoded = match?.[1] ?? match?.[2]
+  if (!encoded) return null
+
+  const options = JSON.parse(decodeHtmlEntities(encoded)) as {
+    readonly flashvars?: { readonly metadata?: unknown }
   }
+  const rawMetadata = options.flashvars?.metadata
+  if (typeof rawMetadata !== 'string') return null
+
+  const metadata = JSON.parse(rawMetadata) as OkruMetadata
+  if (
+    typeof metadata.hlsManifestUrl === 'string' &&
+    metadata.hlsManifestUrl.length > 0
+  ) {
+    return metadata.hlsManifestUrl
+  }
+  if (
+    typeof metadata.ondemandHls === 'string' &&
+    metadata.ondemandHls.length > 0
+  ) {
+    return metadata.ondemandHls
+  }
+
+  const videos = Array.isArray(metadata.videos) ? metadata.videos : []
+  for (const quality of OKRU_QUALITY_ORDER) {
+    const found = videos.find(
+      (video) =>
+        typeof video.name === 'string' &&
+        video.name.toLowerCase() === quality &&
+        typeof video.url === 'string' &&
+        video.url.length > 0
+    )
+    if (found && typeof found.url === 'string') return found.url
+  }
+
+  const fallback = videos.find(
+    (video) => typeof video.url === 'string' && video.url.length > 0
+  )
+  return fallback && typeof fallback.url === 'string' ? fallback.url : null
+}
+
+const SENDVID_SOURCE_PATTERNS = [
+  /<source[^>]+src=["']([^"']+)["']/i,
+  /var\s+video_source\s*=\s*["']([^"']+)["']/i,
+]
+
+const extractSendvid = (html: string): string | null =>
+  firstMatch(html, SENDVID_SOURCE_PATTERNS)
+
+const VOE_SOURCE_PATTERNS = [
+  /'hls'\s*:\s*['"]([^'"]+)['"]/i,
+  /"hls"\s*:\s*"([^"]+)"/i,
+  /'mp4'\s*:\s*['"]([^'"]+)['"]/i,
+  /"mp4"\s*:\s*"([^"]+)"/i,
+]
+
+const extractVoe = async (
+  html: string,
+  ctx: ExtractorContext
+): Promise<string | null> => {
+  let body = html
+  const redirect =
+    /window\.location\.href\s*=\s*['"](https?:\/\/[^'"]+)['"]/i.exec(html)?.[1]
+  if (redirect) {
+    const response = await ctx.fetchImpl(redirect, {
+      headers: { 'User-Agent': BROWSER_USER_AGENT },
+      signal: AbortSignal.timeout(ctx.timeoutMs),
+    })
+    if (!response.ok) return null
+    body = await response.text()
+  }
+
+  const direct = firstMatch(body, VOE_SOURCE_PATTERNS)
+  if (direct) return direct
+
+  for (const match of body.matchAll(/atob\(['"]([A-Za-z0-9+/=]+)['"]\)/g)) {
+    const encoded = match[1]
+    if (!encoded) continue
+    try {
+      const decoded = atob(encoded).trim()
+      if (/^https?:\/\//i.test(decoded)) return decoded
+    } catch {
+      // Ignore invalid base64 candidates and try the next match.
+    }
+  }
+  return null
+}
+
+const ALPHANUM =
+  'ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789'
+
+const randomAlphaNum = (length: number): string => {
+  let result = ''
+  for (let i = 0; i < length; i++) {
+    result += ALPHANUM[Math.floor(Math.random() * ALPHANUM.length)]
+  }
+  return result
+}
+
+const extractDood = async (
+  html: string,
+  ctx: ExtractorContext
+): Promise<string | null> => {
+  const passMd5 = /(\/pass_md5\/[^'"]+)/.exec(html)?.[1]
+  const token = /token=([^&'"]+)/.exec(html)?.[1]
+  if (!passMd5 || !token) return null
+
+  const response = await ctx.fetchImpl(`${ctx.embed.origin}${passMd5}`, {
+    headers: {
+      Referer: ctx.embed.href,
+      'User-Agent': BROWSER_USER_AGENT,
+    },
+    signal: AbortSignal.timeout(ctx.timeoutMs),
+  })
+  if (!response.ok) return null
+
+  const prefix = (await response.text()).trim()
+  if (!/^https?:\/\//i.test(prefix)) return null
+
+  return `${prefix}${randomAlphaNum(10)}?token=${token}&expiry=${Date.now()}`
+}
+
+const extractors: Readonly<Record<EmbedHost, EmbedExtractor>> = {
+  yourupload: extractYourUpload,
+  mp4upload: extractMp4Upload,
+  okru: extractOkru,
+  sendvid: extractSendvid,
+  uqload: extractUqload,
+  voe: extractVoe,
+  dood: extractDood,
+}
 
 const playbackReferer = (host: EmbedHost, embed: URL): string => {
   if (host === 'yourupload') return 'https://yourupload.com'
   if (host === 'mp4upload') return 'https://a1.mp4upload.com'
+  if (host === 'okru') return 'https://ok.ru/'
+  if (host === 'sendvid') return 'https://sendvid.com/'
   return `${embed.origin}/`
 }
 
@@ -169,7 +364,11 @@ export const resolveEmbed = async (
     })
     if (!response.ok) return null
 
-    const raw = extractors[host](await response.text())
+    const raw = await extractors[host](await response.text(), {
+      embed,
+      fetchImpl: options.fetchImpl,
+      timeoutMs: options.timeoutMs,
+    })
     if (!raw) return null
     const src = toAbsolute(raw, embed)
     if (!src) return null
