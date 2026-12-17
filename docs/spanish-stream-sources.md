@@ -1,28 +1,28 @@
 # Spanish stream sources
 
 Spanish-language `VideoSourceProvider`s for `/v1/resolve`, modeled on the
-sources of the Pigamer37 `animeflv-stremio-addon`. All of them are registered
-once in the `ProviderRegistry` array in `src/server.ts`; `/health` lists their
-ids. Offline tests live in `tests/<name>Provider.test.ts` (URL-keyed mock fetch,
-synthetic fixtures under `tests/fixtures/<name>/`).
+sources of the Pigamer37 `animeflv-stremio-addon`. Active providers are
+registered once in the `ProviderRegistry` array in `src/server.ts`; `/health`
+lists their ids. Offline tests live in `tests/<name>Provider.test.ts`
+(URL-keyed mock fetch, synthetic fixtures under `tests/fixtures/<name>/`).
 
 ## Sources
 
-| Class | Provider id | Priority | Origin | Audio rows |
-| --- | --- | --- | --- | --- |
-| `AnimeAv1Provider` | `animeav1` | 20 | `animeav1.com` | `sub` (SUB ES), `dub` (LAT) |
-| `AnimeFlvProvider` | `animeflv` | 21 | `www3.animeflv.net` | `sub` (SUB ES) |
-| `TioAnimeProvider` | `tioanime` | 22 | `tioanime.com` | `sub` (SUB ES) |
-| `AnimeFenixProvider` | `animefenix` | 23 | `ww1.animefenix.vip` | `sub` (SUB ES) |
-| `LatanimeProvider` | `latanime` | 24 | `latanime.org` | `sub` (SUB ES), `dub` (LAT) |
-| `LatanimeEsProvider` | `latanime-es` | 25 | `latanime.org` | `dub` (CAST) |
-| `HenaojaraSubLatProvider` | `henaojara` | 26 | `ww1.henaojara.net` | `sub` (SUB ES), `dub` (LAT) |
-| `HenaojaraEsProvider` | `henaojara-es` | 27 | `ww1.henaojara.net` | `dub` (CAST) |
-| `AnimeGratisProvider` | `animegratis` | 28 | `animegratis.net` | `sub` (SUB ES), `dub` (LAT) |
-| `AnimeGratisEsProvider` | `animegratis-es` | 29 | `animegratis.net` | `dub` (CAST) |
-| `MonosChinosProvider` | `monoschinos` | 31 | `monoschinos.st` | `sub` (SUB ES) |
-| `AnimeOnlineProvider` | `animeonline` | 32 | `ww3.animeonline.ninja` | `sub` (SUB ES), `dub` (LAT) |
-| `AnimeOnlineEsProvider` | `animeonline-es` | 33 | `ww3.animeonline.ninja` | `dub` (CAST) |
+| Class | Provider id | Priority | Origin | Audio rows | Status |
+| --- | --- | --- | --- | --- | --- |
+| `AnimeAv1Provider` | `animeav1` | 20 | `animeav1.com` | `sub` (SUB ES), `dub` (LAT) | Active |
+| `AnimeFlvProvider` | `animeflv` | 21 | `www3.animeflv.net` | `sub` (SUB ES) | Disabled in `server.ts` (blocked on live probe: timeouts without residential/WARP egress; code kept) |
+| `TioAnimeProvider` | `tioanime` | 22 | `tioanime.com` | `sub` (SUB ES) | Active |
+| `AnimeFenixProvider` | `animefenix` | 23 | `ww1.animefenix.vip` | `sub` (SUB ES) | Active |
+| `LatanimeProvider` | `latanime` | 24 | `latanime.org` | `sub` (SUB ES), `dub` (LAT) | Active |
+| `LatanimeEsProvider` | `latanime-es` | 25 | `latanime.org` | `dub` (CAST) | Active |
+| `HenaojaraSubLatProvider` | `henaojara` | 26 | `ww1.henaojara.net` | `sub` (SUB ES), `dub` (LAT) | Active |
+| `HenaojaraEsProvider` | `henaojara-es` | 27 | `ww1.henaojara.net` | `dub` (CAST) | Disabled in `server.ts` (0/15 audit hits; code kept) |
+| `AnimeGratisProvider` | `animegratis` | 28 | `animegratis.net` | `sub` (SUB ES), `dub` (LAT) | Active |
+| `AnimeGratisEsProvider` | `animegratis-es` | 29 | `animegratis.net` | `dub` (CAST) | Active |
+| `MonosChinosProvider` | `monoschinos` | 31 | `monoschinos.st` | `sub` (SUB ES) | Active |
+| `AnimeOnlineProvider` | `animeonline` | 32 | `ww3.animeonline.ninja` | `sub` (SUB ES), `dub` (LAT) | Disabled in `server.ts` (blocked on live probe: `animeonline.ninja` NXDOMAIN, `veranime.ninja` CF 403; code kept) |
+| `AnimeOnlineEsProvider` | `animeonline-es` | 33 | `ww3.animeonline.ninja` | `dub` (CAST) | Disabled in `server.ts` (blocked on live probe: `animeonline.ninja` NXDOMAIN, `veranime.ninja` CF 403; code kept) |
 
 Lower priority number wins. Most sit after Tatakai (5) and before JKAnime (30),
 with MonosChinos (31) and AnimeOnline (32–33) right after JKAnime.

@@ -21,20 +21,13 @@ import { NeteaseLyricsProvider } from './libs/music-providers/netease-lyrics-pro
 import { MusicPreviewResolver } from './libs/music-providers/preview-resolver.js'
 import { MusicProviderRegistry } from './libs/music-providers/registry.js'
 import { UtaNetLyricsProvider } from './libs/music-providers/utanet-lyrics-provider.js'
-import { AllAnimeProvider } from './libs/video-providers/allanime-provider.js'
 import { AnimeAv1Provider } from './libs/video-providers/animeav1-provider.js'
 import { AnimeFenixProvider } from './libs/video-providers/animefenix-provider.js'
-import { AnimeFlvProvider } from './libs/video-providers/animeflv-provider.js'
 import {
   AnimeGratisEsProvider,
   AnimeGratisProvider,
 } from './libs/video-providers/animegratis-provider.js'
-import { AnimeKaiProvider } from './libs/video-providers/animekai-provider.js'
-import {
-  AnimeOnlineEsProvider,
-  AnimeOnlineProvider,
-} from './libs/video-providers/animeonline-provider.js'
-import { AnimePaheProvider } from './libs/video-providers/animepahe-provider.js'
+import { AniyanProvider } from './libs/video-providers/aniyan-provider.js'
 import { HenaojaraSubLatProvider } from './libs/video-providers/henaojara-provider.js'
 import { JkAnimeProvider } from './libs/video-providers/jkanime-provider.js'
 import {
@@ -180,12 +173,13 @@ const providerRegistry = new ProviderRegistry(
       origin: CONFIG.TOKO_API_URL,
       timeoutMs: CONFIG.TOKO_TIMEOUT_MS,
     }),
-    new AllAnimeProvider(),
-    new AnimePaheProvider(),
-    new AnimeKaiProvider(),
+    // AllAnimeProvider disabled: CF 403 Managed Challenge even with Impit. Code kept.
+    // AnimePaheProvider disabled: .si TLS error, .org CF 403, .ru -> NXDOMAIN .su. Code kept.
+    // AnimeKaiProvider disabled: permanently shut down; animekai.to parked. Code kept.
     new NineAnimeProvider(),
+    new AniyanProvider(),
     new AnimeAv1Provider(),
-    new AnimeFlvProvider(),
+    // AnimeFlvProvider disabled: timeouts without residential/WARP egress. Code kept.
     new TioAnimeProvider(),
     new AnimeFenixProvider(),
     new LatanimeProvider(),
@@ -196,8 +190,7 @@ const providerRegistry = new ProviderRegistry(
     new AnimeGratisProvider(),
     new AnimeGratisEsProvider(),
     new MonosChinosProvider(),
-    new AnimeOnlineProvider(),
-    new AnimeOnlineEsProvider(),
+    // AnimeOnlineProvider / AnimeOnlineEsProvider disabled: animeonline.ninja NXDOMAIN; veranime.ninja CF 403. Code kept.
   ],
   db,
   [new OpenSubtitlesProvider()]
