@@ -31,6 +31,7 @@ type SiteLanguage = 'lat' | 'esp' | 'cat' | 'sub'
 export interface LatanimeProviderOptions {
   readonly origin?: string
   readonly fetchImpl?: typeof fetch
+  readonly embedFetchImpl?: typeof fetch
   readonly timeoutMs?: number
 }
 
@@ -127,6 +128,7 @@ abstract class LatanimeBase implements VideoSourceProvider {
 
   private readonly origin: string
   private readonly fetchImpl: typeof fetch
+  private readonly embedFetchImpl: typeof fetch
   private readonly timeoutMs: number
   private readonly slugCache = new Map<string, Map<SiteLanguage, string>>()
 
@@ -139,6 +141,8 @@ abstract class LatanimeBase implements VideoSourceProvider {
       ''
     )
     this.fetchImpl = options.fetchImpl ?? createProviderFetch()
+    this.embedFetchImpl =
+      options.embedFetchImpl ?? options.fetchImpl ?? globalThis.fetch
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   }
 
@@ -220,7 +224,7 @@ abstract class LatanimeBase implements VideoSourceProvider {
     if (html === null) return null
     for (const embedUrl of orderEmbeds(extractEmbedUrls(html))) {
       const resolved = await resolveEmbed(embedUrl, {
-        fetchImpl: this.fetchImpl,
+        fetchImpl: this.embedFetchImpl,
         timeoutMs: this.timeoutMs,
         referer: episodeUrl,
       })

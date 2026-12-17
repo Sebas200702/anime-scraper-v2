@@ -38,6 +38,7 @@ const AUDIO_TRACKS: ReadonlyArray<{
 export interface AnimeAv1ProviderOptions {
   readonly origin?: string
   readonly fetchImpl?: typeof fetch
+  readonly embedFetchImpl?: typeof fetch
   readonly timeoutMs?: number
 }
 
@@ -87,6 +88,7 @@ export class AnimeAv1Provider implements VideoSourceProvider {
 
   private readonly origin: string
   private readonly fetchImpl: typeof fetch
+  private readonly embedFetchImpl: typeof fetch
   private readonly timeoutMs: number
   private readonly slugCache = new Map<string, string>()
 
@@ -96,6 +98,8 @@ export class AnimeAv1Provider implements VideoSourceProvider {
       ''
     )
     this.fetchImpl = options.fetchImpl ?? createProviderFetch()
+    this.embedFetchImpl =
+      options.embedFetchImpl ?? options.fetchImpl ?? globalThis.fetch
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   }
 
@@ -185,7 +189,7 @@ export class AnimeAv1Provider implements VideoSourceProvider {
     }
     for (const embedUrl of orderEmbeds(urls)) {
       const resolved = await resolveEmbed(embedUrl, {
-        fetchImpl: this.fetchImpl,
+        fetchImpl: this.embedFetchImpl,
         timeoutMs: this.timeoutMs,
         referer: episodeUrl,
       })

@@ -1,25 +1,31 @@
 # Spanish stream sources
 
 Spanish-language `VideoSourceProvider`s for `/v1/resolve`, modeled on the
-sources of the Pigamer37 `animeflv-stremio-addon`. All of them are registered
-once in the `ProviderRegistry` array in `src/server.ts`; `/health` lists their
-ids. Offline tests live in `tests/<name>Provider.test.ts` (URL-keyed mock fetch,
-synthetic fixtures under `tests/fixtures/<name>/`).
+sources of the Pigamer37 `animeflv-stremio-addon`. Active providers are
+registered once in the `ProviderRegistry` array in `src/server.ts`; `/health`
+lists their ids. Offline tests live in `tests/<name>Provider.test.ts`
+(URL-keyed mock fetch, synthetic fixtures under `tests/fixtures/<name>/`).
 
 ## Sources
 
-| Class | Provider id | Priority | Origin | Audio rows |
-| --- | --- | --- | --- | --- |
-| `AnimeAv1Provider` | `animeav1` | 20 | `animeav1.com` | `sub` (SUB ES), `dub` (LAT) |
-| `TioAnimeProvider` | `tioanime` | 22 | `tioanime.com` | `sub` (SUB ES) |
-| `LatanimeProvider` | `latanime` | 24 | `latanime.org` | `sub` (SUB ES), `dub` (LAT) |
-| `LatanimeEsProvider` | `latanime-es` | 25 | `latanime.org` | `dub` (CAST) |
-| `HenaojaraSubLatProvider` | `henaojara` | 26 | `ww1.henaojara.net` | `sub` (SUB ES), `dub` (LAT) |
-| `HenaojaraEsProvider` | `henaojara-es` | 27 | `ww1.henaojara.net` | `dub` (CAST) |
-| `AnimeGratisProvider` | `animegratis` | 28 | `animegratis.net` | `sub` (SUB ES), `dub` (LAT) |
-| `AnimeGratisEsProvider` | `animegratis-es` | 29 | `animegratis.net` | `dub` (CAST) |
+| Class | Provider id | Priority | Origin | Audio rows | Status |
+| --- | --- | --- | --- | --- | --- |
+| `AnimeAv1Provider` | `animeav1` | 20 | `animeav1.com` | `sub` (SUB ES), `dub` (LAT) | Active |
+| `AnimeFlvProvider` | `animeflv` | 21 | `www3.animeflv.net` | `sub` (SUB ES) | Active (uses `PROVIDER_PROXY_URL`/WARP on VPS) |
+| `TioAnimeProvider` | `tioanime` | 22 | `tioanime.com` | `sub` (SUB ES) | Active |
+| `AnimeFenixProvider` | `animefenix` | 23 | `ww1.animefenix.vip` | `sub` (SUB ES) | Active |
+| `LatanimeProvider` | `latanime` | 24 | `latanime.org` | `sub` (SUB ES), `dub` (LAT) | Active |
+| `LatanimeEsProvider` | `latanime-es` | 25 | `latanime.org` | `dub` (CAST) | Active |
+| `HenaojaraSubLatProvider` | `henaojara` | 26 | `ww1.henaojara.net` | `sub` (SUB ES), `dub` (LAT) | Active |
+| `HenaojaraEsProvider` | `henaojara-es` | 27 | `ww1.henaojara.net` | `dub` (CAST) | Disabled in `server.ts` (0/15 audit hits; code kept) |
+| `AnimeGratisProvider` | `animegratis` | 28 | `animegratis.net` | `sub` (SUB ES), `dub` (LAT) | Active |
+| `AnimeGratisEsProvider` | `animegratis-es` | 29 | `animegratis.net` | `dub` (CAST) | Active |
+| `MonosChinosProvider` | `monoschinos` | 31 | `monoschinos.st` | `sub` (SUB ES) | Active |
+| `AnimeOnlineProvider` | `animeonline` | 32 | `ww3.animeonline.ninja` | `sub` (SUB ES), `dub` (LAT) | Disabled in `server.ts` (blocked on live probe: `animeonline.ninja` NXDOMAIN, `veranime.ninja` CF 403; code kept) |
+| `AnimeOnlineEsProvider` | `animeonline-es` | 33 | `ww3.animeonline.ninja` | `dub` (CAST) | Disabled in `server.ts` (blocked on live probe: `animeonline.ninja` NXDOMAIN, `veranime.ninja` CF 403; code kept) |
 
-Lower priority number wins. They sit after Tatakai (5) and before JKAnime (30).
+Lower priority number wins. Most sit after Tatakai (5) and before JKAnime (30),
+with MonosChinos (31) and AnimeOnline (32–33) right after JKAnime.
 Registration order in `server.ts` does not decide anything; priority does.
 Origins can be overridden through each constructor's `origin` option.
 
@@ -62,17 +68,25 @@ Wrong hits are worse than misses: ambiguity returns no source.
 | --- | --- | --- |
 | YourUpload | optional `referer` option | `https://yourupload.com` |
 | MP4Upload | optional `referer` option | `https://a1.mp4upload.com` |
+| Ok.ru | optional `referer` option | `https://ok.ru/` |
+| Sendvid | optional `referer` option | `https://sendvid.com/` |
+| Sibnet (`video.sibnet.ru`) | optional `referer` option | `https://video.sibnet.ru/` |
+| Kwik (`kwik.si` / `.cx` / `.link`) | optional `referer` option | the embed origin + `/` |
 | Uqload (`uqload*.tld`) | optional `referer` option | the embed origin + `/` |
+| Voe (`voe.sx`, mirrors) | optional `referer` option | the embed origin + `/` |
+| Dood / Bysekoze (`dood.*`, mirrors) | optional `referer` option | the embed origin + `/` |
 
-Providers try their embeds in reliability order and keep the first that
-resolves. Only whitelisted headers (`Referer`, `Origin`, `User-Agent`) are
-persisted, together with the raw media URL; never a site-proxy URL.
+Providers try their embeds in reliability order (non-IP-bound hosts first,
+IP-bound hosts last) and keep the first that resolves. Embed pages are fetched
+directly (bypassing `PROVIDER_PROXY_URL`) so egress IP matches `anidev-v2`
+`/api/stream` for IP-bound hosts. Only whitelisted headers (`Referer`,
+`Origin`, `User-Agent`) are persisted, together with the raw media URL; never a
+site-proxy URL.
 
 ## Known limits
 
-- Other embed hosts (Streamwish, Filemoon, Voe, Mega, ...) are bound to the
-  requesting IP or need a browser; they are not resolved and the episode is
-  skipped when none of its embeds is YourUpload / MP4Upload / Uqload.
+- Other embed hosts (Streamwish, Filemoon, Mega, ...) are not supported; the
+  episode is skipped when none of its embeds matches a supported host.
 - Sites change markup, domains and Cloudflare rules without notice; a provider
   then returns an empty result (providers never throw). Fix the selector or the
   origin override.
@@ -81,5 +95,5 @@ persisted, together with the raw media URL; never a site-proxy URL.
 - Datacenter IPs may get `403` from some sites; set `PROVIDER_PROXY_URL` (see
   the README proxy section) to route provider traffic through WARP.
 - Out of scope: Apotoxin (Detective Conan only), PorygonSubs (Livewire cookie +
-  CSRF), AnimeFLV / AnimeJara (disabled in the addon); JKAnime is a separate
-  existing provider.
+  CSRF), AnimeJara (disabled in the addon); JKAnime is a separate existing
+  provider.

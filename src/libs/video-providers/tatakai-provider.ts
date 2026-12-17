@@ -5,10 +5,10 @@
  * @remarks
  * Verified against the primary source (`Snozxyx/Toko`, `api/src/server.js` +
  * bundled SDK):
- * - `GET {origin}/api/v3/toko/sources?anilistId={id}&episode={n}&stream=0`
- *   returns, with `stream=0`, a JSON envelope
- *   `{ sources, byLanguage, byType, providerStatus, count, cached, fetchedAt }`
- *   (NOT a bare array); SSE is the default, JSON only with `stream=0`.
+ * - `GET {origin}/api/v3/toko/sources?anilistId={id}&episode={n}&maxConcurrency=16`
+ *   streams SSE frames by default (`text/event-stream`) and falls back to the
+ *   JSON envelope `{ sources, byLanguage, byType, providerStatus, count,
+ *   cached, fetchedAt }` (or a bare array) when the sidecar answers with JSON.
  * - Each row is a normalized SourceResult carrying `url`, `source`/`server`,
  *   `sourceType` plus a computed `type` ('hls' | 'mp4' | 'torrent' | 'embed'),
  *   `quality` ('unknown' placeholder possible), `headers`, `audioLanguage`
@@ -20,10 +20,11 @@
  * result; the ProviderRegistry resolves the id from the mirrored DB. This
  * provider NEVER throws: any failure degrades to `EMPTY_RESULT`.
  *
- * Latency: a cold `sources` request fans out to ~80 upstream sites and can
- * take well over 2 minutes (measured ~142 s); cached responses answer in
- * milliseconds. The default timeout is therefore 3 minutes and configurable
- * via `TOKO_TIMEOUT_MS`.
+ * Latency: a cold `sources` fan-out across ~80 upstream sites can take >2 min
+ * if waited to completion. Consuming the SSE stream with an early settle grace
+ * window (`settleAfterFirstMs`) and hard ceiling (`maxWaitMs`) delivers
+ * playable sources well inside the 12 s `ProviderRegistry` deadline while
+ * aborting the upstream request once settled.
  *
  * @see src/libs/video-providers/types.ts
  */
@@ -47,6 +48,9 @@ const DEFAULT_TOKO_ORIGIN = 'http://127.0.0.1:8099'
  * keeping a hard ceiling. See {@link TatakaiProviderOptions.timeoutMs}.
  */
 export const DEFAULT_TOKO_TIMEOUT_MS = 180_000
+const DEFAULT_SETTLE_AFTER_FIRST_MS = 2_500
+const DEFAULT_MAX_WAIT_MS = 9_500
+const DEFAULT_MAX_CONCURRENCY = 16
 /**
  * Sorts after Miruro (sun 10 / hop 40 / bee 50), jkanime (30) and the Spanish
  * direct sources (20-29): measured playback audit shows Toko rows are the
@@ -77,6 +81,9 @@ export interface TatakaiProviderOptions {
   readonly origin?: string
   readonly fetchImpl?: typeof fetch
   readonly timeoutMs?: number
+  readonly settleAfterFirstMs?: number
+  readonly maxWaitMs?: number
+  readonly maxConcurrency?: number
 }
 
 type TokoRow = Record<string, unknown>
@@ -214,12 +221,131 @@ const subtitleTracksOf = (row: TokoRow): NormalizedSubtitleTrack[] => {
   return tracks
 }
 
+const extractPlayableRow = (value: unknown): TokoRow | null => {
+  const row = asRecord(value)
+  if (row === null || playableFormat(row) === null) return null
+  if (isBrokenSource(row)) return null
+  const rowUrl = asString(row.url)
+  return rowUrl !== null && isHttpUrl(rowUrl) ? row : null
+}
+
+const extractPlayableRowsFromJson = (body: unknown): TokoRow[] => {
+  const rows = Array.isArray(body) ? body : (asRecord(body)?.sources as unknown)
+  if (!Array.isArray(rows)) return []
+  const playable: TokoRow[] = []
+  for (const entry of rows) {
+    const row = extractPlayableRow(entry)
+    if (row !== null) playable.push(row)
+  }
+  return playable
+}
+
+const extractCandidatesFromSsePayload = (parsed: unknown): unknown[] => {
+  if (Array.isArray(parsed)) return parsed
+  const record = asRecord(parsed)
+  if (record === null) return []
+  if (Array.isArray(record.sources)) return record.sources
+  const nestedSource = asRecord(record.source)
+  if (nestedSource !== null) return [nestedSource]
+  return [record]
+}
+
+interface ParsedSseFrame {
+  readonly event: string
+  readonly data: string
+}
+
+const parseSseFrame = (rawFrame: string): ParsedSseFrame | null => {
+  let eventName = ''
+  const dataLines: string[] = []
+  for (const line of rawFrame.split('\n')) {
+    if (line.length === 0 || line.startsWith(':')) continue
+    const colonIdx = line.indexOf(':')
+    const field = colonIdx === -1 ? line : line.slice(0, colonIdx)
+    let value = colonIdx === -1 ? '' : line.slice(colonIdx + 1)
+    if (value.startsWith(' ')) value = value.slice(1)
+    if (field === 'event') {
+      eventName = value
+    } else if (field === 'data') {
+      dataLines.push(value)
+    }
+  }
+  const event = eventName.trim().toLowerCase()
+  const data = dataLines.join('\n').trim()
+  if (event.length === 0 && data.length === 0) return null
+  return { event, data }
+}
+
+const isTerminalSseEvent = (event: string): boolean =>
+  event === 'done' || event === 'complete' || event === 'end'
+
+const buildProviderResult = (
+  playable: readonly TokoRow[]
+): VideoProviderResult => {
+  if (playable.length === 0) return EMPTY_RESULT
+
+  const bestPerAudio = new Map<VideoAudioTrack, TokoRow>()
+  for (const row of playable) {
+    const audio = audioForLanguage(asString(row.audioLanguage) ?? 'und')
+    const current = bestPerAudio.get(audio)
+    if (current === undefined || compareRows(row, current) < 0) {
+      bestPerAudio.set(audio, row)
+    }
+  }
+
+  const sources: NormalizedVideoSource[] = []
+  const subtitles: NormalizedSubtitleTrack[] = []
+  const seenSubtitles = new Set<string>()
+  for (const audio of ['sub', 'dub'] as const) {
+    const row = bestPerAudio.get(audio)
+    if (row === undefined) continue
+    const src = asString(row.url)
+    const format = playableFormat(row)
+    if (src === null || !isHttpUrl(src) || format === null) continue
+
+    const serverLabel =
+      asString(row.server) ??
+      asString(row.source) ??
+      asString(row.providerName) ??
+      'Unknown'
+    const languageTag = (asString(row.audioLanguage) ?? 'und').toUpperCase()
+
+    sources.push({
+      provider: 'tatakai',
+      serverName: `${serverLabel} (${languageTag})`,
+      audio,
+      format,
+      quality: normalizeQuality(asString(row.quality)),
+      src,
+      headers: whitelistHeaders(row),
+      refererCandidates: refererCandidatesOf(row),
+      priority: TATAKAI_PRIORITY,
+      audioLanguage:
+        canonicalizeLanguage(asString(row.audioLanguage) ?? '')?.code ?? null,
+      hardsubLanguage: null,
+    })
+
+    for (const track of subtitleTracksOf(row)) {
+      const key = `${track.language}\0${track.src}`
+      if (!seenSubtitles.has(key)) {
+        seenSubtitles.add(key)
+        subtitles.push(track)
+      }
+    }
+  }
+
+  return { sources, subtitles }
+}
+
 export class TatakaiProvider implements VideoSourceProvider {
   readonly id = 'tatakai' as const
 
   private readonly origin: string
   private readonly fetchImpl: typeof fetch
   private readonly timeoutMs: number
+  private readonly settleAfterFirstMs: number
+  private readonly maxWaitMs: number
+  private readonly maxConcurrency: number
 
   constructor(options: TatakaiProviderOptions = {}) {
     this.origin = (options.origin ?? DEFAULT_TOKO_ORIGIN).replace(/\/+$/, '')
@@ -230,11 +356,32 @@ export class TatakaiProvider implements VideoSourceProvider {
       options.timeoutMs > 0
         ? options.timeoutMs
         : DEFAULT_TOKO_TIMEOUT_MS
+    this.settleAfterFirstMs =
+      typeof options.settleAfterFirstMs === 'number' &&
+      Number.isFinite(options.settleAfterFirstMs) &&
+      options.settleAfterFirstMs >= 0
+        ? options.settleAfterFirstMs
+        : DEFAULT_SETTLE_AFTER_FIRST_MS
+    this.maxWaitMs =
+      typeof options.maxWaitMs === 'number' &&
+      Number.isFinite(options.maxWaitMs) &&
+      options.maxWaitMs > 0
+        ? options.maxWaitMs
+        : DEFAULT_MAX_WAIT_MS
+    this.maxConcurrency =
+      typeof options.maxConcurrency === 'number' &&
+      Number.isInteger(options.maxConcurrency) &&
+      options.maxConcurrency > 0
+        ? options.maxConcurrency
+        : DEFAULT_MAX_CONCURRENCY
   }
 
   async resolveEpisode(
     lookup: VideoProviderLookup
   ): Promise<VideoProviderResult> {
+    const controller = new AbortController()
+    const waitCeilingMs = Math.min(this.timeoutMs, this.maxWaitMs)
+    let ceilingTimer: ReturnType<typeof setTimeout> | undefined
     try {
       const anilistId = lookup.anilistId
       if (
@@ -248,81 +395,121 @@ export class TatakaiProvider implements VideoSourceProvider {
         return EMPTY_RESULT
       }
 
-      const url = `${this.origin}/api/v3/toko/sources?anilistId=${anilistId}&episode=${lookup.episodeNumber}&stream=0`
+      ceilingTimer = setTimeout(() => {
+        controller.abort()
+      }, waitCeilingMs)
+
+      const url = `${this.origin}/api/v3/toko/sources?anilistId=${anilistId}&episode=${lookup.episodeNumber}&maxConcurrency=${this.maxConcurrency}`
       const response = await this.fetchImpl(url, {
-        signal: AbortSignal.timeout(this.timeoutMs),
+        headers: { Accept: 'text/event-stream, application/json' },
+        signal: controller.signal,
       })
       if (!response.ok) return EMPTY_RESULT
 
-      const body: unknown = await response.json()
-      const rows = Array.isArray(body)
-        ? body
-        : (asRecord(body)?.sources as unknown)
-      if (!Array.isArray(rows)) return EMPTY_RESULT
+      const contentType = (
+        response.headers.get('content-type') ?? ''
+      ).toLowerCase()
+      const playable =
+        contentType.includes('text/event-stream') && response.body !== null
+          ? await this.readSsePlayableRows(response.body, controller)
+          : extractPlayableRowsFromJson(await response.json())
 
-      const playable = (rows as unknown[])
-        .map((row) => asRecord(row))
-        .filter((row): row is TokoRow => {
-          if (row === null || playableFormat(row) === null) return false
-          if (isBrokenSource(row)) return false
-          const rowUrl = asString(row.url)
-          return rowUrl !== null && isHttpUrl(rowUrl)
-        })
+      return buildProviderResult(playable)
+    } catch {
+      return EMPTY_RESULT
+    } finally {
+      if (ceilingTimer !== undefined) clearTimeout(ceilingTimer)
+    }
+  }
 
-      const bestPerAudio = new Map<VideoAudioTrack, TokoRow>()
-      for (const row of playable) {
-        const audio = audioForLanguage(asString(row.audioLanguage) ?? 'und')
-        const current = bestPerAudio.get(audio)
-        if (current === undefined || compareRows(row, current) < 0) {
-          bestPerAudio.set(audio, row)
-        }
+  private async readSsePlayableRows(
+    body: ReadableStream<Uint8Array>,
+    controller: AbortController
+  ): Promise<TokoRow[]> {
+    const reader = body.getReader()
+    const decoder = new TextDecoder()
+    const playable: TokoRow[] = []
+    let buffer = ''
+    let stopped = controller.signal.aborted
+    let settleTimer: ReturnType<typeof setTimeout> | undefined
+
+    const onAbort = (): void => {
+      stopped = true
+      void reader.cancel().catch(() => {})
+    }
+    controller.signal.addEventListener('abort', onAbort, { once: true })
+
+    const scheduleSettle = (): void => {
+      if (settleTimer !== undefined || stopped) return
+      settleTimer = setTimeout(() => {
+        controller.abort()
+      }, this.settleAfterFirstMs)
+    }
+
+    const processFrame = (rawFrame: string): boolean => {
+      const frame = parseSseFrame(rawFrame)
+      if (frame === null) return false
+      if (isTerminalSseEvent(frame.event)) return true
+      if (frame.event !== 'source' && frame.event !== 'sources') return false
+      if (frame.data.length === 0) return false
+
+      let parsed: unknown
+      try {
+        parsed = JSON.parse(frame.data)
+      } catch {
+        return false
       }
 
-      const sources: NormalizedVideoSource[] = []
-      const subtitles: NormalizedSubtitleTrack[] = []
-      const seenSubtitles = new Set<string>()
-      for (const audio of ['sub', 'dub'] as const) {
-        const row = bestPerAudio.get(audio)
-        if (row === undefined) continue
-        const src = asString(row.url)
-        const format = playableFormat(row)
-        if (src === null || !isHttpUrl(src) || format === null) continue
+      for (const candidate of extractCandidatesFromSsePayload(parsed)) {
+        const row = extractPlayableRow(candidate)
+        if (row !== null) {
+          playable.push(row)
+          scheduleSettle()
+        }
+      }
+      return false
+    }
 
-        const serverLabel =
-          asString(row.server) ??
-          asString(row.source) ??
-          asString(row.providerName) ??
-          'Unknown'
-        const languageTag = (asString(row.audioLanguage) ?? 'und').toUpperCase()
+    try {
+      while (!stopped) {
+        const { done, value } = await reader.read()
+        if (done) break
+        if (value === undefined) continue
 
-        sources.push({
-          provider: 'tatakai',
-          serverName: `${serverLabel} (${languageTag})`,
-          audio,
-          format,
-          quality: normalizeQuality(asString(row.quality)),
-          src,
-          headers: whitelistHeaders(row),
-          refererCandidates: refererCandidatesOf(row),
-          priority: TATAKAI_PRIORITY,
-          audioLanguage:
-            canonicalizeLanguage(asString(row.audioLanguage) ?? '')?.code ??
-            null,
-          hardsubLanguage: null,
-        })
+        buffer = (buffer + decoder.decode(value, { stream: true })).replace(
+          /\r\n/g,
+          '\n'
+        )
+        const frames = buffer.split('\n\n')
+        buffer = frames.pop() ?? ''
 
-        for (const track of subtitleTracksOf(row)) {
-          const key = `${track.language}\0${track.src}`
-          if (!seenSubtitles.has(key)) {
-            seenSubtitles.add(key)
-            subtitles.push(track)
+        for (const rawFrame of frames) {
+          if (processFrame(rawFrame)) {
+            stopped = true
+            break
           }
         }
       }
 
-      return { sources, subtitles }
+      if (!stopped) {
+        buffer = (buffer + decoder.decode()).replace(/\r\n/g, '\n')
+        if (buffer.trim().length > 0) {
+          processFrame(buffer)
+        }
+      }
     } catch {
-      return EMPTY_RESULT
+      // Stream aborted by settle/maxWait timer or upstream disconnect:
+      // return whatever playable rows were already collected.
+    } finally {
+      if (settleTimer !== undefined) clearTimeout(settleTimer)
+      controller.signal.removeEventListener('abort', onAbort)
+      try {
+        await reader.cancel()
+      } catch {
+        // Ignore cancel errors on already-closed or aborted streams.
+      }
     }
+
+    return playable
   }
 }

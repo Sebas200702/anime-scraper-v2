@@ -1,0 +1,13 @@
+<!doctype html>
+<html>
+  <body>
+    <script>
+      function makePlay() {
+        return 'abcdefghij?token=tok123xyz&expiry=' + Date.now();
+      }
+      $.get('/pass_md5/998877-abcdef/hashval', function(data) {
+        var url = data + makePlay();
+      });
+    </script>
+  </body>
+</html>
