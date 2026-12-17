@@ -92,7 +92,7 @@ const tokoSource = (
 describe('TatakaiProvider', () => {
   test('maps a full Toko envelope: filters non-hls/mp4, selects one row per audio, whitelists headers, dedupes subtitles', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&maxConcurrency=16'
 
     const { fetchImpl, requests } = createMockFetch({
       [sourcesUrl]: () =>
@@ -262,7 +262,7 @@ describe('TatakaiProvider', () => {
 
   test('prefers es over en inside the dub audio group and breaks ties by providerPriority then quality', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=21&episode=2&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=21&episode=2&maxConcurrency=16'
 
     const { fetchImpl } = createMockFetch({
       [sourcesUrl]: () =>
@@ -310,7 +310,7 @@ describe('TatakaiProvider', () => {
 
   test('breaks equal-language ties by providerPriority ASC then quality resolution', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=5&episode=1&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=5&episode=1&maxConcurrency=16'
 
     const { fetchImpl } = createMockFetch({
       [sourcesUrl]: () =>
@@ -368,7 +368,7 @@ describe('TatakaiProvider', () => {
 
   test('returns EMPTY_RESULT on network error, timeout abort, non-200 and malformed JSON without throwing', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&maxConcurrency=16'
 
     const networkErrorFetch = (async () => {
       throw new Error('ECONNRESET')
@@ -405,7 +405,7 @@ describe('TatakaiProvider', () => {
 
   test('returns EMPTY_RESULT when Toko reports no usable sources', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=7&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=7&maxConcurrency=16'
 
     const { fetchImpl } = createMockFetch({
       [sourcesUrl]: () =>
@@ -430,7 +430,7 @@ describe('TatakaiProvider', () => {
 
   test('drops subtitle tracks without a usable url or language from selected sources', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&maxConcurrency=16'
 
     const { fetchImpl } = createMockFetch({
       [sourcesUrl]: () =>
@@ -464,7 +464,7 @@ describe('TatakaiProvider', () => {
 
   test('registers in ProviderRegistry and sorts after a priority-30 sibling', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&maxConcurrency=16'
 
     const { fetchImpl } = createMockFetch({
       [sourcesUrl]: () =>
@@ -537,7 +537,7 @@ describe('TatakaiProvider', () => {
 
   test('wires the timeout into the fetch signal: short override aborts, default stays pending', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&maxConcurrency=16'
 
     // Hanging fetch that rejects when its signal aborts (mimics real fetch).
     const abortingFetch = (async (
@@ -592,7 +592,7 @@ describe('TatakaiProvider', () => {
 
   test('normalizes Toko placeholder quality "unknown" to null on promoted rows', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&maxConcurrency=16'
 
     // Toko stamps quality: 'unknown' (normalizeQuality fallback) when the
     // upstream quality is undetectable; the contract wants null there.
@@ -640,7 +640,7 @@ describe('TatakaiProvider', () => {
 
   test('rejects non-http(s) URLs for sources and subtitles without shadowing valid https sources', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&maxConcurrency=16'
 
     const { fetchImpl } = createMockFetch({
       [sourcesUrl]: () =>
@@ -707,7 +707,7 @@ describe('TatakaiProvider', () => {
 
   test('canonicalizes case-insensitive allowed headers and rejects CR/LF/NUL or whitespace-only values', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&maxConcurrency=16'
 
     const { fetchImpl } = createMockFetch({
       [sourcesUrl]: () =>
@@ -772,7 +772,7 @@ describe('TatakaiProvider', () => {
 
   test('falls back to DEFAULT_TOKO_TIMEOUT_MS when timeoutMs is NaN, <= 0, or Infinity', async () => {
     const sourcesUrl =
-      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&stream=0'
+      'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&maxConcurrency=16'
 
     for (const timeoutMs of [Number.NaN, 0, -1, Number.POSITIVE_INFINITY]) {
       const { fetchImpl, requests } = createMockFetch({
@@ -814,7 +814,7 @@ describe('TatakaiProvider', () => {
 
 describe('TatakaiProvider priority and broken hosts', () => {
   const sourcesUrl =
-    'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=7&episode=1&stream=0'
+    'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=7&episode=1&maxConcurrency=16'
 
   test('sorts after miruro (sun/hop/bee), jkanime and the Spanish direct sources', () => {
     const miruroRanked = Object.entries(MIRURO_PROVIDER_PRIORITY)
@@ -940,5 +940,269 @@ describe('TatakaiProvider priority and broken hosts', () => {
     const byAudio = new Map(result.sources.map((s) => [s.audio, s]))
     expect(byAudio.get('sub')?.audioLanguage).toBe('ja')
     expect(byAudio.get('dub')?.audioLanguage).toBe('pt')
+  })
+})
+
+describe('TatakaiProvider SSE streaming', () => {
+  const sourcesUrl =
+    'http://127.0.0.1:8099/api/v3/toko/sources?anilistId=154587&episode=1&maxConcurrency=16'
+  const encoder = new TextEncoder()
+
+  const sseResponse = (stream: ReadableStream<Uint8Array>): Response =>
+    new Response(stream, {
+      status: 200,
+      headers: { 'content-type': 'text/event-stream; charset=utf-8' },
+    })
+
+  test('streams event: source frames, collects within settleAfterFirstMs, and aborts the fetch signal', async () => {
+    const timers: ReturnType<typeof setTimeout>[] = []
+    const { fetchImpl, requests } = createMockFetch({
+      [sourcesUrl]: () =>
+        sseResponse(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              const first = tokoSource({
+                source: 'fast-sub',
+                server: 'FastSub',
+                url: 'https://fast.example.com/720.m3u8',
+                quality: '720p',
+                audioLanguage: 'ja',
+                providerPriority: 4,
+              })
+              controller.enqueue(
+                encoder.encode(
+                  `event: source\ndata: ${JSON.stringify(first)}\n\n`
+                )
+              )
+              // Second better source arrives within the 30ms settle window.
+              timers.push(
+                setTimeout(() => {
+                  const second = tokoSource({
+                    source: 'better-sub',
+                    server: 'BetterSub',
+                    url: 'https://better.example.com/1080.m3u8',
+                    quality: '1080p',
+                    audioLanguage: 'ja',
+                    providerPriority: 0,
+                  })
+                  try {
+                    controller.enqueue(
+                      encoder.encode(
+                        `event: source\ndata: ${JSON.stringify({ source: second })}\n\n`
+                      )
+                    )
+                  } catch {
+                    // Stream already cancelled.
+                  }
+                }, 10)
+              )
+              // Slow source after settle window should never be waited for.
+              timers.push(
+                setTimeout(() => {
+                  try {
+                    controller.close()
+                  } catch {
+                    // Stream already cancelled.
+                  }
+                }, 5_000)
+              )
+            },
+            cancel() {
+              for (const timer of timers) clearTimeout(timer)
+            },
+          })
+        ),
+    })
+
+    const startedAt = Date.now()
+    const provider = new TatakaiProvider({
+      fetchImpl,
+      settleAfterFirstMs: 30,
+      maxWaitMs: 2_000,
+    })
+    const result = await provider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+    const elapsedMs = Date.now() - startedAt
+
+    for (const timer of timers) clearTimeout(timer)
+    expect(requests[0]?.headers.get('accept')).toBe(
+      'text/event-stream, application/json'
+    )
+    expect(requests[0]?.signal?.aborted).toBe(true)
+    expect(elapsedMs).toBeLessThan(1_000)
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.src).toBe('https://better.example.com/1080.m3u8')
+    expect(result.sources[0]?.serverName).toBe('BetterSub (JA)')
+  })
+
+  test('stops immediately on event: done without waiting for settleAfterFirstMs', async () => {
+    const { fetchImpl, requests } = createMockFetch({
+      [sourcesUrl]: () =>
+        sseResponse(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              const row = tokoSource({
+                source: 'instant',
+                server: 'Instant',
+                url: 'https://instant.example.com/master.m3u8',
+                audioLanguage: 'ja',
+              })
+              controller.enqueue(
+                encoder.encode(
+                  `event: sources\r\ndata: ${JSON.stringify({ sources: [row] })}\r\n\r\nevent: done\r\ndata: {}\r\n\r\n`
+                )
+              )
+              // Intentionally keep the stream open after `event: done`.
+            },
+          })
+        ),
+    })
+
+    const startedAt = Date.now()
+    const provider = new TatakaiProvider({
+      fetchImpl,
+      settleAfterFirstMs: 5_000,
+      maxWaitMs: 5_000,
+    })
+    const result = await provider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+    const elapsedMs = Date.now() - startedAt
+
+    expect(elapsedMs).toBeLessThan(500)
+    expect(requests[0]?.signal?.aborted).toBe(false)
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.src).toBe(
+      'https://instant.example.com/master.m3u8'
+    )
+  })
+
+  test('returns partial playable sources when maxWaitMs expires before event: done', async () => {
+    const { fetchImpl, requests } = createMockFetch({
+      [sourcesUrl]: () =>
+        sseResponse(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              const row = tokoSource({
+                source: 'partial',
+                server: 'Partial',
+                url: 'https://partial.example.com/master.m3u8',
+                audioLanguage: 'ja',
+              })
+              controller.enqueue(
+                encoder.encode(
+                  `event: source\ndata: ${JSON.stringify(row)}\n\n`
+                )
+              )
+              // Never sends `event: done` and settleAfterFirstMs is longer than maxWaitMs.
+            },
+          })
+        ),
+    })
+
+    const startedAt = Date.now()
+    const provider = new TatakaiProvider({
+      fetchImpl,
+      settleAfterFirstMs: 5_000,
+      maxWaitMs: 50,
+    })
+    const result = await provider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+    const elapsedMs = Date.now() - startedAt
+
+    expect(elapsedMs).toBeLessThan(1_000)
+    expect(requests[0]?.signal?.aborted).toBe(true)
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.src).toBe(
+      'https://partial.example.com/master.m3u8'
+    )
+  })
+
+  test('ignores broken, non-playable, heartbeat, and malformed SSE frames until a real playable source arrives', async () => {
+    const timers: ReturnType<typeof setTimeout>[] = []
+    const { fetchImpl, requests } = createMockFetch({
+      [sourcesUrl]: () =>
+        sseResponse(
+          new ReadableStream<Uint8Array>({
+            start(controller) {
+              const broken = tokoSource({
+                source: 'nebula-animegg-sub',
+                providerKey: 'nebula-animegg-sub',
+                url: 'https://www.animegg.org/play/a/video.mp4',
+                sourceType: 'mp4',
+                type: 'mp4',
+              })
+              const embed = tokoSource({
+                source: 'megaplay',
+                url: 'https://megaplay.example/embed/xyz',
+                sourceType: 'custom',
+                type: 'embed',
+              })
+              controller.enqueue(
+                encoder.encode(
+                  [
+                    ': heartbeat',
+                    '',
+                    'event: source',
+                    'data: {not-valid-json',
+                    '',
+                    'event: source',
+                    `data: ${JSON.stringify(broken)}`,
+                    '',
+                    'event: source',
+                    `data: ${JSON.stringify(embed)}`,
+                    '',
+                    '',
+                  ].join('\n')
+                )
+              )
+              // Real playable source arrives AFTER settleAfterFirstMs (60ms > 25ms),
+              // proving the settle timer was NOT started by the junk frames above.
+              timers.push(
+                setTimeout(() => {
+                  const valid = tokoSource({
+                    source: 'real',
+                    server: 'Real',
+                    url: 'https://real.example.com/master.m3u8',
+                    audioLanguage: 'ja',
+                  })
+                  try {
+                    controller.enqueue(
+                      encoder.encode(
+                        `event: source\ndata: ${JSON.stringify(valid)}\n\n`
+                      )
+                    )
+                  } catch {
+                    // Stream already cancelled.
+                  }
+                }, 60)
+              )
+            },
+            cancel() {
+              for (const timer of timers) clearTimeout(timer)
+            },
+          })
+        ),
+    })
+
+    const provider = new TatakaiProvider({
+      fetchImpl,
+      settleAfterFirstMs: 25,
+      maxWaitMs: 2_000,
+    })
+    const result = await provider.resolveEpisode({
+      anilistId: 154587,
+      episodeNumber: 1,
+    })
+
+    for (const timer of timers) clearTimeout(timer)
+    expect(requests[0]?.signal?.aborted).toBe(true)
+    expect(result.sources).toHaveLength(1)
+    expect(result.sources[0]?.src).toBe('https://real.example.com/master.m3u8')
   })
 })
