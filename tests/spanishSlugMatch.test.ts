@@ -93,4 +93,88 @@ describe('pickSeries', () => {
     expect(pickSeries([c('a', 'Naruto')], { title: 'Bleach' })).toBeNull()
     expect(pickSeries([], { title: 'Bleach' })).toBeNull()
   })
+  test('synonyms never override or cancel the title match (Saint Seiya)', () => {
+    const list = [
+      c('saint-seiya', 'Saint Seiya'),
+      c(
+        'saint-seiya-knights-of-the-zodiac',
+        'Saint Seiya: Knights of the Zodiac'
+      ),
+      c('saint-seiya-omega', 'Saint Seiya Omega'),
+    ]
+    const synonyms = [
+      'Saint Seiya: Knights of the Zodiac',
+      'Knights of the Zodiac',
+      'Caballeros del Zodiaco',
+    ]
+    expect(pickSeries(list, { title: 'Saint Seiya' })).toBe('saint-seiya')
+    expect(pickSeries(list, { title: 'Saint Seiya', synonyms })).toBe(
+      'saint-seiya'
+    )
+  })
+
+  test('synonyms still match when the title has no hit', () => {
+    const list = [c('fr', 'Frieren'), c('x', 'Other')]
+    expect(
+      pickSeries(list, { title: 'Sousou no Frieren', synonyms: ['Frieren'] })
+    ).toBe('fr')
+  })
+
+  test('synonym exact beats a title word-set match (probes A, E)', () => {
+    expect(
+      pickSeries([c('x', 'Yaiba Kimetsu no'), c('y', 'Demon Slayer')], {
+        title: 'Kimetsu no Yaiba',
+        synonyms: ['Demon Slayer'],
+      })
+    ).toBe('y')
+    expect(
+      pickSeries([c('x', 'Ataque Titanes'), c('y', 'Shingeki no Kyojin')], {
+        title: 'Titanes Ataque',
+        synonyms: ['Shingeki no Kyojin'],
+      })
+    ).toBe('y')
+  })
+
+  test('a lone title hit with a clashing year falls through (probes B, C)', () => {
+    const syn = ['Saint Seiya: Knights of the Zodiac']
+    const dated = [
+      c('x', 'Saint Seiya', 1986),
+      c('y', 'Saint Seiya: Knights of the Zodiac', 2019),
+    ]
+    expect(
+      pickSeries(dated, { title: 'Saint Seiya', synonyms: syn, year: 2019 })
+    ).toBe('y')
+    expect(
+      pickSeries(dated, { title: 'Saint Seiya', synonyms: syn, year: 1986 })
+    ).toBe('x')
+    const undated = [
+      c('x', 'Saint Seiya'),
+      c('y', 'Saint Seiya: Knights of the Zodiac'),
+    ]
+    expect(pickSeries(undated, { title: 'Saint Seiya', synonyms: syn })).toBe(
+      'x'
+    )
+  })
+
+  test('base title wins over season / movie synonyms (probes G, H)', () => {
+    expect(
+      pickSeries([c('x', 'Re Zero'), c('y', 'Re Zero 2nd Season')], {
+        title: 'Re Zero',
+        synonyms: ['Re:Zero 2nd Season'],
+      })
+    ).toBe('x')
+    expect(
+      pickSeries([c('x', 'Naruto'), c('y', 'Naruto Movie')], {
+        title: 'Naruto',
+        synonyms: ['Naruto Movie'],
+      })
+    ).toBe('x')
+  })
+
+  test('ambiguous synonym-only hits stay null', () => {
+    const list = [c('a', 'Foo Bar'), c('b', 'Foo Bar!')]
+    expect(
+      pickSeries(list, { title: 'Nothing', synonyms: ['Foo Bar'] })
+    ).toBeNull()
+  })
 })

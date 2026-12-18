@@ -157,6 +157,47 @@ describe('LatanimeProvider (LAT + SUB ES)', () => {
   })
 })
 
+const SAINT_SEIYA_SYNONYMS = [
+  'Saint Seiya: Knights of the Zodiac',
+  '성투사 성시',
+  'Caballeros del Zodiaco',
+  'Knights of the Zodiac',
+  'Knights of the Zodiac - Saint Seiya',
+  'Los Caballeros del Zodíaco',
+  'Zodiac Knights',
+]
+
+const SAINT_SEIYA_SEARCH = `<html><body>
+<a href="https://latanime.org/anime/saint-seiya"><h3>Saint Seiya</h3></a>
+<a href="https://latanime.org/anime/saint-seiya-latino"><h3>Saint Seiya Latino</h3></a>
+<a href="https://latanime.org/anime/saint-seiya-knights-of-the-zodiac"><h3>Saint Seiya: Knights of the Zodiac</h3></a>
+<a href="https://latanime.org/anime/saint-seiya-knights-of-the-zodiac-latino"><h3>Saint Seiya: Knights of the Zodiac Latino</h3></a>
+</body></html>`
+
+describe('LatanimeProvider synonyms', () => {
+  test('extra synonyms never remove the title match (Saint Seiya)', async () => {
+    for (const synonyms of [undefined, SAINT_SEIYA_SYNONYMS]) {
+      const routes = {
+        ...happyRoutes(),
+        [`${ORIGIN}/buscar?q=Saint+Seiya`]: SAINT_SEIYA_SEARCH,
+        [`${ORIGIN}/ver/saint-seiya-episodio-1`]: fixture('episode-sub.html'),
+        [`${ORIGIN}/ver/saint-seiya-latino-episodio-1`]:
+          fixture('episode-lat.html'),
+      }
+      const { fetchImpl, urls } = createMockFetch(routes)
+      const result = await new LatanimeProvider({ fetchImpl }).resolveEpisode({
+        anilistId: 1254,
+        malId: 1254,
+        episodeNumber: 1,
+        title: 'Saint Seiya',
+        ...(synonyms ? { synonyms } : {}),
+      })
+      expect(result.sources.map((s) => s.audio).sort()).toEqual(['dub', 'sub'])
+      expect(urls.some((u) => u.includes('knights-of-the-zodiac'))).toBe(false)
+    }
+  })
+})
+
 describe('LatanimeEsProvider (CAST)', () => {
   test('resolves only the Castilian dub entry', async () => {
     const { fetchImpl, urls } = createMockFetch(happyRoutes())

@@ -100,7 +100,7 @@ describe('createRoutedFetch', () => {
 })
 
 describe('webshare route', () => {
-  const proxies = [
+  const proxies: string[] = [
     'http://u:p@1.1.1.1:1',
     'http://u:p@2.2.2.2:2',
     'http://u:p@3.3.3.3:3',
@@ -204,7 +204,7 @@ describe('Tatakai registration', () => {
 })
 
 describe('regression probes', () => {
-  const proxies = [
+  const proxies: string[] = [
     'http://user:secretpass@1.1.1.1:1',
     'http://user:secretpass@2.2.2.2:2',
     'http://user:secretpass@3.3.3.3:3',
@@ -346,5 +346,259 @@ describe('regression probes', () => {
       expect(source).not.toMatch(new RegExp(`new ${name}\\(`))
     }
     expect(source).toMatch(/new JustAnimeProvider\(/)
+  })
+})
+
+describe('webshare per-attempt timeout and cooldown', () => {
+  const proxies: string[] = [
+    'http://user:secretpass@1.1.1.1:1',
+    'http://user:secretpass@2.2.2.2:2',
+    'http://user:secretpass@3.3.3.3:3',
+  ]
+
+  /** Entries in `hanging` never answer until the request signal aborts. */
+  const hangingFetch = (hanging: ReadonlySet<string>) => {
+    const used: string[] = []
+    const fetchImpl = (async (_input: unknown, init?: RequestInit) => {
+      const proxy = (init as { proxy?: string }).proxy ?? ''
+      used.push(proxy)
+      if (!hanging.has(proxy)) return new Response('ok')
+      return await new Promise<Response>((_, reject) => {
+        const signal = init?.signal
+        const fail = () =>
+          reject(signal?.reason ?? new DOMException('aborted', 'AbortError'))
+        if (signal?.aborted) fail()
+        signal?.addEventListener('abort', fail)
+      })
+    }) as unknown as typeof fetch
+    return { used, fetchImpl }
+  }
+
+  test('a hanging entry is abandoned after the attempt timeout and rotated', async () => {
+    const { used, fetchImpl } = hangingFetch(new Set([proxies[0] as string]))
+    const f = createWebshareFetch({
+      proxies: () => proxies,
+      fetchImpl,
+      attemptTimeoutMs: 30,
+      random: () => 0,
+    })
+    const started = Date.now()
+    const res = await f('https://example.test/', {
+      signal: AbortSignal.timeout(5_000),
+    })
+    expect(await res.text()).toBe('ok')
+    expect(used).toEqual([proxies[0] as string, proxies[1] as string])
+    expect(Date.now() - started).toBeLessThan(1_000)
+  })
+
+  test('a failed entry cools down: later requests skip it', async () => {
+    const { used, fetchImpl } = hangingFetch(new Set([proxies[0] as string]))
+    const f = createWebshareFetch({
+      proxies: () => proxies,
+      fetchImpl,
+      attemptTimeoutMs: 30,
+      random: () => 0,
+    })
+    await f('https://example.test/')
+    used.length = 0
+    for (let i = 0; i < 4; i++) await f('https://example.test/')
+    expect(used).not.toContain(proxies[0] as string)
+    expect(used).toHaveLength(4)
+  })
+
+  test('cooldown expires', async () => {
+    let now = 0
+    const { used, fetchImpl } = hangingFetch(new Set([proxies[0] as string]))
+    const f = createWebshareFetch({
+      proxies: () => proxies,
+      fetchImpl,
+      attemptTimeoutMs: 30,
+      cooldownMs: 1_000,
+      random: () => 0,
+      now: () => now,
+    })
+    await f('https://example.test/')
+    now = 5_000
+    used.length = 0
+    for (let i = 0; i < 3; i++) await f('https://example.test/')
+    expect(used).toContain(proxies[0] as string)
+  })
+
+  test('requests start from different entries (round-robin)', async () => {
+    const { used, fetchImpl } = hangingFetch(new Set())
+    const f = createWebshareFetch({
+      proxies: () => proxies,
+      fetchImpl,
+      random: () => 0,
+    })
+    for (let i = 0; i < 3; i++) await f('https://example.test/')
+    expect(new Set(used).size).toBe(3)
+  })
+
+  test('all entries cooling still gets attempted (never starved)', async () => {
+    const { used, fetchImpl } = hangingFetch(new Set(proxies))
+    const f = createWebshareFetch({
+      proxies: () => proxies,
+      fetchImpl,
+      attemptTimeoutMs: 20,
+      random: () => 0,
+    })
+    await expect(f('https://example.test/')).rejects.toBeDefined()
+    expect(used).toHaveLength(3)
+    await expect(f('https://example.test/')).rejects.toBeDefined()
+    expect(used).toHaveLength(6)
+  })
+
+  test('the caller abort is not retried and does not cool the entry', async () => {
+    const hanging = new Set([proxies[0] as string])
+    const { used, fetchImpl } = hangingFetch(hanging)
+    const f = createWebshareFetch({
+      proxies: () => proxies,
+      fetchImpl,
+      attemptTimeoutMs: 5_000,
+      random: () => 0,
+    })
+    const controller = new AbortController()
+    setTimeout(() => controller.abort(), 20)
+    await expect(
+      f('https://example.test/', { signal: controller.signal })
+    ).rejects.toBeDefined()
+    expect(used).toEqual([proxies[0] as string])
+    used.length = 0
+    hanging.clear()
+    await f('https://example.test/')
+    expect(used[0]).toBe(proxies[0] as string)
+  })
+
+  test('the attempt timeout does not bound reading the body', async () => {
+    const fetchImpl = (async () => {
+      const body = new ReadableStream({
+        start(controller) {
+          setTimeout(() => {
+            controller.enqueue(new TextEncoder().encode('late body'))
+            controller.close()
+          }, 80)
+        },
+      })
+      return new Response(body)
+    }) as unknown as typeof fetch
+    const f = createWebshareFetch({
+      proxies: () => proxies,
+      fetchImpl,
+      attemptTimeoutMs: 30,
+    })
+    expect(await (await f('https://example.test/')).text()).toBe('late body')
+  })
+
+  test('non-idempotent requests are not retried on timeout', async () => {
+    const { used, fetchImpl } = hangingFetch(new Set(proxies))
+    const f = createWebshareFetch({
+      proxies: () => proxies,
+      fetchImpl,
+      attemptTimeoutMs: 20,
+      random: () => 0,
+    })
+    await expect(
+      f('https://example.test/', { method: 'POST', body: 'a=1' })
+    ).rejects.toBeDefined()
+    expect(used).toHaveLength(1)
+  })
+
+  test('timeouts never leak credentials', async () => {
+    const { fetchImpl } = hangingFetch(new Set(proxies))
+    const f = createWebshareFetch({
+      proxies: () => proxies,
+      fetchImpl,
+      attemptTimeoutMs: 20,
+    })
+    const error = await f('https://example.test/').catch((e: Error) => e)
+    expect(String((error as Error).stack)).not.toContain('secretpass')
+  })
+
+  test('no abort listener accumulates on a long-lived caller signal', async () => {
+    const controller = new AbortController()
+    let added = 0
+    let removed = 0
+    const add = controller.signal.addEventListener.bind(controller.signal)
+    const remove = controller.signal.removeEventListener.bind(controller.signal)
+    controller.signal.addEventListener = ((...args: unknown[]) => {
+      added++
+      return (add as (...a: unknown[]) => void)(...args)
+    }) as typeof controller.signal.addEventListener
+    controller.signal.removeEventListener = ((...args: unknown[]) => {
+      removed++
+      return (remove as (...a: unknown[]) => void)(...args)
+    }) as typeof controller.signal.removeEventListener
+    const { fetchImpl } = hangingFetch(new Set())
+    const f = createWebshareFetch({ proxies: () => proxies, fetchImpl })
+    for (let i = 0; i < 5; i++) {
+      await (
+        await f('https://example.test/', { signal: controller.signal })
+      ).text()
+    }
+    expect(added - removed).toBeLessThanOrEqual(0)
+  })
+
+  test('a blocked response is returned when a later attempt times out', async () => {
+    let call = 0
+    const fetchImpl = (async (_input: unknown, init?: RequestInit) => {
+      call++
+      if (call === 1) return new Response('blocked-body', { status: 403 })
+      return await new Promise<Response>((_, reject) => {
+        init?.signal?.addEventListener('abort', () =>
+          reject(init.signal?.reason)
+        )
+      })
+    }) as unknown as typeof fetch
+    const f = createWebshareFetch({
+      proxies: () => proxies,
+      fetchImpl,
+      attempts: 2,
+      attemptTimeoutMs: 20,
+      random: () => 0,
+    })
+    const res = await f('https://example.test/')
+    expect(res.status).toBe(403)
+    expect(await res.text()).toBe('blocked-body')
+  })
+
+  test('timeouts cool an entry only briefly; blocks and network errors fully', async () => {
+    let now = 0
+    const make = (failure: 'timeout' | 'network') => {
+      const used: string[] = []
+      const fetchImpl = (async (_input: unknown, init?: RequestInit) => {
+        const proxy = (init as { proxy?: string }).proxy ?? ''
+        used.push(proxy)
+        if (proxy !== proxies[0]) return new Response('ok')
+        if (failure === 'network') throw new Error('ECONNRESET')
+        return await new Promise<Response>((_, reject) => {
+          init?.signal?.addEventListener('abort', () =>
+            reject(init.signal?.reason)
+          )
+        })
+      }) as unknown as typeof fetch
+      const f = createWebshareFetch({
+        proxies: () => proxies,
+        fetchImpl,
+        attemptTimeoutMs: 20,
+        cooldownMs: 60_000,
+        timeoutCooldownMs: 1_000,
+        random: () => 0,
+        now: () => now,
+      })
+      return { used, f }
+    }
+    for (const [failure, expectRetried] of [
+      ['timeout', true],
+      ['network', false],
+    ] as const) {
+      now = 0
+      const { used, f } = make(failure)
+      await f('https://example.test/')
+      now = 5_000
+      used.length = 0
+      for (let i = 0; i < 3; i++) await f('https://example.test/')
+      expect(used.includes(proxies[0] as string)).toBe(expectRetried)
+    }
   })
 })

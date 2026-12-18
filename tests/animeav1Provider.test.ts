@@ -45,6 +45,16 @@ const lookup = {
   episodeNumber: 3,
 }
 
+const SAINT_SEIYA_SYNONYMS = [
+  'Saint Seiya: Knights of the Zodiac',
+  '성투사 성시',
+  'Caballeros del Zodiaco',
+  'Knights of the Zodiac',
+  'Knights of the Zodiac - Saint Seiya',
+  'Los Caballeros del Zodíaco',
+  'Zodiac Knights',
+]
+
 describe('AnimeAv1Provider', () => {
   test('search -> slug -> embeds -> sources for SUB and DUB', async () => {
     const { fetchImpl } = createMockFetch(fullRoutes())
@@ -175,5 +185,31 @@ describe('AnimeAv1Provider', () => {
       'k'
     )
     expect(slug).toBe('sousou-no-frieren')
+  })
+})
+
+describe('AnimeAv1Provider synonyms', () => {
+  test('extra synonyms never cancel the title match (Saint Seiya)', async () => {
+    const search = `<html><body>
+<article><a href="/media/saint-seiya"><header><h3>Saint Seiya</h3></header></a></article>
+<article><a href="/media/saint-seiya-knights-of-the-zodiac"><header><h3>Saint Seiya: Knights of the Zodiac</h3></header></a></article>
+<article><a href="/media/saint-seiya-omega"><header><h3>Saint Seiya Omega</h3></header></a></article>
+</body></html>`
+    const routes = {
+      ...fullRoutes(),
+      [`${ORIGIN}/catalogo?search=Saint+Seiya`]: search,
+      [`${ORIGIN}/media/saint-seiya/1`]: fixture('episode-both.html'),
+    }
+    for (const synonyms of [undefined, SAINT_SEIYA_SYNONYMS]) {
+      const { fetchImpl } = createMockFetch(routes)
+      const result = await new AnimeAv1Provider({ fetchImpl }).resolveEpisode({
+        anilistId: 1254,
+        malId: 1254,
+        episodeNumber: 1,
+        title: 'Saint Seiya',
+        ...(synonyms ? { synonyms } : {}),
+      })
+      expect(result.sources.map((s) => s.audio).sort()).toEqual(['dub', 'sub'])
+    }
   })
 })
