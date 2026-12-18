@@ -4,6 +4,35 @@ import {
   MonosChinosProvider,
 } from '../src/libs/video-providers/monoschinos-provider.js'
 
+import { ALLANIME_PRIORITY } from '../src/libs/video-providers/allanime-provider.js'
+import { ANIMEAV1_PRIORITY } from '../src/libs/video-providers/animeav1-provider.js'
+import { ANIMEFENIX_PRIORITY } from '../src/libs/video-providers/animefenix-provider.js'
+import { ANIMEFLV_PRIORITY } from '../src/libs/video-providers/animeflv-provider.js'
+import {
+  ANIMEGRATIS_ES_PRIORITY,
+  ANIMEGRATIS_PRIORITY,
+} from '../src/libs/video-providers/animegratis-provider.js'
+import { ANIMEKAI_PRIORITY } from '../src/libs/video-providers/animekai-provider.js'
+import {
+  ANIMEONLINE_ES_PRIORITY,
+  ANIMEONLINE_PRIORITY,
+} from '../src/libs/video-providers/animeonline-provider.js'
+import { ANIMEPAHE_PRIORITY } from '../src/libs/video-providers/animepahe-provider.js'
+import { ANIYAN_PRIORITY } from '../src/libs/video-providers/aniyan-provider.js'
+import {
+  HENAOJARA_ES_PRIORITY,
+  HENAOJARA_PRIORITY,
+} from '../src/libs/video-providers/henaojara-provider.js'
+import { JKANIME_PRIORITY } from '../src/libs/video-providers/jkanime-provider.js'
+import { JUSTANIME_PRIORITY } from '../src/libs/video-providers/justanime-provider.js'
+import {
+  LATANIME_ES_PRIORITY,
+  LATANIME_PRIORITY,
+} from '../src/libs/video-providers/latanime-provider.js'
+import { NINEANIME_PRIORITY } from '../src/libs/video-providers/nineanime-provider.js'
+import { TATAKAI_PRIORITY } from '../src/libs/video-providers/tatakai-provider.js'
+import { TIOANIME_PRIORITY } from '../src/libs/video-providers/tioanime-provider.js'
+
 const ORIGIN = 'https://monoschinos.st'
 const SEARCH_FRIEREN = `${ORIGIN}/buscar?q=${encodeURIComponent('Sousou no Frieren')}`
 const EPISODE_FRIEREN = `${ORIGIN}/ver/sousou-no-frieren-episodio-3`
@@ -311,5 +340,33 @@ describe('MonosChinosProvider', () => {
       lookup
     )
     expect(result).toEqual({ sources: [], subtitles: [] })
+  })
+
+  test('ranks ahead of every other video provider', () => {
+    const others = [
+      ALLANIME_PRIORITY,
+      ANIMEAV1_PRIORITY,
+      ANIMEFENIX_PRIORITY,
+      ANIMEFLV_PRIORITY,
+      ANIMEGRATIS_PRIORITY,
+      ANIMEGRATIS_ES_PRIORITY,
+      ANIMEKAI_PRIORITY,
+      ANIMEONLINE_PRIORITY,
+      ANIMEONLINE_ES_PRIORITY,
+      ANIMEPAHE_PRIORITY,
+      ANIYAN_PRIORITY,
+      HENAOJARA_PRIORITY,
+      HENAOJARA_ES_PRIORITY,
+      JKANIME_PRIORITY,
+      JUSTANIME_PRIORITY,
+      LATANIME_PRIORITY,
+      LATANIME_ES_PRIORITY,
+      NINEANIME_PRIORITY,
+      TATAKAI_PRIORITY,
+      TIOANIME_PRIORITY,
+    ]
+    for (const priority of others) {
+      expect(MONOSCHINOS_PRIORITY).toBeLessThan(priority)
+    }
   })
 })

@@ -20,12 +20,13 @@ lists their ids. Offline tests live in `tests/<name>Provider.test.ts`
 | `HenaojaraEsProvider` | `henaojara-es` | 27 | `ww1.henaojara.net` | `dub` (CAST) | Disabled in `server.ts` (0/15 audit hits; code kept) |
 | `AnimeGratisProvider` | `animegratis` | 28 | `animegratis.net` | `sub` (SUB ES), `dub` (LAT) | Active |
 | `AnimeGratisEsProvider` | `animegratis-es` | 29 | `animegratis.net` | `dub` (CAST) | Active |
-| `MonosChinosProvider` | `monoschinos` | 31 | `monoschinos.st` | `sub` (SUB ES) | Active |
+| `MonosChinosProvider` | `monoschinos` | 14 | `monoschinos.st` | `sub` (SUB ES) | Active |
 | `AnimeOnlineProvider` | `animeonline` | 32 | `ww3.animeonline.ninja` | `sub` (SUB ES), `dub` (LAT) | Disabled in `server.ts` (blocked on live probe: `animeonline.ninja` NXDOMAIN, `veranime.ninja` CF 403; code kept) |
 | `AnimeOnlineEsProvider` | `animeonline-es` | 33 | `ww3.animeonline.ninja` | `dub` (CAST) | Disabled in `server.ts` (blocked on live probe: `animeonline.ninja` NXDOMAIN, `veranime.ninja` CF 403; code kept) |
 
-Lower priority number wins. Most sit after Tatakai (5) and before JKAnime (30),
-with MonosChinos (31) and AnimeOnline (32–33) right after JKAnime.
+Lower priority number wins. MonosChinos (14) ranks ahead of every other video
+provider (better video quality and hardsubs). Most others sit after Tatakai (5)
+and before JKAnime (30), with AnimeOnline (32–33) right after JKAnime.
 Registration order in `server.ts` does not decide anything; priority does.
 Origins can be overridden through each constructor's `origin` option.
 

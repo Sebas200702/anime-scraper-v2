@@ -14,7 +14,8 @@ import type {
 
 const DEFAULT_MONOSCHINOS_ORIGIN = 'https://monoschinos.st'
 const DEFAULT_TIMEOUT_MS = 8_000
-export const MONOSCHINOS_PRIORITY = 31
+/** Ranks ahead of every video provider: better video quality and hardsubs. */
+export const MONOSCHINOS_PRIORITY = 14
 const MAX_FALLBACK_SYNONYM_QUERIES = 2
 const BROWSER_USER_AGENT =
   'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/131.0.0.0 Safari/537.36'
