@@ -1,5 +1,5 @@
 import { orderEmbeds, resolveEmbed } from './embed-resolvers.js'
-import { createProviderFetch } from './provider-proxy.js'
+import { createRoutedFetch } from './provider-routes.js'
 import {
   type SpanishDubLanguage,
   spanishSourceLanguages,
@@ -140,7 +140,7 @@ abstract class LatanimeBase implements VideoSourceProvider {
       /\/+$/,
       ''
     )
-    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
+    this.fetchImpl = options.fetchImpl ?? createRoutedFetch(config.id)
     this.embedFetchImpl =
       options.embedFetchImpl ?? options.fetchImpl ?? globalThis.fetch
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS

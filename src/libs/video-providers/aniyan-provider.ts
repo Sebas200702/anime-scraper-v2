@@ -1,5 +1,5 @@
 import { decryptMegaPlayEnc } from './nineanime-provider.js'
-import { createProviderFetch } from './provider-proxy.js'
+import { createRoutedFetch } from './provider-routes.js'
 import { type SlugCandidate, pickSeries } from './spanish-slug-match.js'
 import type {
   NormalizedSubtitleTrack,
@@ -297,7 +297,7 @@ export class AniyanProvider implements VideoSourceProvider {
     this.megaplayOrigin = (
       options.megaplayOrigin ?? DEFAULT_MEGAPLAY_ORIGIN
     ).replace(/\/+$/, '')
-    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
+    this.fetchImpl = options.fetchImpl ?? createRoutedFetch('aniyan')
     this.embedFetchImpl =
       options.embedFetchImpl ?? options.fetchImpl ?? globalThis.fetch
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS

@@ -6,9 +6,9 @@ export const SERIES_PATH = /^\/manga\/[a-z0-9-]+\.\d+$/
 export const CHAPTER_PATH = /^\/manga\/[a-z0-9-]+\.\d+\/c[0-9a-z.-]+$/
 
 const HIT =
-  /<h3 class="title"><a href="https:\/\/mangakatana\.com(\/manga\/[^"]+)">([^<]*)<\/a>/g
+  /<h3 class="title">\s*<a\b[^>]*\bhref="https:\/\/mangakatana\.com(\/manga\/[^"]+)"[^>]*>([^<]*)<\/a>/g
 const CHAPTER =
-  /<div class="chapter"><a href="https:\/\/mangakatana\.com(\/manga\/[^"]+\/c[^"]+)">([^<]*)<\/a>/g
+  /<div class="chapter">\s*<a\b[^>]*\bhref="https:\/\/mangakatana\.com(\/manga\/[^"]+\/c[^"]+)"[^>]*>([^<]*)<\/a>/g
 const IMAGE_ARRAY = /var thzq=\[([^\]]*)\]/
 const LABEL_PREFIX = /^chapter\s*[\d.]+\s*[:\-–]?\s*/i
 

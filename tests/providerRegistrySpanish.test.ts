@@ -22,13 +22,16 @@ const SPANISH_CLASSES = [
   'TioAnimeProvider',
   'LatanimeProvider',
   'LatanimeEsProvider',
-  'HenaojaraSubLatProvider',
   'AnimeGratisProvider',
   'AnimeGratisEsProvider',
 ] as const
 
-// Disabled on /v1/resolve: 0/15 lookups in the playback audit (code kept).
-const DISABLED_CLASSES = ['HenaojaraEsProvider'] as const
+// Disabled on /v1/resolve (code kept): Es had 0/15 lookups in the playback
+// audit; SubLat origin returns 520 on every route.
+const DISABLED_CLASSES = [
+  'HenaojaraEsProvider',
+  'HenaojaraSubLatProvider',
+] as const
 
 const SPANISH_IDS = [
   'animeav1',

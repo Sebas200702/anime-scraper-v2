@@ -1,4 +1,4 @@
-import { createProviderFetch } from './provider-proxy.js'
+import { createRoutedFetch } from './provider-routes.js'
 import { normalizeTitle } from './spanish-slug-match.js'
 import type {
   VideoProviderLookup,
@@ -117,7 +117,7 @@ export class JkAnimeProvider implements VideoSourceProvider {
 
   constructor(options: JkAnimeProviderOptions = {}) {
     this.origin = (options.origin ?? DEFAULT_JKANIME_ORIGIN).replace(/\/+$/, '')
-    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
+    this.fetchImpl = options.fetchImpl ?? createRoutedFetch('jkanime')
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   }
 

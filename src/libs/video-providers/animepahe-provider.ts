@@ -1,4 +1,4 @@
-import { createProviderFetch } from './provider-proxy.js'
+import { createRoutedFetch } from './provider-routes.js'
 import {
   type SlugCandidate,
   decodeHtmlEntities,
@@ -268,7 +268,7 @@ export class AnimePaheProvider implements VideoSourceProvider {
       /\/+$/,
       ''
     )
-    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
+    this.fetchImpl = options.fetchImpl ?? createRoutedFetch('animepahe')
     this.embedFetchImpl =
       options.embedFetchImpl ?? options.fetchImpl ?? globalThis.fetch
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS

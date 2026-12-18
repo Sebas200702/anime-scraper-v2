@@ -1,4 +1,4 @@
-import { createProviderFetch } from './provider-proxy.js'
+import { createRoutedFetch } from './provider-routes.js'
 import { type SlugCandidate, pickSeries } from './spanish-slug-match.js'
 import type {
   NormalizedVideoSource,
@@ -272,7 +272,7 @@ export class AllAnimeProvider implements VideoSourceProvider {
       /\/+$/,
       ''
     )
-    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
+    this.fetchImpl = options.fetchImpl ?? createRoutedFetch('allanime')
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   }
 

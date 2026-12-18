@@ -218,6 +218,21 @@ variables, con `NODE_ENV=production` (la imagen Docker) los proveedores quedan
 bloqueados; solo en desarrollo local salen directo. Los scripts por `docker exec`
 que usan proveedores (`miruroSeed`, `miruroCanary`) salen por el mismo túnel.
 
+**Ruta de salida por proveedor.** Cada proveedor de video sale por una de tres
+rutas: `warp` (por defecto, el comportamiento de arriba, sin salida directa),
+`direct` (IP real del VPS, solo para los proveedores mapeados) o `webshare`
+(proxies residenciales rotativos de `EGRESS_FALLBACK_PROXIES` o, si no está,
+de `proxies.json`; ante 403/407/429, página de desafío de Cloudflare o error de
+red reintenta con otro proxy, hasta 3 intentos; sin lista falla cerrado, nunca
+sale directo). Mapa inicial: `webshare` para `jkanime`, `animegratis` y
+`animegratis-es`; `direct` para `latanime` y `latanime-es`; el resto `warp`.
+Se cambia sin reconstruir con `PROVIDER_EGRESS_ROUTES`, por ejemplo
+`PROVIDER_EGRESS_ROUTES="latanime=warp,tioanime=webshare"` (`id=ruta` separados
+por coma o espacio; un valor desconocido se ignora con un aviso). La ruta solo aplica a las peticiones al sitio del propio proveedor: las de los
+hosts de embed (`resolveEmbed`, vía `embedFetchImpl`) salen directas desde la IP
+del servidor para todos los proveedores, como antes. `tatakai` solo se registra
+si `TOKO_API_URL` está definida.
+
 ## Fuentes de video en español
 
 AnimeAV1, TioAnime, Latanime, Henaojara y AnimeGratis (sub, latino y

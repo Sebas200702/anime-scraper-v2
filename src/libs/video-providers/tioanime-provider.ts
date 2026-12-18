@@ -1,5 +1,5 @@
 import { orderEmbeds, resolveEmbed } from './embed-resolvers.js'
-import { createProviderFetch } from './provider-proxy.js'
+import { createRoutedFetch } from './provider-routes.js'
 import { spanishSourceLanguages } from './source-languages.js'
 import {
   type SlugCandidate,
@@ -72,7 +72,7 @@ export class TioAnimeProvider implements VideoSourceProvider {
       /\/+$/,
       ''
     )
-    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
+    this.fetchImpl = options.fetchImpl ?? createRoutedFetch('tioanime')
     this.embedFetchImpl =
       options.embedFetchImpl ?? options.fetchImpl ?? globalThis.fetch
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
