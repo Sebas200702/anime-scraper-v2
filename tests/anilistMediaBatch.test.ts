@@ -28,7 +28,10 @@ const reason = (value: unknown) => (value as SkippedTaskError).reason
 
 let gate: ReturnType<typeof spyOn>
 beforeAll(startAnilist)
-afterAll(stopAnilist)
+afterAll(() => {
+  gate?.mockRestore()
+  stopAnilist()
+})
 beforeEach(() => {
   resetScript()
   gate?.mockRestore()
@@ -36,6 +39,7 @@ beforeEach(() => {
     waitedMs: 0,
     sleptMs: 0,
   }))
+  gate.mockClear()
 })
 
 describe('fetchAnilistMediaBatch', () => {
