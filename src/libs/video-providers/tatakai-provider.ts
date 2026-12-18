@@ -29,7 +29,7 @@
  * @see src/libs/video-providers/types.ts
  */
 import { canonicalizeLanguage } from '../languages/canonical.js'
-import { createProviderFetch } from './provider-proxy.js'
+import { createRoutedFetch } from './provider-routes.js'
 import type {
   NormalizedSubtitleTrack,
   NormalizedVideoSource,
@@ -337,6 +337,14 @@ const buildProviderResult = (
   return { sources, subtitles }
 }
 
+/**
+ * Toko is a self-hosted sidecar: register Tatakai only when `TOKO_API_URL` is
+ * set explicitly (the config default points at a sidecar that may not exist).
+ */
+export const isTokoConfigured = (
+  env: Record<string, string | undefined> = process.env
+): boolean => Boolean(env.TOKO_API_URL?.trim())
+
 export class TatakaiProvider implements VideoSourceProvider {
   readonly id = 'tatakai' as const
 
@@ -349,7 +357,7 @@ export class TatakaiProvider implements VideoSourceProvider {
 
   constructor(options: TatakaiProviderOptions = {}) {
     this.origin = (options.origin ?? DEFAULT_TOKO_ORIGIN).replace(/\/+$/, '')
-    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
+    this.fetchImpl = options.fetchImpl ?? createRoutedFetch('tatakai')
     this.timeoutMs =
       typeof options.timeoutMs === 'number' &&
       Number.isFinite(options.timeoutMs) &&

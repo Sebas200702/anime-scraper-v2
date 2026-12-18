@@ -83,6 +83,22 @@ directly (bypassing `PROVIDER_PROXY_URL`) so egress IP matches `anidev-v2`
 `Origin`, `User-Agent`) are persisted, together with the raw media URL; never a
 site-proxy URL.
 
+## Egress routes
+
+Each provider id resolves to one route (`src/libs/video-providers/provider-routes.ts`):
+`warp` (default, fail-closed via `PROVIDER_PROXY_URL`/WARP), `direct` (VPS IP,
+only when explicitly mapped) or `webshare` (rotating proxies from
+`EGRESS_FALLBACK_PROXIES` or `proxies.json`; retries up to 3 different entries
+on 403/407/429, Cloudflare challenge markers or network errors; no list means
+no request is sent). Defaults: `webshare` for `jkanime`, `animegratis`,
+`animegratis-es`; `direct` for `latanime`, `latanime-es`; everything else
+`warp`. Override without a rebuild:
+`PROVIDER_EGRESS_ROUTES="latanime=warp,jkanime=webshare"` (unknown routes are
+ignored with a warning). Routes apply only to a provider's own site requests;
+embed-host requests (`resolveEmbed` via `embedFetchImpl`) go direct from the
+server IP for every provider, as before. Only GET/HEAD requests without a body
+are retried on another proxy.
+
 ## Known limits
 
 - Other embed hosts (Streamwish, Filemoon, Mega, ...) are not supported; the

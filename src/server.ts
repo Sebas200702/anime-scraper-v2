@@ -36,17 +36,12 @@ import { MusicLyricsResolver } from './libs/music-providers/lyrics-resolver.js'
 import { NeteaseLyricsProvider } from './libs/music-providers/netease-lyrics-provider.js'
 import { MusicPreviewResolver } from './libs/music-providers/preview-resolver.js'
 import { MusicProviderRegistry } from './libs/music-providers/registry.js'
-import { UtaNetLyricsProvider } from './libs/music-providers/utanet-lyrics-provider.js'
-import { AllAnimeProvider } from './libs/video-providers/allanime-provider.js'
 import { AnimeAv1Provider } from './libs/video-providers/animeav1-provider.js'
-import { AnimeFenixProvider } from './libs/video-providers/animefenix-provider.js'
-import { AnimeFlvProvider } from './libs/video-providers/animeflv-provider.js'
 import {
   AnimeGratisEsProvider,
   AnimeGratisProvider,
 } from './libs/video-providers/animegratis-provider.js'
 import { AniyanProvider } from './libs/video-providers/aniyan-provider.js'
-import { HenaojaraSubLatProvider } from './libs/video-providers/henaojara-provider.js'
 import { JkAnimeProvider } from './libs/video-providers/jkanime-provider.js'
 import { JustAnimeProvider } from './libs/video-providers/justanime-provider.js'
 import {
@@ -58,7 +53,10 @@ import { MonosChinosProvider } from './libs/video-providers/monoschinos-provider
 import { NineAnimeProvider } from './libs/video-providers/nineanime-provider.js'
 import { OpenSubtitlesProvider } from './libs/video-providers/opensubtitles-provider.js'
 import { ProviderRegistry } from './libs/video-providers/registry.js'
-import { TatakaiProvider } from './libs/video-providers/tatakai-provider.js'
+import {
+  TatakaiProvider,
+  isTokoConfigured,
+} from './libs/video-providers/tatakai-provider.js'
 import { TioAnimeProvider } from './libs/video-providers/tioanime-provider.js'
 import { taskRepository } from './repositories/tasks.js'
 import { createProviderServerHandler } from './server/providerServer.js'
@@ -201,23 +199,28 @@ const providerRegistry = new ProviderRegistry(
       miruroOrigin: CONFIG.MIRURO_ORIGINS[0],
     }),
     new JkAnimeProvider(),
-    new TatakaiProvider({
-      origin: CONFIG.TOKO_API_URL,
-      timeoutMs: CONFIG.TOKO_TIMEOUT_MS,
-    }),
-    new AllAnimeProvider(),
+    // TatakaiProvider is registered only when TOKO_API_URL is set (no Toko sidecar by default).
+    ...(isTokoConfigured()
+      ? [
+          new TatakaiProvider({
+            origin: CONFIG.TOKO_API_URL,
+            timeoutMs: CONFIG.TOKO_TIMEOUT_MS,
+          }),
+        ]
+      : []),
+    // AllAnimeProvider disabled: api.allanime.day CF managed challenge on every route. Code kept.
     // AnimePaheProvider disabled: .si TLS error, .org CF 403, .ru -> NXDOMAIN .su. Code kept.
     // AnimeKaiProvider disabled: permanently shut down; animekai.to parked. Code kept.
     new NineAnimeProvider(),
     new AniyanProvider(),
     new JustAnimeProvider(),
     new AnimeAv1Provider(),
-    new AnimeFlvProvider(),
+    // AnimeFlvProvider disabled: origin 522 on every route. Code kept.
     new TioAnimeProvider(),
-    new AnimeFenixProvider(),
+    // AnimeFenixProvider disabled: search takes ~40s and the origin flaps. Code kept.
     new LatanimeProvider(),
     new LatanimeEsProvider(),
-    new HenaojaraSubLatProvider(),
+    // HenaojaraSubLatProvider disabled: origin 520 on every route. Code kept.
     // HenaojaraEsProvider is disabled: 0/15 lookups returned results in the
     // playback audit (app docs/reports/playback-sources-audit.md). Code kept.
     new AnimeGratisProvider(),
@@ -243,7 +246,9 @@ const previewResolver = new MusicPreviewResolver(
 // NetEase and LRCLIB race in parallel; Uta-Net plain text only as fallback.
 const lyricsResolver = new MusicLyricsResolver(
   [new NeteaseLyricsProvider(), new LrclibLyricsProvider()],
-  [new UtaNetLyricsProvider()],
+  [
+    // UtaNetLyricsProvider disabled: CF challenge on every route. Code kept.
+  ],
   musicStore
 )
 

@@ -1,4 +1,4 @@
-import { createProviderFetch } from './provider-proxy.js'
+import { createRoutedFetch } from './provider-routes.js'
 import {
   type SlugCandidate,
   decodeHtmlEntities,
@@ -420,7 +420,7 @@ export class NineAnimeProvider implements VideoSourceProvider {
     this.megaplayOrigin = (
       options.megaplayOrigin ?? DEFAULT_MEGAPLAY_ORIGIN
     ).replace(/\/+$/, '')
-    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
+    this.fetchImpl = options.fetchImpl ?? createRoutedFetch('nineanime')
     this.embedFetchImpl =
       options.embedFetchImpl ?? options.fetchImpl ?? globalThis.fetch
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
