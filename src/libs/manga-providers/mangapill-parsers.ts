@@ -6,8 +6,8 @@ export const SERIES_PATH = /^\/manga\/\d+\/[a-z0-9-]+$/
 export const CHAPTER_PATH = /^\/chapters\/[0-9-]+\/[a-z0-9.-]+$/
 
 const HIT =
-  /<a href="(\/manga\/\d+\/[^"]+)" class="mb-2">\s*<div[^>]*>([^<]*)<\/div>/g
-const CHAPTER = /<a href="(\/chapters\/[^"]+)"[^>]*>/g
+  /<a\b(?=[^>]*\bclass="mb-2")[^>]*\bhref="(\/manga\/\d+\/[^"]+)"[^>]*>\s*<div[^>]*>([^<]*)<\/div>/g
+const CHAPTER = /<a\b[^>]*\bhref="(\/chapters\/[^"]+)"[^>]*>/g
 const SLUG_NUMBER = /-chapter-(\d+(?:\.\d+)?)$/
 const IMAGE = /<img class="js-page" data-src="(https:\/\/[^"]+)"/g
 
