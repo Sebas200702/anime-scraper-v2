@@ -74,6 +74,9 @@ const BLOCK_MARKERS = [
   'vpn o warp detectada',
 ]
 const DEFAULT_ATTEMPTS = 3
+const DEFAULT_ATTEMPT_TIMEOUT_MS = 4_000
+const DEFAULT_COOLDOWN_MS = 60_000
+const DEFAULT_TIMEOUT_COOLDOWN_MS = 5_000
 const SCAN_LIMIT_BYTES = 64 * 1024
 
 const warned = new Set<string>()
@@ -150,22 +153,62 @@ export interface WebshareFetchOptions {
   readonly attempts?: number
   readonly fetchImpl?: typeof fetch
   readonly label?: string
+  /** Per-attempt budget until response headers; well under provider deadlines. */
+  readonly attemptTimeoutMs?: number
+  /** How long an entry that blocked or failed on the network is skipped. */
+  readonly cooldownMs?: number
+  /** Shorter skip for an entry that only exceeded the attempt timeout. */
+  readonly timeoutCooldownMs?: number
+  /** Test seams. */
+  readonly now?: () => number
+  readonly random?: () => number
 }
 
 /**
  * `fetch` through the proxy list. A blocked response (403/407/429 or a
- * challenge page) or a network error moves on to the next entry, up to
- * `attempts` distinct entries; the last blocked response is returned if all
- * fail. With no list it throws instead of going out directly. Only GET/HEAD
- * requests without a body are retried; anything else gets a single attempt.
+ * challenge page), a network error or an attempt that exceeds
+ * `attemptTimeoutMs` moves on to the next entry, up to `attempts` distinct
+ * entries, and puts the failing entry on a cooldown so later requests skip it
+ * (cooling entries are still used when nothing else is left). The last blocked
+ * response is returned if all fail. Requests start at a random entry and then
+ * advance round-robin. The caller's own abort is never retried. With no list
+ * it throws instead of going out directly. Only GET/HEAD requests without a
+ * body are retried; anything else gets a single attempt.
  */
 export const createWebshareFetch = ({
   proxies,
   attempts = DEFAULT_ATTEMPTS,
   fetchImpl,
   label = 'webshare',
+  attemptTimeoutMs = DEFAULT_ATTEMPT_TIMEOUT_MS,
+  cooldownMs = DEFAULT_COOLDOWN_MS,
+  timeoutCooldownMs = DEFAULT_TIMEOUT_COOLDOWN_MS,
+  now = Date.now,
+  random = Math.random,
 }: WebshareFetchOptions): typeof fetch => {
-  let cursor = Math.floor(Math.random() * 1_000)
+  let cursor: number | undefined
+  const coolingUntil = new Map<string, number>()
+  const cool = (proxy: string, ms: number): void => {
+    coolingUntil.set(proxy, now() + ms)
+  }
+  /** Up to `count` distinct indexes from `start`: ready entries first. */
+  const choose = (
+    list: readonly string[],
+    start: number,
+    count: number
+  ): number[] => {
+    const ready: number[] = []
+    const cooling: number[] = []
+    const current = now()
+    for (let offset = 0; offset < list.length; offset++) {
+      const index = (start + offset) % list.length
+      const until = coolingUntil.get(list[index] as string)
+      if (until !== undefined && until > current) cooling.push(index)
+      else ready.push(index)
+    }
+    return [...ready, ...cooling].slice(0, count)
+  }
+
   return (async (input, init) => {
     const list = proxies()
     if (list.length === 0) {
@@ -181,29 +224,63 @@ export const createWebshareFetch = ({
     const tries = isReplayable(input, init)
       ? Math.min(attempts, list.length)
       : 1
+    const start = (cursor ?? Math.floor(random() * list.length)) % list.length
+    const callerSignal = init?.signal ?? undefined
     let lastResponse: Response | undefined
     let lastError: unknown
-    for (let i = 0; i < tries; i++) {
-      const proxy = list[(cursor + i) % list.length] as string
+    let lastIndex = start
+    for (const index of choose(list, start, tries)) {
+      lastIndex = index
+      const proxy = list[index] as string
+      const attempt = new AbortController()
+      let timedOut = false
+      // `any` holds no strong listener on the caller's (possibly long-lived)
+      // signal; the attempt timer is cleared once headers arrive, so only the
+      // caller can abort a body that is still streaming.
+      const signal = callerSignal
+        ? AbortSignal.any([callerSignal, attempt.signal])
+        : attempt.signal
+      const timer = setTimeout(() => {
+        timedOut = true
+        attempt.abort(
+          new DOMException(
+            `${label}: attempt exceeded ${attemptTimeoutMs}ms`,
+            'TimeoutError'
+          )
+        )
+      }, attemptTimeoutMs)
       try {
         const response = await send(input, {
           ...init,
+          signal,
           proxy,
         } as unknown as RequestInit)
-        if (!(await isBlocked(response))) {
-          cursor = (cursor + i) % list.length
+        const blocked = await isBlocked(response)
+        if (timedOut) {
+          await response.body?.cancel().catch(() => {})
+          throw attempt.signal.reason
+        }
+        clearTimeout(timer)
+        if (!blocked) {
+          cursor = (index + 1) % list.length
           await lastResponse?.body?.cancel().catch(() => {})
           return response
         }
+        cool(proxy, cooldownMs)
         await lastResponse?.body?.cancel().catch(() => {})
         lastResponse = response
         lastError = undefined
       } catch (error) {
-        if (isAbort(error) || init?.signal?.aborted) throw error
+        clearTimeout(timer)
+        if (callerSignal?.aborted || (!timedOut && isAbort(error))) {
+          await lastResponse?.body?.cancel().catch(() => {})
+          throw error
+        }
+        cool(proxy, timedOut ? timeoutCooldownMs : cooldownMs)
         lastError = error
       }
     }
-    cursor = (cursor + tries) % list.length
+    cursor = (lastIndex + 1) % list.length
     if (lastResponse) return lastResponse
     throw lastError
   }) as typeof fetch

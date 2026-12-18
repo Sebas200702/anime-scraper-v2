@@ -134,10 +134,8 @@ const buildKey = (raw: string): TitleKey => {
   }
 }
 
-const lookupTitles = (lookup: SlugLookup): string[] =>
-  [lookup.title, ...(lookup.synonyms ?? [])]
-    .map((value) => value?.trim() ?? '')
-    .filter((value) => value.length > 0)
+const cleanTitles = (values: readonly (string | undefined)[]): string[] =>
+  values.map((value) => value?.trim() ?? '').filter((value) => value.length > 0)
 
 const isCompatible = (candidate: TitleKey, lookups: readonly TitleKey[]) =>
   lookups.some(
@@ -151,7 +149,15 @@ const resolveHits = (
   year: number | null | undefined
 ): string | null => {
   const slugs = new Set(hits.map((hit) => hit.slug))
-  if (slugs.size === 1) return hits[0]?.slug ?? null
+  if (slugs.size === 1) {
+    const yearClash =
+      year != null &&
+      hits.every(
+        (hit) =>
+          hit.year != null && Math.abs(hit.year - year) > MAX_YEAR_DIFFERENCE
+      )
+    return yearClash ? null : (hits[0]?.slug ?? null)
+  }
   if (slugs.size === 0 || year == null) return null
   const byYear = new Set(
     hits
@@ -164,43 +170,67 @@ const resolveHits = (
   return byYear.size === 1 ? ([...byYear][0] ?? null) : null
 }
 
+type MatchStage = 'exact' | 'words'
+
+/**
+ * One matching stage against one tier of lookup keys. `decided` is false when
+ * the stage found nothing usable (no hit, or a lone hit whose year clashes),
+ * so the next stage is consulted; an ambiguous set of hits is decided (null).
+ */
+const pickStage = (
+  candidates: readonly SlugCandidate[],
+  keys: readonly TitleKey[],
+  stage: MatchStage,
+  year: number | null | undefined
+): { readonly decided: boolean; readonly slug: string | null } => {
+  const none = { decided: false, slug: null }
+  if (keys.length === 0) return none
+  const hits = candidates
+    .map((candidate) => ({ candidate, key: buildKey(candidate.title) }))
+    .filter(({ key }) => key.exact.length > 0 && isCompatible(key, keys))
+    .filter(({ key }) =>
+      keys.some((lookupKey) =>
+        stage === 'exact'
+          ? lookupKey.exact === key.exact
+          : lookupKey.words.length > 0 &&
+            lookupKey.words === key.words &&
+            lookupKey.season === key.season
+      )
+    )
+    .map(({ candidate }) => candidate)
+  if (hits.length === 0) return none
+  const slug = resolveHits(hits, year)
+  if (slug !== null) return { decided: true, slug }
+  return new Set(hits.map((hit) => hit.slug)).size > 1
+    ? { decided: true, slug: null }
+    : none
+}
+
 /**
  * Picks the candidate that is the looked-up series, or `null`.
  *
- * Exact normalized title or synonym first, then the word-set match (word order
- * and accents ignored). Both stages enforce the season and special guards.
+ * Stages, in order: title exact, synonym exact, title word-set, synonym
+ * word-set (word order and accents ignored). A stage that finds nothing, or
+ * only a lone candidate whose year clashes with the lookup's, falls through to
+ * the next; an ambiguous stage answers `null`. Extra synonyms can therefore
+ * add matches but never cancel an exact title match. All stages enforce the
+ * season and special guards.
  */
 export const pickSeries = (
   candidates: readonly SlugCandidate[],
   lookup: SlugLookup
 ): string | null => {
-  const lookups = lookupTitles(lookup).map(buildKey)
-  if (lookups.length === 0) return null
-
-  const keyed = candidates
-    .map((candidate) => ({ candidate, key: buildKey(candidate.title) }))
-    .filter(({ key }) => key.exact.length > 0 && isCompatible(key, lookups))
-
-  const exactHits = keyed.filter(({ key }) =>
-    lookups.some((lookupKey) => lookupKey.exact === key.exact)
-  )
-  if (exactHits.length > 0) {
-    return resolveHits(
-      exactHits.map(({ candidate }) => candidate),
-      lookup.year
-    )
+  const titleKeys = cleanTitles([lookup.title]).map(buildKey)
+  const synonymKeys = cleanTitles(lookup.synonyms ?? []).map(buildKey)
+  const stages: ReadonlyArray<[readonly TitleKey[], MatchStage]> = [
+    [titleKeys, 'exact'],
+    [synonymKeys, 'exact'],
+    [titleKeys, 'words'],
+    [synonymKeys, 'words'],
+  ]
+  for (const [keys, stage] of stages) {
+    const result = pickStage(candidates, keys, stage, lookup.year)
+    if (result.decided) return result.slug
   }
-
-  const wordHits = keyed.filter(({ key }) =>
-    lookups.some(
-      (lookupKey) =>
-        lookupKey.words.length > 0 &&
-        lookupKey.words === key.words &&
-        lookupKey.season === key.season
-    )
-  )
-  return resolveHits(
-    wordHits.map(({ candidate }) => candidate),
-    lookup.year
-  )
+  return null
 }
