@@ -1,9 +1,13 @@
 import { describe, expect, test } from 'bun:test'
 import {
+  dropExtraEpisodes,
   parentSeasonListReason,
   processAnimeEpisodes,
 } from '../src/processors/animeEpisodes.js'
-import type { ScrapingTask } from '../src/types/index.js'
+import type {
+  EpisodeProcessorResult,
+  ScrapingTask,
+} from '../src/types/index.js'
 import parentList from './fixtures/kitsu-episodes-guard/parent-season-list.json' with {
   type: 'json',
 }
@@ -79,5 +83,71 @@ describe('parentSeasonListReason', () => {
         airedTo: null,
       })
     ).toBeUndefined()
+  })
+})
+
+const ep = (number: number, title = '', aired?: string) => ({
+  animeId: 1,
+  number,
+  title,
+  synopsis: '',
+  duration: '24 min',
+  aired,
+})
+const list = (
+  episodes: ReturnType<typeof ep>[],
+  thumbs: number[] = []
+): EpisodeProcessorResult => ({
+  episodes,
+  episodeMedia: thumbs.map((number) => ({ animeId: 1, number, src: 'x.jpg' })),
+})
+const numbers = (r: EpisodeProcessorResult) => r.episodes.map((e) => e.number)
+
+describe('dropExtraEpisodes', () => {
+  test('drops placeholders above the announced total', () => {
+    const result = list(
+      [
+        ep(1, 'Start', '2024-01-01'),
+        ep(2),
+        ep(3),
+        ep(4, '  '),
+        ep(5, 'Episode 5'),
+        ep(6, 'EPISODE 006'),
+      ],
+      [1]
+    )
+    const out = dropExtraEpisodes(result, 2)
+    expect(numbers(out)).toEqual([1, 2])
+    expect(out.episodeMedia).toEqual(result.episodeMedia)
+  })
+
+  test('keeps an episode above the total with a real title', () => {
+    expect(numbers(dropExtraEpisodes(list([ep(3, 'OVA')]), 2))).toEqual([3])
+    expect(
+      numbers(dropExtraEpisodes(list([ep(3, 'Episode 3: End')]), 2))
+    ).toEqual([3])
+  })
+
+  test('keeps an episode above the total with a thumbnail', () => {
+    expect(numbers(dropExtraEpisodes(list([ep(3), ep(4)], [3]), 2))).toEqual([
+      3,
+    ])
+  })
+
+  test('a dated episode above the total means the total is stale', () => {
+    const result = list([ep(1), ep(3, '', '2024-01-15'), ep(4)])
+    expect(dropExtraEpisodes(result, 2)).toEqual(result)
+  })
+
+  test('without a total nothing is dropped', () => {
+    const result = list([ep(1), ep(2)])
+    expect(dropExtraEpisodes(result, null)).toEqual(result)
+    expect(dropExtraEpisodes(result, undefined)).toEqual(result)
+    expect(dropExtraEpisodes(result, 0)).toEqual(result)
+  })
+
+  test('a normal list is returned unchanged', () => {
+    const result = list([ep(1), ep(2, 'Episode 2')], [1])
+    expect(dropExtraEpisodes(result, 2)).toEqual(result)
   })
 })
