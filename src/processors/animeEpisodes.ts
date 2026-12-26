@@ -78,3 +78,31 @@ export const parentSeasonListReason = (
   if (outside * 2 <= dated.length) return undefined
   return `kitsu:parent_season_list (${outside}/${dated.length} dated episodes outside the aired range ±${EPISODE_RANGE_MARGIN_DAYS}d)`
 }
+
+/** Título por defecto de Kitsu para un episodio sin datos (`Episode 13`). */
+const DEFAULT_TITLE = /^episode\s+0*(\d+)$/i
+
+/**
+ * Kitsu inventa episodios por encima del total anunciado del anime: sin fecha,
+ * sin título real y sin miniatura. Devuelve el resultado sin ellos. Si algún
+ * episodio sobre el total tiene fecha, el total está desactualizado (One Piece)
+ * y no se descarta nada; tampoco sin total (`null` o 0).
+ */
+export const dropExtraEpisodes = (
+  result: EpisodeProcessorResult,
+  total: number | null | undefined
+): EpisodeProcessorResult => {
+  if (!total || total <= 0) return result
+  if (result.episodes.some((e) => e.number > total && e.aired)) return result
+
+  const withThumbnail = new Set(result.episodeMedia?.map((m) => m.number))
+  const isExtra = ({
+    number,
+    title,
+  }: EpisodeProcessorResult['episodes'][0]) => {
+    if (number <= total || withThumbnail.has(number)) return false
+    const name = title?.trim() ?? ''
+    return name === '' || Number(DEFAULT_TITLE.exec(name)?.[1]) === number
+  }
+  return { ...result, episodes: result.episodes.filter((e) => !isExtra(e)) }
+}
