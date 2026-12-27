@@ -1,0 +1,35 @@
+export interface RefreshArgs {
+  dry: boolean
+  allowRemote: boolean
+  deadlineSeconds: number
+  /** Most ids one step takes in this run. */
+  limit?: number
+  only?: string[]
+}
+
+const positive = (flag: string, value: string | undefined): number => {
+  const n = Number(value)
+  if (!Number.isInteger(n) || n <= 0) throw new Error(`Invalid ${flag}`)
+  return n
+}
+
+export const parseRefreshArgs = (argv: readonly string[]): RefreshArgs => {
+  const args: RefreshArgs = {
+    dry: false,
+    allowRemote: false,
+    deadlineSeconds: 14_400,
+  }
+  for (let i = 0; i < argv.length; i++) {
+    const arg = argv[i]
+    if (arg === '--dry') args.dry = true
+    else if (arg === '--allow-remote') args.allowRemote = true
+    else if (arg === '--deadline')
+      args.deadlineSeconds = positive(arg, argv[++i])
+    else if (arg === '--limit') args.limit = positive(arg, argv[++i])
+    else if (arg === '--only') {
+      args.only = (argv[++i] ?? '').split(',').filter(Boolean)
+      if (!args.only.length) throw new Error('Invalid --only')
+    } else throw new Error(`Unknown argument: ${arg}`)
+  }
+  return args
+}
