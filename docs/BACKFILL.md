@@ -441,3 +441,13 @@ bun $R sql                      # refill.sql and refill-undo.sql
 - A movie confirmed only as part of a franchise series gets the types it has
   none of, and never that series' posters. This applies to these scripts, not
   to the queue tasks.
+
+## 13. Artistas e imágenes repetidas
+
+- `bun run images:artists`: imágenes, ids externos y enlace con staff de los
+  artistas (`docs/images/ARTISTS.md`).
+- `bun run images:duplicates`: marca `duplicate_of` en fotos repetidas; corrida
+  completa de unas 21 horas, reanudable (`docs/images/DUPLICATES.md`).
+
+Ambos aceptan `--dry` y `--limit`, dejan archivo de undo y solo escriben en una
+base local salvo `--allow-remote`.
