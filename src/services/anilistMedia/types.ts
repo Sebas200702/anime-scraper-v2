@@ -14,7 +14,11 @@ export interface AniListCharacterEdge {
     image: { large: string | null } | null
     description: string | null
     gender: string | null
-    dateOfBirth: { year: number | null } | null
+    dateOfBirth: {
+      year: number | null
+      month: number | null
+      day: number | null
+    } | null
     bloodType: string | null
     age: string | null
     favourites: number | null

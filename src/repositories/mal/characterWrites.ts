@@ -1,9 +1,9 @@
-import { sql, type SQL } from 'drizzle-orm'
+import { type SQL, sql } from 'drizzle-orm'
 import { nativeNameOrNull } from '../../utils/characterName.js'
 
 /**
- * SQL de los escritores de personajes de MAL (página de personajes, ficha de
- * persona y ficha HTML del anime). Puro: solo construye sentencias, así se
+ * SQL de los escritores de personajes de MAL (página de personajes y ficha
+ * HTML del anime). Puro: solo construye sentencias, así se
  * prueba sin base de datos.
  */
 
@@ -34,34 +34,6 @@ export const malCharacterUpsertSql = (
   ON CONFLICT (mal_id) DO UPDATE SET
     name = COALESCE(NULLIF(EXCLUDED.name, ''), character.name),
     ${NAME_KANJI_MERGE}
-`
-
-/** Personajes de la ficha de persona de la API v2 de MAL. */
-export const malPersonCharacterUpsertSql = (
-  rows: {
-    id: number
-    name: string
-    nativeName: string | null
-    about: string | null
-  }[]
-): SQL => sql`
-  INSERT INTO character (mal_id, name, name_kanji, about)
-  SELECT v.id, v.name, v.native_name, v.about
-  FROM (VALUES ${sql.join(
-    rows.map(
-      (r) =>
-        sql`(${r.id}::int, ${r.name}::text, ${nativeNameOrNull(r.nativeName)}::text, ${r.about}::text)`
-    ),
-    sql`, `
-  )}) AS v(id, name, native_name, about)
-  ON CONFLICT (mal_id) DO UPDATE SET
-    name = CASE
-      WHEN character.name = 'Personaje ' || EXCLUDED.mal_id::text
-        THEN EXCLUDED.name
-      ELSE character.name
-    END,
-    ${NAME_KANJI_MERGE},
-    about = COALESCE(EXCLUDED.about, character.about)
 `
 
 /**

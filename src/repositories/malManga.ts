@@ -1,5 +1,6 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
+import { saveMagazines } from '../libs/magazines.js'
 import type { MalMangaProcessorResult } from '../processors/malManga.js'
 import { mangaExternalLink } from '../schemas/externalLink.js'
 import { manga, mangaTitleSynonym } from '../schemas/manga.js'
@@ -221,6 +222,8 @@ export const malMangaRepository = {
         3,
         'producer-title'
       )
+      // The stub and title above stay: older app versions read them.
+      await saveMagazines(db, companies)
       await batchUpsert(
         mangaProducer,
         companies.map((c) => ({

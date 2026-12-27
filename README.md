@@ -598,6 +598,42 @@ Una hora 24:00–29:59 cuenta como la madrugada del día siguiente.
 
 Sin página de MAL no hay ids de catálogo: sus noticias enlazan por título.
 
+## Character facts from `about`
+
+`bun run enrich:about-facts [--dry] [--limit N] [--allow-remote]` reads the
+labelled lines of `character.about` (`Age:`, `Height:`, `Weight:`,
+`Blood type:`) and fills only empty columns. No network. Several different,
+approximate, qualified or spoiler-only values are skipped and counted, and so is a
+height of 100 to 250 whole metres (`160m` is most likely 160 cm).
+`date_of_birth` is never written.
+
+It also fills `character.birthday` (`YYYY-MM-DD`, `YYYY-MM`, `YYYY` or
+`--MM-DD`). `--years FILE` reads a `mal_id,year,...` CSV of saved birth years
+and joins them with the day of the biography. Ambiguous (`04/05`), impossible
+or contradictory dates are skipped and counted.
+
+## Artist, staff and studio facts from Wikidata
+
+`bun run enrich:wikidata-facts --only artist,staff,producer [--dry]` also
+fills artist kind, country, birthday and formation date, staff birthplace,
+blood type and height, studio website and country, and their
+`*_external_link` rows. Exact ids only, empty columns only, resumable. No
+images. Producer ids shared with a magazine are left alone, and a profile URL
+that several people claim is not stored. Needs the app's migration `0053`;
+`--dry` works without it.
+
+## Song metadata from Apple
+
+`bun run enrich:music-store [--dry] [--limit N] [--skip ID,ID]
+[--allow-remote]` fills the
+empty `album`, `duration` and `release_date` of songs that have an Apple id,
+asking the store of the song's own link (without one: `jp`, then `us`). It
+stays under 20 requests a minute and accepts only the requested track id.
+Songs Apple does not return are dated under `.cache/music-store/` and skipped
+for 180 days; they are not marked as `source='store'`. The matches of each run
+are written there for review; `--skip` leaves
+out song ids whose Apple link points to another track.
+
 ## Despliegue (Dokploy)
 
 - `Dockerfile`: Bun 1.4.2, build (`tsc` + `tsc-alias`) y runtime de producción.

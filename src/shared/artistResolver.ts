@@ -1,10 +1,10 @@
+import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
 import { artist } from '../schemas/artist.js'
-import { sql } from 'drizzle-orm'
-import { chunk, MAX_PARAMS_PER_STATEMENT } from '../utils/chunk.js'
+import type { NewArtist } from '../types/index.js'
+import { MAX_PARAMS_PER_STATEMENT, chunk } from '../utils/chunk.js'
 import { normalizeText } from '../utils/normalize.js'
 import { batchUpsert } from './batchUpsert.js'
-import type { NewArtist } from '../types/index.js'
 
 /**
  * Resolves artist names to their database IDs.
@@ -27,7 +27,11 @@ export async function resolveArtistIds(
   for (const batch of chunk(uniqueNames, MAX_PARAMS_PER_STATEMENT)) {
     const normalized = batch.map((name) => normalizeText(name))
     const found = await db
-      .select({ id: artist.id, name: artist.name })
+      .select({
+        // A merged row answers with the artist it was merged into.
+        id: sql<number>`coalesce(${artist.mergedInto}, ${artist.id})`,
+        name: artist.name,
+      })
       .from(artist)
       .where(
         sql`lower(trim(${artist.name})) = ANY(${sql.raw(
@@ -38,8 +42,8 @@ export async function resolveArtistIds(
       )
     for (const a of found) {
       const key = normalizeText(a.name)
-      // Si hay varias filas con el mismo nombre normalizado, gana la más
-      // antigua: es la que ya pueden estar referenciando los créditos.
+      // Si hay varias filas con el mismo nombre normalizado, gana la primera:
+      // todas las fusionadas apuntan ya a la fila visible.
       if (!artistMap.has(key)) artistMap.set(key, a.id)
     }
   }
@@ -57,7 +61,10 @@ export async function resolveArtistIds(
     for (const batch of chunk(newNames, MAX_PARAMS_PER_STATEMENT)) {
       const normalized = batch.map((name) => normalizeText(name))
       const found = await db
-        .select({ id: artist.id, name: artist.name })
+        .select({
+          id: sql<number>`coalesce(${artist.mergedInto}, ${artist.id})`,
+          name: artist.name,
+        })
         .from(artist)
         .where(
           sql`lower(trim(${artist.name})) = ANY(${sql.raw(

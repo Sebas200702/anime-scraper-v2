@@ -5,7 +5,16 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import {
+  type AnyPgColumn,
+  date,
+  index,
+  integer,
+  pgTable,
+  serial,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 import { staff } from './staff.js'
 
 export const artist = pgTable(
@@ -16,6 +25,20 @@ export const artist = pgTable(
     malId: integer('mal_id').references(() => staff.malId, {
       onDelete: 'set null',
     }),
+    kind: text('kind'),
+    country: text('country'),
+    birthday: text('birthday'),
+    formedDate: date('formed_date'),
+    formedPrecision: text('formed_precision'),
+    nameNative: text('name_native'),
+    deathDate: text('death_date'),
+    activeFrom: integer('active_from'),
+    activeTo: integer('active_to'),
+    /** Set on a duplicate row: the artist kept in its place. */
+    mergedInto: integer('merged_into').references(
+      (): AnyPgColumn => artist.id,
+      { onDelete: 'set null' }
+    ),
   },
   (t) => [
     uniqueIndex('artist_name_unique').on(t.name),

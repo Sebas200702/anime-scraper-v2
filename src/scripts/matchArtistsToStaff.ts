@@ -46,7 +46,7 @@ const main = async () => {
 
   const artists = (
     await db.execute(
-      'SELECT id, name FROM artist WHERE mal_id IS NULL ORDER BY id'
+      'SELECT id, name FROM artist WHERE mal_id IS NULL AND merged_into IS NULL ORDER BY id'
     )
   ).rows as unknown as { id: number; name: string }[]
 
@@ -58,8 +58,7 @@ const main = async () => {
     const hits = byName.get(key) ?? []
     if (hits.length === 1 && hits[0] !== undefined) {
       updates.push({ id: artist.id, malId: hits[0] })
-    }
-    else if (hits.length > 1) ambiguous++
+    } else if (hits.length > 1) ambiguous++
   }
 
   let touched = 0

@@ -95,14 +95,24 @@ export const loadStaffNames = async (
   return out
 }
 
-/** Sets `staff.anilist_id` only where it is still NULL; returns rows changed. */
+/**
+ * Sets `staff.anilist_id` only where it is still NULL, never an id another row
+ * holds or two pairs claim; returns rows changed.
+ */
 export const setStaffAnilistIds = async (
   pairs: { staffId: number; anilistStaffId: number }[]
 ): Promise<number> => {
+  const claims = new Map<number, Set<number>>()
+  for (const p of pairs)
+    claims.set(
+      p.anilistStaffId,
+      (claims.get(p.anilistStaffId) ?? new Set()).add(p.staffId)
+    )
+  const free = pairs.filter((p) => claims.get(p.anilistStaffId)!.size === 1)
   let changed = 0
-  for (let i = 0; i < pairs.length; i += 500) {
+  for (let i = 0; i < free.length; i += 500) {
     const values = sql.join(
-      pairs
+      free
         .slice(i, i + 500)
         .map((p) => sql`(${p.staffId}::int, ${p.anilistStaffId}::int)`),
       sql`, `
@@ -110,7 +120,8 @@ export const setStaffAnilistIds = async (
     const res = await db.execute(sql`
       UPDATE staff SET anilist_id = v.aid
       FROM (VALUES ${values}) AS v(id, aid)
-      WHERE staff.mal_id = v.id AND staff.anilist_id IS NULL`)
+      WHERE staff.mal_id = v.id AND staff.anilist_id IS NULL
+        AND NOT EXISTS (SELECT 1 FROM staff o WHERE o.anilist_id = v.aid)`)
     changed += res.rowCount ?? 0
   }
   return changed

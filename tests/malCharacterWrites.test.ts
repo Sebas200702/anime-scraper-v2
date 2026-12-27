@@ -3,7 +3,6 @@ import { PgDialect } from 'drizzle-orm/pg-core'
 import {
   characterExternalMalSql,
   malCharacterUpsertSql,
-  malPersonCharacterUpsertSql,
 } from '../src/repositories/mal/characterWrites.js'
 
 const dialect = new PgDialect()
@@ -22,25 +21,18 @@ describe('malCharacterUpsertSql (S4: name_kanji solo nativo)', () => {
         { characterId: 4, name: 'Spiegel, Spike', nativeName: ' スパイク ' },
       ])
     )
-    expect(q.params).toEqual([3, 'Black, Jet', null, 4, 'Spiegel, Spike', 'スパイク'])
+    expect(q.params).toEqual([
+      3,
+      'Black, Jet',
+      null,
+      4,
+      'Spiegel, Spike',
+      'スパイク',
+    ])
     expect(flat(q.sql)).toContain(KANJI_MERGE)
     expect(flat(q.sql)).toContain(
       `name = COALESCE(NULLIF(EXCLUDED.name, ''), character.name)`
     )
-  })
-})
-
-describe('malPersonCharacterUpsertSql (S4)', () => {
-  test('nombre nativo ASCII → null; merge que nunca borra un nativo real', () => {
-    const q = dialect.sqlToQuery(
-      malPersonCharacterUpsertSql([
-        { id: 1, name: 'Jet', nativeName: 'JUN', about: null },
-        { id: 2, name: 'Faye', nativeName: 'フェイ', about: 'bio' },
-      ])
-    )
-    expect(q.params).toEqual([1, 'Jet', null, null, 2, 'Faye', 'フェイ', 'bio'])
-    expect(flat(q.sql)).toContain(KANJI_MERGE)
-    expect(flat(q.sql)).toContain('about = COALESCE(EXCLUDED.about, character.about)')
   })
 })
 
