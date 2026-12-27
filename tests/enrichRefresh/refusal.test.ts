@@ -54,6 +54,61 @@ describe('a refusal of FxEmbed', () => {
     expect(c.waits).toEqual([900_000])
   })
 
+  /** Two requests at once; the second waits for its slot until released. */
+  const racing = (first: Response) => {
+    let clock = 0
+    const sentAt: number[] = []
+    const slots: (() => void)[] = []
+    const profiles = createProfiles({
+      fetch: async () => (sentAt.push(clock) === 1 ? first : found()),
+      now: () => clock,
+      wait: (ms) =>
+        new Promise<void>((done) =>
+          slots.push(() => {
+            clock += ms
+            done()
+          })
+        ),
+      log: () => {},
+    })
+    const release = async () => {
+      while (slots.length) {
+        slots.shift()!()
+        await new Promise((done) => setImmediate(done))
+      }
+    }
+    return { profiles, sentAt, release }
+  }
+
+  test('403: a request waiting for its slot is not sent', async () => {
+    const c = racing(refusal(403))
+    const [a, b] = [c.profiles.resolve('a'), c.profiles.resolve('b')]
+    await a
+    await c.release()
+    expect((await b).kind).toBe('blocked')
+    expect(c.sentAt).toEqual([0])
+  })
+
+  test('429: a request waiting for its slot goes after the pause', async () => {
+    const c = racing(refusal(429))
+    const a = c.profiles.resolve('a', async () => false)
+    const b = c.profiles.resolve('b')
+    await a
+    await c.release()
+    await b
+    expect(c.sentAt).toEqual([0])
+  })
+
+  test('429 retried: nothing is sent before the pause is over', async () => {
+    const c = racing(refusal(429))
+    const all = [c.profiles.resolve('a'), c.profiles.resolve('b')]
+    await new Promise((done) => setImmediate(done))
+    await c.release()
+    await Promise.all(all)
+    expect(c.sentAt).toHaveLength(3)
+    for (const at of c.sentAt.slice(1)) expect(at).toBeGreaterThan(599_999)
+  })
+
   test('403 stops for good', async () => {
     const c = client([() => refusal(403)])
     expect(await c.profiles.resolve('a')).toEqual({

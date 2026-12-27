@@ -58,30 +58,47 @@ export const createProfiles = ({
   let refusals = 0
   /** The status that ended the requests of this run. */
   let stopped: number | undefined
+  /** No request before it: the wait a 429 asked for. */
+  let held = 0
   /** A 503 with `Retry-After`: everything pauses and slows to the default. */
-  const backOff = (ms: number) => {
+  const backOff = async (ms: number) => {
     gap = Math.max(gap, 1_000 / DEFAULT_RATE)
     free = Math.max(free, now() + ms)
-    return wait(ms)
+    await wait(ms)
+    // A refusal that came during the pause: the retry is not sent.
+    if (stopped) throw new Error('refused')
   }
   const request =
     send ??
     ((url: string, init?: RequestInit, retry?: Retry) =>
       politeFetch(url, init, backOff, undefined, retry))
+  /** `null`: the requests ended while this one waited for its slot. */
+  const paced = async (
+    url: string,
+    init?: RequestInit,
+    retry?: Retry,
+    ended?: () => boolean
+  ) => {
+    for (;;) {
+      // The slot is taken before waiting: requests in flight do not share one.
+      const at = Math.max(now(), free)
+      free = at + gap
+      if (at > now()) await wait(at - now())
+      if (ended?.()) return null
+      // A slot taken before a 429 is taken again, after its pause.
+      if (!ended || at >= held) break
+    }
+    return request(url, { ...init, headers: HEADERS }, retry)
+  }
   /** FxEmbed's 429 is handled in `resolve`, never retried underneath. */
   const api = (url: string, retry?: Retry) =>
     paced(
       url,
       undefined,
-      async (ms, status) => status !== 429 && (retry ? retry(ms, status) : true)
+      async (ms, status) =>
+        status !== 429 && (retry ? retry(ms, status) : true),
+      () => stopped !== undefined
     )
-  const paced = async (url: string, init?: RequestInit, retry?: Retry) => {
-    // The slot is taken before waiting: requests in flight do not share one.
-    const at = Math.max(now(), free)
-    free = at + gap
-    if (at > now()) await wait(at - now())
-    return request(url, { ...init, headers: HEADERS }, retry)
-  }
 
   return {
     async resolve(handle: string, retry?: Retry): Promise<Profile> {
@@ -90,6 +107,7 @@ export const createProfiles = ({
         for (;;) {
           if (stopped) return { kind: 'blocked', status: stopped }
           const res = await api(url, retry)
+          if (!res) continue
           if (res.status !== 403 && res.status !== 429) return read(res)
           const after = res.headers.get('retry-after')
           log(
@@ -101,23 +119,27 @@ export const createProfiles = ({
           )
           if (res.status === 429 && ++refusals === 1) {
             gap *= 2
-            free = Math.max(free, now() + ms)
+            held = now() + ms
+            free = Math.max(free, held)
             if (!retry || (await retry(ms, 429))) continue
           }
           stopped = res.status
         }
       } catch {
-        return { kind: 'error' }
+        return stopped
+          ? { kind: 'blocked', status: stopped }
+          : { kind: 'error' }
       }
     },
 
     async probe(url: string, retry?: Retry): Promise<Probe> {
       try {
-        const { status } = await paced(
+        const res = await paced(
           url,
           { method: 'HEAD', redirect: 'manual' },
           retry
         )
+        const status = res!.status
         if (status === 404 || status === 410) return 'gone'
         return status === 200 ? 'ok' : 'unknown'
       } catch {

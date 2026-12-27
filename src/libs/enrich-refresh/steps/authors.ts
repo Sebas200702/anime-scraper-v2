@@ -58,6 +58,8 @@ export const authorSteps = (
   const ask: Ask = async (handle) => {
     stop()
     if (!(await take())) return null
+    // The refusal may have arrived while the request was counted.
+    stop()
     const profile = await profiles.resolve(
       handle,
       async (afterMs) =>
