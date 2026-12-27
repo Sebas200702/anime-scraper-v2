@@ -1,26 +1,29 @@
 /** `images:authors` and its check: a person's X profile picture. */
 import type { db as Database } from '../../db.js'
 import * as memory from '../../images/authors/memory.js'
-import type { Profile, Profiles } from '../../images/authors/profile.js'
+import type { Profiles } from '../../images/authors/profile.js'
 import * as store from '../../images/authors/store.js'
 import type { Step } from '../types.js'
-import { checkPicture } from './authorCheck.js'
+import { checkStep } from './authorCheck.js'
+import { type Ask, askInPasses } from './authorPasses.js'
 
-/** The backlog of about 15,000 spreads over five days. */
+/** The backlog of about 15,000 spreads over several days; retries count. */
 const DAILY_REQUESTS = 3_000
 
 export interface AuthorOptions {
   now?: () => number
+  wait?: (ms: number) => Promise<unknown>
   dailyCap?: number
 }
-
-/** `null` when today's requests are spent. */
-export type Ask = (handle: string) => Promise<Profile | null>
 
 export const authorSteps = (
   db: typeof Database,
   profiles: Profiles,
-  { now = Date.now, dailyCap = DAILY_REQUESTS }: AuthorOptions = {}
+  {
+    now = Date.now,
+    wait = Bun.sleep,
+    dailyCap = DAILY_REQUESTS,
+  }: AuthorOptions = {}
 ): Step[] => {
   const today = () => new Date(now()).toISOString().slice(0, 10)
   let refused = false
@@ -40,59 +43,53 @@ export const authorSteps = (
 
   const fill: Step = {
     name: 'images:authors',
-    // Only those still without one stay candidates: a miss comes back soon.
-    intervalDays: 3,
-    batch: 50,
+    // Only those without one stay candidates; a first miss comes back sooner.
+    intervalDays: 30,
+    soonDays: 3,
+    batch: 1_000,
     candidates: () => store.pictureless(db),
-    async run(ids) {
+    async run(ids, deadline) {
       stop()
       const found = await own()
       const failed: number[] = []
       const again: number[] = []
+      const soon: number[] = []
       let filled = 0
-      for (const id of ids) {
+      const open = ids.flatMap((id) => {
         const handle = found.get(id)
-        if (!handle) continue
-        const profile = await ask(handle)
-        if (!profile) again.push(id)
-        else if (profile.kind === 'error') failed.push(id)
-        else if (profile.kind === 'picture') {
+        return handle ? [{ id, handle }] : []
+      })
+      await askInPasses(
+        open,
+        ask,
+        { now, wait, deadline },
+        async ({ id }, profile) => {
+          if (!profile) return void again.push(id)
+          if (profile.kind === 'error') return void failed.push(id)
+          if (profile.kind === 'miss') {
+            const seen = await memory.readMemory(db, id, fill.name)
+            if (seen.missed) return
+            await memory.writeMemory(db, id, { missed: today() }, fill.name)
+            return void soon.push(id)
+          }
+          if (profile.kind !== 'picture') return
           const { undo } = await memory.readMemory(db, id)
           // A URL already found dead is not put back.
-          if (undo?.some((u) => u.src === profile.url)) continue
+          if (undo?.some((u) => u.src === profile.url)) return
           filled += await store.addPicture(db, id, profile.url)
         }
-      }
-      return { filled, failed, again }
+      )
+      return { filled, failed, again, soon }
     },
   }
 
-  const check: Step = {
-    name: memory.CHECK_STEP,
-    intervalDays: 30,
-    batch: 50,
-    candidates: async () => [
-      ...new Set((await store.linkedPictures(db)).map((r) => r.staffId)),
-    ],
-    async run(ids) {
-      const failed: number[] = []
-      const again: number[] = []
-      let filled = 0
-      for (const row of await store.linkedPictures(db, ids)) {
-        const out = await checkPicture(row, {
-          db,
-          probe: (url) => profiles.probe(url),
-          ask,
-          handle: async (id) => (await own()).get(id),
-          day: today(),
-        })
-        if (out === 'replaced') filled++
-        if (out === 'failed') failed.push(row.staffId)
-        if (out === 'again') again.push(row.staffId)
-      }
-      return { filled, failed, again }
-    },
-  }
+  const check = checkStep({
+    db,
+    probe: (url) => profiles.probe(url),
+    ask,
+    handle: async (id) => (await own()).get(id),
+    clock: { now, wait },
+  })
 
   return [check, fill]
 }

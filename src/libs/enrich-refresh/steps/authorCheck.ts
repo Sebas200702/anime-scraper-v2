@@ -1,12 +1,18 @@
 /**
- * One stored picture. Only its own URL being gone, on two different days,
- * changes anything; a FxEmbed 404 then needs a second day too.
+ * `images:authors:check`. Only a picture's own URL being gone on two different
+ * days can change it; retiring it also needs the account to answer without a
+ * picture, or to be missing on two different days.
  */
 import type { db as Database } from '../../db.js'
-import { readMemory, writeMemory } from '../../images/authors/memory.js'
-import type { Probe } from '../../images/authors/profile.js'
+import {
+  CHECK_STEP,
+  readMemory,
+  writeMemory,
+} from '../../images/authors/memory.js'
+import type { Probe, Profile } from '../../images/authors/profile.js'
 import * as store from '../../images/authors/store.js'
-import type { Ask } from './authors.js'
+import type { Step } from '../types.js'
+import { type Ask, type Clock, askInPasses } from './authorPasses.js'
 
 export interface CheckDeps {
   db: typeof Database
@@ -14,46 +20,98 @@ export interface CheckDeps {
   ask: Ask
   /** Undefined once the handle is no longer the person's alone. */
   handle: (staffId: number) => Promise<string | undefined>
-  day: string
+  clock: Omit<Clock, 'deadline'>
 }
 
-export type Checked = 'kept' | 'replaced' | 'retired' | 'again' | 'failed'
+/** `soon` asks again in days, `again` on the next run. */
+type Verdict = 'kept' | 'replaced' | 'retired' | 'again' | 'soon' | 'failed'
 
-export const checkPicture = async (
-  row: store.Linked,
-  { db, probe, ask, handle, day }: CheckDeps
-): Promise<Checked> => {
-  const state = await probe(row.src)
-  if (state === 'unknown') return 'failed'
-  const seen = await readMemory(db, row.staffId)
-  const { gone, missed, undo = [] } = seen
-  if (state === 'ok') {
-    if (gone || missed) await writeMemory(db, row.staffId, { undo })
-    return 'kept'
-  }
-  if (!gone) {
-    await writeMemory(db, row.staffId, { gone: day, undo })
-    return 'again'
-  }
-  if (gone === day) return 'again'
+export const checkStep = ({
+  db,
+  probe,
+  ask,
+  handle,
+  clock,
+}: CheckDeps): Step => {
+  const today = () => new Date(clock.now()).toISOString().slice(0, 10)
 
-  const name = await handle(row.staffId)
-  const profile = name ? await ask(name) : { kind: 'none' as const }
-  if (!profile) return 'again'
-  if (profile.kind === 'error') return 'failed'
-  if (profile.kind === 'miss' && (!missed || missed === day)) {
-    await writeMemory(db, row.staffId, { gone, missed: day, undo })
-    return 'again'
+  /** The picture's own URL; `ask` when the account has to be asked. */
+  const look = async (row: store.Linked): Promise<Verdict | 'ask'> => {
+    const state = await probe(row.src)
+    if (state === 'unknown') return 'failed'
+    const { gone, missed, undo } = await readMemory(db, row.staffId)
+    if (state === 'ok') {
+      if (gone || missed) await writeMemory(db, row.staffId, { undo })
+      return 'kept'
+    }
+    if (!gone) await writeMemory(db, row.staffId, { gone: today(), undo })
+    return !gone || gone === today() ? 'again' : 'ask'
   }
-  const next =
-    profile.kind === 'picture' && profile.url !== row.src
-      ? profile.url
-      : undefined
-  // The undo is written before the row changes.
-  await writeMemory(db, row.staffId, {
-    undo: [...undo, { src: row.src, day, to: next }],
-  })
-  if (next) await store.replacePicture(db, row, next)
-  else await store.retirePicture(db, row)
-  return next ? 'replaced' : 'retired'
+
+  const decide = async (
+    row: store.Linked,
+    profile: Profile | null
+  ): Promise<Verdict> => {
+    if (!profile) return 'again'
+    if (profile.kind === 'error') return 'failed'
+    const day = today()
+    const { gone, missed, undo = [] } = await readMemory(db, row.staffId)
+    if (profile.kind === 'miss' && (!missed || missed === day)) {
+      await writeMemory(db, row.staffId, { gone, missed: day, undo })
+      return 'soon'
+    }
+    const next = profile.kind === 'picture' ? profile.url : undefined
+    // The account still shows the dead URL: not an answer without a picture.
+    if (next === row.src) {
+      await writeMemory(db, row.staffId, { gone, undo })
+      return 'kept'
+    }
+    // The undo is written before the row changes.
+    await writeMemory(db, row.staffId, {
+      undo: [...undo, { src: row.src, day, to: next }],
+    })
+    if (next) await store.replacePicture(db, row, next)
+    else await store.retirePicture(db, row)
+    return next ? 'replaced' : 'retired'
+  }
+
+  return {
+    name: CHECK_STEP,
+    intervalDays: 30,
+    soonDays: 3,
+    batch: 1_000,
+    candidates: async () => [
+      ...new Set((await store.linkedPictures(db)).map((r) => r.staffId)),
+    ],
+    async run(ids, deadline = Number.POSITIVE_INFINITY) {
+      const verdicts = new Map<number, Verdict>()
+      const open: { row: store.Linked; handle: string }[] = []
+      for (const row of await store.linkedPictures(db, ids)) {
+        const seen = clock.now() >= deadline ? 'again' : await look(row)
+        if (seen !== 'ask') verdicts.set(row.staffId, seen)
+        else {
+          const name = await handle(row.staffId)
+          // Nobody to ask: no answer, so the picture stays.
+          if (name) open.push({ row, handle: name })
+          else verdicts.set(row.staffId, 'kept')
+        }
+      }
+      await askInPasses(
+        open,
+        ask,
+        { ...clock, deadline },
+        async ({ row }, profile) => {
+          verdicts.set(row.staffId, await decide(row, profile))
+        }
+      )
+      const of = (verdict: Verdict) =>
+        [...verdicts].filter(([, v]) => v === verdict).map(([id]) => id)
+      return {
+        filled: of('replaced').length,
+        failed: of('failed'),
+        again: of('again'),
+        soon: of('soon'),
+      }
+    },
+  }
 }

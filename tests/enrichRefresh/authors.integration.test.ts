@@ -35,26 +35,39 @@ const link = (id: number, handle: string) =>
 
 describe.skipIf(!RUN)('author pictures (Postgres)', () => {
   let clock = Date.parse('2030-01-01T10:00:00Z')
-  let answers: Record<string, Profile>
+  /** One answer, or one per request (the last one stays). */
+  let answers: Record<string, Profile | Profile[]>
+  let times: Record<string, number[]>
   let probes: Record<string, Probe>
   let asked: string[]
 
-  const run = (only: 'fill' | 'check', dailyCap?: number) => {
+  const run = (
+    only: 'fill' | 'check',
+    dailyCap?: number,
+    deadline?: number
+  ) => {
     const steps = authorSteps(
       db,
       {
         resolve: async (handle) => {
           asked.push(handle)
-          return answers[handle] ?? { kind: 'miss' }
+          ;(times[handle] ??= []).push(clock)
+          const next = answers[handle]
+          if (!Array.isArray(next)) return next ?? { kind: 'miss' }
+          return next.length > 1 ? next.shift()! : next[0]!
         },
         probe: async (url) => probes[url] ?? 'ok',
       },
-      { now: () => clock, dailyCap }
+      {
+        now: () => clock,
+        wait: async (ms) => void (clock += ms),
+        dailyCap,
+      }
     )
     const name = only === 'fill' ? 'images:authors' : 'images:authors:check'
     return runRefresh(
       steps.filter((s) => s.name === name),
-      { state: createState(db, () => clock), now: () => clock }
+      { state: createState(db, () => clock), now: () => clock, deadline }
     )
   }
 
@@ -62,6 +75,7 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
     await cleanup()
     clock += 100 * DAY
     asked = []
+    times = {}
     probes = {}
     answers = {
       low: { kind: 'picture', url: pic('low') },
@@ -133,6 +147,77 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
     expect(await pictures(LOW)).toEqual([])
   })
 
+  const miss: Profile = { kind: 'miss' }
+  const gaps = (handle: string) =>
+    times[handle]!.slice(1).map((t, i) => t - times[handle]![i]!)
+
+  test('a cold 404 is asked again, five minutes apart, in the run', async () => {
+    answers.top = [miss, miss, { kind: 'picture', url: pic('top') }]
+    await run('fill')
+    expect(times.top).toHaveLength(3)
+    for (const gap of gaps('top')) expect(gap).toBeGreaterThanOrEqual(300_000)
+    expect(times.low).toHaveLength(1)
+    expect((await pictures(TOP)).map((r) => r.src)).toEqual([pic('top')])
+  })
+
+  test('still missing: again in three days, then at the normal interval', async () => {
+    answers.top = miss
+    const asksAfter = async (days: number) => {
+      clock += days * DAY
+      times = {}
+      await run('fill')
+      return times.top?.length ?? 0
+    }
+    expect(await asksAfter(0)).toBe(3)
+    expect(await asksAfter(2)).toBe(0)
+    expect(await asksAfter(2)).toBe(3)
+    expect(await asksAfter(4)).toBe(0)
+    expect(await asksAfter(30)).toBe(3)
+  })
+
+  test('retries count in the cap; an unfinished miss is not a tried one', async () => {
+    answers.top = miss
+    await run('fill', 4)
+    expect(asked).toHaveLength(4)
+    clock += DAY
+    asked = []
+    await run('fill')
+    expect(asked).toContain('top')
+  })
+
+  test('no retry is waited for past the deadline', async () => {
+    answers.top = miss
+    const start = clock
+    await run('fill', undefined, start + 60_000)
+    expect(times.top).toHaveLength(1)
+    expect(clock).toBe(start)
+    await run('fill')
+    expect(times.top!.length).toBeGreaterThan(1)
+  })
+
+  test('a gone picture is asked about again after a cold 404', async () => {
+    await add(TOP, 'old')
+    probes[pic('old')] = 'gone'
+    await run('check')
+    clock += DAY
+    answers.top = [miss, miss, { kind: 'picture', url: pic('top') }]
+    await run('check')
+    expect((await pictures(TOP)).map((r) => r.src)).toEqual([pic('top')])
+  })
+
+  test('an answer with the dead URL, or no handle, keeps the picture', async () => {
+    await add(TOP, 'old')
+    await add(SHARED, 'shared-old')
+    probes[pic('old')] = probes[pic('shared-old')] = 'gone'
+    answers.top = { kind: 'picture', url: pic('old') }
+    for (let day = 0; day < 3; day++) {
+      clock += 40 * DAY
+      await run('check')
+    }
+    expect(await pictures(TOP)).toHaveLength(1)
+    expect(await pictures(SHARED)).toHaveLength(1)
+  })
+
   test('the daily cap spreads the backlog over days', async () => {
     const [report] = await run('fill', 1)
     expect(asked).toHaveLength(1)
@@ -165,14 +250,15 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
     expect(JSON.stringify(memory!.payload)).toContain(pic('old'))
   })
 
-  test('retired when the account has no new one, and not put back', async () => {
+  test('retired when the account has no picture, and not put back', async () => {
     await add(TOP, 'old')
     probes[pic('old')] = 'gone'
-    answers.top = { kind: 'picture', url: pic('old') }
+    answers.top = { kind: 'none' }
     await run('check')
     clock += DAY
     await run('check')
     expect(await pictures(TOP)).toEqual([])
+    answers.top = { kind: 'picture', url: pic('old') }
     await run('fill')
     expect(await pictures(TOP)).toEqual([])
   })
@@ -185,7 +271,7 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
     clock += DAY
     await run('check')
     expect(await pictures(TOP)).toHaveLength(1)
-    clock += DAY
+    clock += 4 * DAY
     await run('check')
     expect(await pictures(TOP)).toEqual([])
   })

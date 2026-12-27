@@ -638,7 +638,8 @@ out song ids whose Apple link points to another track.
 
 Un comando que completa lo que les falta a las entidades nuevas o incompletas:
 biografías, hechos de Wikidata, hechos de entidades, datos de canciones (Apple)
-e imágenes de artistas, estudios y revistas.
+imágenes de artistas, estudios y revistas, y la foto de perfil de X de los
+autores sin imagen.
 
 ```bash
 bun dist/src/scripts/enrichRefresh.js --dry --allow-remote   # solo cuenta
@@ -649,7 +650,7 @@ bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokpl
 |---|---|
 | `--dry` | Cuenta lo pendiente; no llama a proveedores ni escribe |
 | `--allow-remote` | Obligatorio si la base no es local |
-| `--deadline S` | No empieza lotes pasado ese tiempo (por defecto 14400) |
+| `--deadline S` | No empieza lotes ni reintentos pasado ese tiempo (por defecto 14400) |
 | `--limit N` | Máximo de ids por paso, para la primera corrida |
 | `--only a,b` | Solo esos pasos |
 
@@ -664,6 +665,17 @@ bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokpl
 - Dos corridas a la vez no: la segunda sale sin hacer nada.
 - Logos de revistas: solo los revisados a ojo (`reviewed.ts`).
 - Studios usa `TMDB_API_KEY`.
+- Autores (`images:authors`): foto del perfil de X que ya está enlazado, por la
+  API de FxEmbed (nunca x.com), con `source = 'x'` y por detrás de cualquier
+  otra fuente. No guarda de qué enlace salió (haría falta una migración).
+  FxEmbed responde 404 a menudo en la primera petición: en la misma corrida se
+  reintenta hasta dos veces, con 5 minutos entre peticiones del mismo usuario;
+  lo que siga faltando vuelve a los 3 días y después cada 30. Máximo 3000
+  peticiones al día (reintentos incluidos), 2 por segundo.
+- `images:authors:check`: retira o reemplaza una foto solo si su URL da 404/410
+  en dos días distintos, y para retirar además el perfil debe responder sin
+  foto, o no existir en dos días distintos. El valor anterior queda en
+  `ingest.task.payload`.
 
 ## Despliegue (Dokploy)
 

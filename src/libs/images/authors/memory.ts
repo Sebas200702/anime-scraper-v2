@@ -1,7 +1,7 @@
 /**
- * What the two author steps remember, in `ingest.task.payload`: the strikes
- * and the replaced or retired pictures (the undo) of a person, and the
- * requests of a day.
+ * What the two author steps remember, in `ingest.task.payload` (each in its
+ * own row): the strikes, the replaced or retired pictures (the undo) of a
+ * person, and the requests of a day.
  */
 import { sql } from 'drizzle-orm'
 import type { db as Database } from '../../db.js'
@@ -13,18 +13,19 @@ const BUDGET = 'images:authors:requests'
 export interface Memory {
   /** Day the picture was first seen gone. */
   gone?: string
-  /** Day the profile first answered 404 for a gone picture. */
+  /** Day the profile first missed: for a gone picture, or for a new one. */
   missed?: string
   undo?: { src: string; day: string; to?: string }[]
 }
 
 export const readMemory = async (
   db: typeof Database,
-  staffId: number
+  staffId: number,
+  step = CHECK_STEP
 ): Promise<Memory> => {
   const { rows } = await db.execute(sql`
     SELECT payload FROM ingest.task
-    WHERE source = ${REFRESH_SOURCE} AND task_type = ${CHECK_STEP}
+    WHERE source = ${REFRESH_SOURCE} AND task_type = ${step}
       AND entity_id = ${String(staffId)}`)
   return (rows[0]?.payload as Memory | null) ?? {}
 }
@@ -32,11 +33,12 @@ export const readMemory = async (
 export const writeMemory = async (
   db: typeof Database,
   staffId: number,
-  memory: Memory
+  memory: Memory,
+  step = CHECK_STEP
 ) =>
   db.execute(sql`
     INSERT INTO ingest.task (source, task_type, entity_id, status, payload)
-    VALUES (${REFRESH_SOURCE}, ${CHECK_STEP}, ${String(staffId)},
+    VALUES (${REFRESH_SOURCE}, ${step}, ${String(staffId)},
       'completed', ${JSON.stringify(memory)}::jsonb)
     ON CONFLICT (source, task_type, entity_id) DO UPDATE SET
       payload = EXCLUDED.payload, updated_at = now()`)
