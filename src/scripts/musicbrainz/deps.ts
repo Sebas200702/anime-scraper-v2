@@ -3,12 +3,12 @@
  * services, one request at a time each and cached under one dir.
  */
 import { createReadStream } from 'node:fs'
-import { createInterface } from 'node:readline'
 import { transportGet } from '../../libs/images/music/http.js'
 import { createJsonStore } from '../../libs/images/music/state.js'
 import { createSparqlClient } from '../../libs/images/wikidata/client.js'
 import { transportGet as sparqlGet } from '../../libs/images/wikidata/http.js'
 import { createAppleGet } from '../../libs/music/apple/http.js'
+import { splitLines } from '../../libs/musicbrainz/dump/lines.js'
 import { indexSource } from '../../libs/musicbrainz/dump/source.js'
 import { cleanStore } from '../../libs/musicbrainz/occupations.js'
 import type { Deps } from '../../libs/musicbrainz/resolve.js'
@@ -17,7 +17,7 @@ import { DIR, INDEX_DIR } from './options.js'
 
 const readRows = async <T>(path: string): Promise<T[]> => {
   const rows: T[] = []
-  for await (const line of createInterface({ input: createReadStream(path) }))
+  for await (const line of splitLines(createReadStream(path, 'utf8')))
     if (line) rows.push(JSON.parse(line) as T)
   return rows
 }

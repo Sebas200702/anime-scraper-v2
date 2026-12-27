@@ -5,6 +5,7 @@ import {
   keptCredits,
   wantedOf,
 } from '../../src/libs/musicbrainz/dump/filter.js'
+import { splitLines } from '../../src/libs/musicbrainz/dump/lines.js'
 import { indexSource } from '../../src/libs/musicbrainz/dump/source.js'
 import { identify } from '../../src/libs/musicbrainz/match.js'
 
@@ -46,4 +47,13 @@ test('the index answers the match rule', async () => {
     source
   )
   expect(match.status).toBe('confirmed')
+})
+
+test('splits lines on newlines only, across chunks', async () => {
+  const chunks = async function* () {
+    yield '{"a":"x\u2028y"}\n{"b"'
+    yield ':1}\n'
+  }
+  const lines = await Array.fromAsync(splitLines(chunks()))
+  expect(lines).toEqual(['{"a":"x\u2028y"}', '{"b":1}'])
 })
