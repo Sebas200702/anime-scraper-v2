@@ -24,7 +24,14 @@ export interface GateDeps {
 }
 
 export type Resolution =
-  | { ok: true; kind: OwnerKind; owner: Owner; verdict: Verdict }
+  | {
+      ok: true
+      kind: OwnerKind
+      owner: Owner
+      verdict: Verdict
+      /** A movie confirmed only as part of a franchise series. */
+      borrowed: boolean
+    }
   | { ok: false; kind: OwnerKind; owner: Owner | null; reason: string }
 
 export interface ArtworkGate {
@@ -37,6 +44,12 @@ export interface ArtworkGate {
     id: number,
     only?: OwnerKind
   ): Promise<Resolution>
+  /** `resolve`, throwing a `SkippedTaskError` when the title is rejected. */
+  confirm(
+    malId: number,
+    provider: Provider,
+    id: number
+  ): Promise<Extract<Resolution, { ok: true }>>
   /** The confirmed kind of `id`, or a `SkippedTaskError`. */
   require(malId: number, provider: Provider, id: number): Promise<OwnerKind>
 }

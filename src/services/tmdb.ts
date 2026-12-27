@@ -15,6 +15,10 @@ import type { ScrapingTask } from 'types/index.js'
 import { CONFIG } from '../config/config.js'
 import { type ArtworkGate, artworkGate } from '../libs/artworkGate/index.js'
 import { fetcher } from '../libs/fetcher.js'
+import {
+  type TypesOf,
+  dbTypesOf,
+} from '../libs/images/artworkRefill/mediaTypes.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
 import type { ProxyTarget } from '../libs/transport.js'
 
@@ -203,7 +207,8 @@ export const fetchTmdbSeasonStills = async (
 export const fetchTmdbImages = async (
   task: ScrapingTask,
   proxy?: ProxyTarget,
-  gate: ArtworkGate = artworkGate
+  gate: ArtworkGate = artworkGate,
+  typesOf: TypesOf = dbTypesOf
 ): Promise<{
   animeId: number
   tmdbId: number
@@ -222,14 +227,15 @@ export const fetchTmdbImages = async (
   }
 
   if (!hasTmdbKey()) throw new SkippedTaskError('missing:TMDB_API_KEY')
-  const kind = await gate.require(animeId, 'tmdb', tmdbId)
+  const { kind, borrowed } = await gate.confirm(animeId, 'tmdb', tmdbId)
   const mediaType = kind === 'movie' ? 'movie' : 'tv'
   const { series, seasons } = await fetchTmdbSeries(tmdbId, mediaType, proxy)
   const images = await fetchTmdbSeriesImages(tmdbId, proxy, mediaType)
 
   const stills: TmdbStill[] = []
   const episodes: TmdbEpisode[] = []
-  if (mediaType === 'tv') {
+  // A movie inside a franchise series has none of its episodes.
+  if (mediaType === 'tv' && !borrowed) {
     for (const season of seasons.sort(
       (a, b) => a.season_number - b.season_number
     )) {
@@ -257,7 +263,11 @@ export const fetchTmdbImages = async (
     tmdbId,
     seriesName: series.name ?? null,
     seasons,
-    backdrops: images.backdrops,
+    // Backdrops are stored as banners.
+    backdrops:
+      borrowed && (await typesOf([animeId])).get(animeId)?.has('banner')
+        ? []
+        : images.backdrops,
     stills,
     episodes,
   }

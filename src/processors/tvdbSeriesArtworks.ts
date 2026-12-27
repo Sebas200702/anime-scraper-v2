@@ -22,6 +22,8 @@ export function processTvdbSeriesArtworks(
   rawData: (TvdbMovieResponse | TvdbSeriesResponse) & {
     /** Kind the record was read as; wins over the payload. */
     recordType?: 'series' | 'movie'
+    /** A movie reading its franchise series: never that series' posters. */
+    borrowed?: boolean
   },
   task: ScrapingTask
 ) {
@@ -40,6 +42,7 @@ export function processTvdbSeriesArtworks(
     // lo que la app no entiende (p. ej. pósters de temporada).
     const mediaType = normalizeMediaType(getTypeName(artwork.type, recordType))
     if (!mediaType) continue
+    if (rawData.borrowed && mediaType === 'poster') continue
 
     artworks.push({
       entityId: anime_id,
@@ -51,6 +54,9 @@ export function processTvdbSeriesArtworks(
     })
   }
 
-  const artworksResult: ArtworksProcessorResult = { artworks }
+  const artworksResult: ArtworksProcessorResult & { borrowed?: boolean } = {
+    artworks,
+    ...(rawData.borrowed && { borrowed: true }),
+  }
   return artworksResult
 }

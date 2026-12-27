@@ -127,6 +127,9 @@ describe('arguments', () => {
       limit: undefined,
     })
   })
+  test('takes a time limit in minutes', () => {
+    expect(parseRefillArgs(['--minutes', '90'], () => '').minutes).toBe(90)
+  })
   test('reads an ids file in its order', () => {
     const args = parseRefillArgs(['--ids-file', 'f'], () => '9\n3\n')
     expect(args.malIds).toEqual([9, 3])

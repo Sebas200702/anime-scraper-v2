@@ -2,7 +2,7 @@
  * Bookkeeping around the artwork refill, on the local database only.
  *
  * Usage: bun src/scripts/images/artworkRefill.ts
- *   baseline | targets | coverage | audit | sql
+ *   baseline | targets | coverage | audit | sql [cleanup report directory]
  *
  * `baseline` (the only one that writes to the DB) keeps media and ids as they
  * are; `targets` writes id lists; `audit` judges the added rows; `sql` writes
@@ -58,9 +58,8 @@ const main = async () => {
       console.log({ ...result, flagged: result.flagged.length })
     }
     if (command === 'sql') {
-      const report = JSON.parse(
-        await readFile(`${CACHE_DIR}/report.json`, 'utf8')
-      )
+      const path = `${process.argv[3] ?? OUT}/report.json`
+      const report = JSON.parse(await readFile(path, 'utf8'))
       const media = await readNewMedia(client)
       const ids = await readNewIds(client)
       const posters = await readBadPosters(client, report.entries)
