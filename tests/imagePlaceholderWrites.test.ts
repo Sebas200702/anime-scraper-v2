@@ -10,6 +10,7 @@ import { malMangaRepository } from '../src/repositories/malManga.js'
 import { malPersonRepository } from '../src/repositories/malPerson.js'
 import { mediaRepository } from '../src/repositories/media.js'
 import { musicMetaRepository } from '../src/repositories/musicMeta.js'
+import { fetchMalPerson } from '../src/services/malPerson.js'
 
 const MAL = 'https://cdn.myanimelist.net'
 const AL = 'https://s4.anilist.co/file/anilistcdn'
@@ -173,6 +174,30 @@ describe('writers que no pasan por saveMedia (S1)', () => {
     expect(rows.map((r) => r.src).sort()).toEqual([REAL, REAL_VA].sort())
   })
 
+  test('malPerson: a person id never writes anything about a character', async () => {
+    await malPersonRepository.saveMalPerson([
+      {
+        kind: 'character',
+        id: 71,
+        name: 'Kawakami, Tomoko',
+        givenName: null,
+        familyName: null,
+        nativeName: '河上 とも子',
+        about: 'Voice actress',
+        birthday: null,
+        imageUrl: REAL,
+        alternativeNames: ['Shouko Kawachi'],
+      },
+    ] as never)
+    expect(executed.map((q) => q.sql).join()).not.toContain('character')
+  })
+
+  test('fetchMalPerson: a character task asks MAL nothing', async () => {
+    await expect(
+      fetchMalPerson({ payload: { personId: 71, kind: 'character' } } as never)
+    ).rejects.toThrow('person_id_is_not_a_character_id')
+  })
+
   test('malPerson.saveMalPerson: retratos placeholder no se insertan', async () => {
     const person = (
       kind: 'staff' | 'character',
@@ -193,8 +218,6 @@ describe('writers que no pasan por saveMedia (S1)', () => {
     await malPersonRepository.saveMalPerson([
       person('staff', 1, ICON),
       person('staff', 2, REAL_VA),
-      person('character', 3, QUESTION),
-      person('character', 4, REAL),
     ] as never)
     const media = executed.filter((q) =>
       /INSERT INTO (staff|character)_media/.test(q.sql)
@@ -202,7 +225,7 @@ describe('writers que no pasan por saveMedia (S1)', () => {
     const srcs = media.flatMap((q) =>
       q.params.filter((p) => typeof p === 'string')
     )
-    expect(srcs.sort()).toEqual([REAL, REAL_VA].sort())
+    expect(srcs).toEqual([REAL_VA])
   })
 
   test('malCharacters.saveMalCharacters: retratos de personaje y de seiyuu', async () => {

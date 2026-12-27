@@ -1,15 +1,14 @@
+import type { ScrapingTask } from 'types/index.js'
 import { CONFIG } from '../config/config.js'
 import { fetcher } from '../libs/fetcher.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
 import type { ProxyTarget } from '../libs/transport.js'
-import type { ScrapingTask } from 'types/index.js'
 
 /**
  * Ficha de persona de la API oficial de MAL (`/v2/people/{id}`).
  *
- * Sirve para **personajes y staff** por igual: en MAL ambos son "personas",
- * así que el id de personaje de una ficha de anime es un id de persona y su
- * ficha trae nombre, nombre nativo, biografía,Aliases y retrato.
+ * Solo sirve para el **staff**: MAL numera personajes y personas por separado,
+ * así que un id de personaje aquí devuelve a otra persona.
  *
  * Ventaja frente a la ficha HTML: son ~1 KB por persona en vez de ~200 KB, y
  * el retrato viene en la respuesta. La versión grande se **deduce de la URL**
@@ -47,12 +46,15 @@ export interface MalPersonPayload {
 export const fetchMalPerson = async (
   task: ScrapingTask,
   proxy?: ProxyTarget
-): Promise<{ person: MalPersonPayload; kind: 'staff' | 'character' }> => {
+): Promise<{ person: MalPersonPayload; kind: 'staff' }> => {
   const { personId, kind } = task.payload as {
     personId?: number
     kind?: 'staff' | 'character'
   }
   if (!personId) throw new SkippedTaskError('missing:personId')
+  // MAL numbers characters and people apart: person 71 is not character 71.
+  if (kind === 'character')
+    throw new SkippedTaskError('person_id_is_not_a_character_id')
 
   const clientId = CONFIG.MAL_CLIENT_ID
   if (!clientId) throw new SkippedTaskError('missing:MAL_CLIENT_ID')
@@ -92,7 +94,7 @@ export const fetchMalPerson = async (
       birthday: response.birthday ?? null,
       deathDate: response.death_date ?? null,
     },
-    kind: kind === 'character' ? 'character' : 'staff',
+    kind: 'staff',
   }
 }
 

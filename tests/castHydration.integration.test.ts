@@ -2,8 +2,8 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { sql } from 'drizzle-orm'
 import { db } from '../src/libs/db.js'
 import { processAnilistMedia } from '../src/processors/anilistMedia.js'
-import { anilistMediaRepository } from '../src/repositories/anilistMedia.js'
 import { anilistRepository } from '../src/repositories/anilist.js'
+import { anilistMediaRepository } from '../src/repositories/anilistMedia.js'
 import { jikanRepository } from '../src/repositories/jikan.js'
 import { malCharactersRepository } from '../src/repositories/malCharacters.js'
 import { malPersonRepository } from '../src/repositories/malPerson.js'
@@ -38,10 +38,16 @@ const CHARACTER_FILTER = sql`(mal_id BETWEEN 990000 AND 999999 OR mal_id BETWEEN
 const cleanup = async () => {
   await db.execute(sql`DELETE FROM character WHERE ${CHARACTER_FILTER}`)
   await db.execute(
-    sql`DELETE FROM anime WHERE mal_id IN (${sql.join(ANIME_IDS.map((id) => sql`${id}`), sql`, `)})`
+    sql`DELETE FROM anime WHERE mal_id IN (${sql.join(
+      ANIME_IDS.map((id) => sql`${id}`),
+      sql`, `
+    )})`
   )
   await db.execute(
-    sql`DELETE FROM manga WHERE mal_id IN (${sql.join(MANGA_IDS.map((id) => sql`${id}`), sql`, `)})`
+    sql`DELETE FROM manga WHERE mal_id IN (${sql.join(
+      MANGA_IDS.map((id) => sql`${id}`),
+      sql`, `
+    )})`
   )
 }
 
@@ -89,7 +95,8 @@ const deep = (
   externalLinks: [],
 })
 
-const POSTER = 'https://s4.anilist.co/file/anilistcdn/character/large/b995002.png'
+const POSTER =
+  'https://s4.anilist.co/file/anilistcdn/character/large/b995002.png'
 const DEFAULT_POSTER =
   'https://s4.anilist.co/file/anilistcdn/character/large/default.jpg'
 
@@ -136,8 +143,14 @@ describe.skipIf(!RUN)('pase profundo de AniList (Postgres local)', () => {
         {
           mediaType: 'ANIME',
           media: deep(ANIME, 'ANIME', animeEdges, [
-            { relationType: 'SEQUEL', node: { id: 1, idMal: RELATED_ANIME, type: 'ANIME' } },
-            { relationType: 'SIDE_STORY', node: { id: 2, idMal: MANGA, type: 'MANGA' } },
+            {
+              relationType: 'SEQUEL',
+              node: { id: 1, idMal: RELATED_ANIME, type: 'ANIME' },
+            },
+            {
+              relationType: 'SIDE_STORY',
+              node: { id: 2, idMal: MANGA, type: 'MANGA' },
+            },
           ]),
         },
         task(ANIME)
@@ -145,9 +158,17 @@ describe.skipIf(!RUN)('pase profundo de AniList (Postgres local)', () => {
       processAnilistMedia(
         {
           mediaType: 'MANGA',
-          media: deep(MANGA, 'MANGA', [edge(995004, 'MAIN', 'Manga Hero')], [
-            { relationType: 'SIDE_STORY', node: { id: 3, idMal: RELATED_MANGA, type: 'MANGA' } },
-          ]),
+          media: deep(
+            MANGA,
+            'MANGA',
+            [edge(995004, 'MAIN', 'Manga Hero')],
+            [
+              {
+                relationType: 'SIDE_STORY',
+                node: { id: 3, idMal: RELATED_MANGA, type: 'MANGA' },
+              },
+            ]
+          ),
         },
         task(MANGA, 'MANGA')
       ),
@@ -158,7 +179,12 @@ describe.skipIf(!RUN)('pase profundo de AniList (Postgres local)', () => {
       processAnilistMedia(
         {
           mediaType: 'ANIME',
-          media: deep(123456, 'ANIME', [edge(995005, 'MAIN', 'Wrong Cast')], []),
+          media: deep(
+            123456,
+            'ANIME',
+            [edge(995005, 'MAIN', 'Wrong Cast')],
+            []
+          ),
         },
         task(OTHER_ANIME)
       )
@@ -208,7 +234,11 @@ describe.skipIf(!RUN)('pase profundo de AniList (Postgres local)', () => {
       { character_id: ANILIST_BASE + 995003, mal_id: null, anilist_id: 995003 },
       { character_id: ANILIST_BASE + 995004, mal_id: null, anilist_id: 995004 },
     ])
-    const created = await rows<{ mal_id: number; name: string; anilist_id: number | null }>(sql`
+    const created = await rows<{
+      mal_id: number
+      name: string
+      anilist_id: number | null
+    }>(sql`
       SELECT mal_id, name, anilist_id FROM character
       WHERE mal_id IN (${ANILIST_BASE + 995003}, ${KAZUMA}) ORDER BY mal_id
     `)
@@ -232,8 +262,20 @@ describe.skipIf(!RUN)('pase profundo de AniList (Postgres local)', () => {
       ORDER BY character_id
     `)
     expect(media).toEqual([
-      { character_id: AQUA, src: 'https://cdn.myanimelist.net/aqua.jpg', size: null, source: 'mal', priority: 20 },
-      { character_id: KAZUMA, src: POSTER, size: null, source: 'anilist', priority: 30 },
+      {
+        character_id: AQUA,
+        src: 'https://cdn.myanimelist.net/aqua.jpg',
+        size: null,
+        source: 'mal',
+        priority: 20,
+      },
+      {
+        character_id: KAZUMA,
+        src: POSTER,
+        size: null,
+        source: 'anilist',
+        priority: 30,
+      },
     ])
   })
 
@@ -252,194 +294,219 @@ describe.skipIf(!RUN)('pase profundo de AniList (Postgres local)', () => {
       await rows(sql`
         SELECT related_manga_id, relation_type FROM manga_relation WHERE manga_id = ${MANGA}
       `)
-    ).toEqual([{ related_manga_id: RELATED_MANGA, relation_type: 'Side Story' }])
+    ).toEqual([
+      { related_manga_id: RELATED_MANGA, relation_type: 'Side Story' },
+    ])
     expect(
-      await rows(sql`SELECT character_id, role FROM manga_character WHERE manga_id = ${MANGA}`)
+      await rows(
+        sql`SELECT character_id, role FROM manga_character WHERE manga_id = ${MANGA}`
+      )
     ).toEqual([{ character_id: ANILIST_BASE + 995004, role: 'Main' }])
   })
 })
 
-describe.skipIf(!RUN)('S1 uno a uno: homónimos dentro del reparto (Postgres local)', () => {
-  beforeAll(async () => {
-    await cleanup()
-    await db.execute(sql`INSERT INTO anime (mal_id, title) VALUES (${GUARDS_ANIME}, 'Guards Test')`)
-    await db.execute(sql`INSERT INTO character (mal_id, name) VALUES (${GUARD}, 'Guard')`)
-    await db.execute(sql`
+describe.skipIf(!RUN)(
+  'S1 uno a uno: homónimos dentro del reparto (Postgres local)',
+  () => {
+    beforeAll(async () => {
+      await cleanup()
+      await db.execute(
+        sql`INSERT INTO anime (mal_id, title) VALUES (${GUARDS_ANIME}, 'Guards Test')`
+      )
+      await db.execute(
+        sql`INSERT INTO character (mal_id, name) VALUES (${GUARD}, 'Guard')`
+      )
+      await db.execute(sql`
       INSERT INTO anime_character (anime_id, character_id, role)
       VALUES (${GUARDS_ANIME}, ${GUARD}, 'Supporting')
     `)
-    const guards = [
-      edge(995010, 'BACKGROUND', 'Guard'),
-      edge(995011, 'BACKGROUND', 'Guard'),
-    ]
-    const run = (edges: AniListCharacterEdge[]) =>
-      anilistMediaRepository.saveAnilistMedia([
-        processAnilistMedia(
-          { mediaType: 'ANIME', media: deep(GUARDS_ANIME, 'ANIME', edges, []) },
-          task(GUARDS_ANIME)
-        ),
-      ])
-    await run(guards)
-    // Otra corrida con el orden invertido: mismo resultado.
-    await run([...guards].reverse())
-  })
+      const guards = [
+        edge(995010, 'BACKGROUND', 'Guard'),
+        edge(995011, 'BACKGROUND', 'Guard'),
+      ]
+      const run = (edges: AniListCharacterEdge[]) =>
+        anilistMediaRepository.saveAnilistMedia([
+          processAnilistMedia(
+            {
+              mediaType: 'ANIME',
+              media: deep(GUARDS_ANIME, 'ANIME', edges, []),
+            },
+            task(GUARDS_ANIME)
+          ),
+        ])
+      await run(guards)
+      // Otra corrida con el orden invertido: mismo resultado.
+      await run([...guards].reverse())
+    })
 
-  afterAll(cleanup)
+    afterAll(cleanup)
 
-  test('ninguno de los dos toma el personaje de MAL; resultado estable entre corridas', async () => {
-    expect(
-      await rows(sql`
+    test('ninguno de los dos toma el personaje de MAL; resultado estable entre corridas', async () => {
+      expect(
+        await rows(sql`
         SELECT character_id, role FROM anime_character
         WHERE anime_id = ${GUARDS_ANIME} ORDER BY character_id
       `)
-    ).toEqual([
-      { character_id: GUARD, role: 'Supporting' },
-      { character_id: ANILIST_BASE + 995010, role: 'Background' },
-      { character_id: ANILIST_BASE + 995011, role: 'Background' },
-    ])
-    expect(
-      await rows(sql`
+      ).toEqual([
+        { character_id: GUARD, role: 'Supporting' },
+        { character_id: ANILIST_BASE + 995010, role: 'Background' },
+        { character_id: ANILIST_BASE + 995011, role: 'Background' },
+      ])
+      expect(
+        await rows(sql`
         SELECT character_id, anilist_id FROM character_external
         WHERE character_id IN (${GUARD}, ${ANILIST_BASE + 995010}, ${ANILIST_BASE + 995011})
         ORDER BY character_id
       `)
-    ).toEqual([
-      { character_id: ANILIST_BASE + 995010, anilist_id: 995010 },
-      { character_id: ANILIST_BASE + 995011, anilist_id: 995011 },
-    ])
-  })
-})
+      ).toEqual([
+        { character_id: ANILIST_BASE + 995010, anilist_id: 995010 },
+        { character_id: ANILIST_BASE + 995011, anilist_id: 995011 },
+      ])
+    })
+  }
+)
 
-describe.skipIf(!RUN)('escritores de MAL y parche de AniList (Postgres local)', () => {
-  beforeAll(async () => {
-    await cleanup()
-    await db.execute(sql`INSERT INTO anime (mal_id, title) VALUES (${ANIME}, 'MAL Test')`)
-    await db.execute(sql`
+describe.skipIf(!RUN)(
+  'escritores de MAL y parche de AniList (Postgres local)',
+  () => {
+    beforeAll(async () => {
+      await cleanup()
+      await db.execute(
+        sql`INSERT INTO anime (mal_id, title) VALUES (${ANIME}, 'MAL Test')`
+      )
+      await db.execute(sql`
       INSERT INTO character (mal_id, name, name_kanji) VALUES
         (990601, 'Old Romaji', 'Satou Kazuma'),
         (990603, 'Real Native', '本物'),
         (990604, 'Personaje 990604', 'Romaji Person')
     `)
-    await db.execute(sql`
+      await db.execute(sql`
       INSERT INTO character_external (character_id, mal_id, anilist_id, created_at, updated_at)
       VALUES (990601, NULL, 997001, now(), now())
     `)
-  })
-
-  afterAll(cleanup)
-
-  test('S4/S8: página de personajes: nativo solo no-ASCII, romaji limpiado, mal_id externo', async () => {
-    const character = (characterId: number, nativeName: string | null) => ({
-      animeId: ANIME,
-      characterId,
-      name: `Character ${characterId}`,
-      nativeName,
-      role: 'Main',
-      favourites: 0,
-      image: null,
     })
-    await malCharactersRepository.saveMalCharacters([
-      {
-        animeId: ANIME,
-        characters: [
-          character(990601, null),
-          character(990602, '佐藤'),
-          character(990603, 'Romaji Only'),
-        ],
-        voiceActors: [],
-      },
-    ])
 
-    expect(
-      await rows(sql`
+    afterAll(cleanup)
+
+    test('S4/S8: página de personajes: nativo solo no-ASCII, romaji limpiado, mal_id externo', async () => {
+      const character = (characterId: number, nativeName: string | null) => ({
+        animeId: ANIME,
+        characterId,
+        name: `Character ${characterId}`,
+        nativeName,
+        role: 'Main',
+        favourites: 0,
+        image: null,
+      })
+      await malCharactersRepository.saveMalCharacters([
+        {
+          animeId: ANIME,
+          characters: [
+            character(990601, null),
+            character(990602, '佐藤'),
+            character(990603, 'Romaji Only'),
+          ],
+          voiceActors: [],
+        },
+      ])
+
+      expect(
+        await rows(sql`
         SELECT mal_id, name_kanji FROM character
         WHERE mal_id IN (990601, 990602, 990603) ORDER BY mal_id
       `)
-    ).toEqual([
-      { mal_id: 990601, name_kanji: null },
-      { mal_id: 990602, name_kanji: '佐藤' },
-      { mal_id: 990603, name_kanji: '本物' },
-    ])
-    expect(
-      await rows(sql`
+      ).toEqual([
+        { mal_id: 990601, name_kanji: null },
+        { mal_id: 990602, name_kanji: '佐藤' },
+        { mal_id: 990603, name_kanji: '本物' },
+      ])
+      expect(
+        await rows(sql`
         SELECT character_id, mal_id, anilist_id FROM character_external
         WHERE character_id IN (990601, 990602, 990603) ORDER BY character_id
       `)
-    ).toEqual([
-      { character_id: 990601, mal_id: 990601, anilist_id: 997001 },
-      { character_id: 990602, mal_id: 990602, anilist_id: null },
-      { character_id: 990603, mal_id: 990603, anilist_id: null },
-    ])
-  })
-
-  test('S4/S8: ficha de persona: romaji fuera de name_kanji y mal_id externo', async () => {
-    await malPersonRepository.saveMalPerson([
-      {
-        kind: 'character',
-        id: 990604,
-        name: 'Person Character',
-        givenName: null,
-        familyName: null,
-        nativeName: 'Romaji Again',
-        about: 'About',
-        birthday: null,
-        imageUrl: null,
-        alternativeNames: [],
-      },
-    ] as never)
-
-    expect(
-      await rows(sql`SELECT name, name_kanji, about FROM character WHERE mal_id = 990604`)
-    ).toEqual([{ name: 'Person Character', name_kanji: null, about: 'About' }])
-    expect(
-      await rows(sql`SELECT mal_id FROM character_external WHERE character_id = 990604`)
-    ).toEqual([{ mal_id: 990604 }])
-  })
-
-  test('S4: el escritor heredado de Jikan no guarda romaji como name_kanji', async () => {
-    const jikan = (malId: number, nameKanji: string) => ({
-      character: { malId, name: `Jikan ${malId}`, nameKanji, about: null },
-      nicknames: [],
-      characterMedia: [],
+      ).toEqual([
+        { character_id: 990601, mal_id: 990601, anilist_id: 997001 },
+        { character_id: 990602, mal_id: 990602, anilist_id: null },
+        { character_id: 990603, mal_id: 990603, anilist_id: null },
+      ])
     })
-    await jikanRepository.saveCharacter([
-      jikan(990605, 'Black, Jet'),
-      jikan(990606, ' 吉田 '),
-    ] as never)
-    expect(
-      await rows(sql`
+
+    test('a person sheet never touches the character with the same id', async () => {
+      await malPersonRepository.saveMalPerson([
+        {
+          kind: 'character',
+          id: 990604,
+          name: 'Voice Actor',
+          givenName: null,
+          familyName: null,
+          nativeName: '声優',
+          about: 'About',
+          birthday: null,
+          imageUrl: null,
+          alternativeNames: ['Alias'],
+        },
+      ] as never)
+
+      expect(
+        await rows(sql`SELECT name, about FROM character WHERE mal_id = 990604`)
+      ).toEqual([{ name: 'Personaje 990604', about: null }])
+      expect(
+        await rows(
+          sql`SELECT 1 FROM character_nickname WHERE character_id = 990604`
+        )
+      ).toEqual([])
+    })
+
+    test('S4: el escritor heredado de Jikan no guarda romaji como name_kanji', async () => {
+      const jikan = (malId: number, nameKanji: string) => ({
+        character: { malId, name: `Jikan ${malId}`, nameKanji, about: null },
+        nicknames: [],
+        characterMedia: [],
+      })
+      await jikanRepository.saveCharacter([
+        jikan(990605, 'Black, Jet'),
+        jikan(990606, ' 吉田 '),
+      ] as never)
+      expect(
+        await rows(sql`
         SELECT mal_id, name_kanji FROM character
         WHERE mal_id IN (990605, 990606) ORDER BY mal_id
       `)
-    ).toEqual([
-      { mal_id: 990605, name_kanji: null },
-      { mal_id: 990606, name_kanji: '吉田' },
-    ])
-  })
+      ).toEqual([
+        { mal_id: 990605, name_kanji: null },
+        { mal_id: 990606, name_kanji: '吉田' },
+      ])
+    })
 
-  test('S7: el parche de AniList solo rellena lo vacío', async () => {
-    await db.execute(sql`
+    test('S7: el parche de AniList solo rellena lo vacío', async () => {
+      await db.execute(sql`
       INSERT INTO anime (mal_id, title, synopsis, source, trailer_youtube_id)
       VALUES (990701, 'Patch Test', 'MAL synopsis', NULL, '')
     `)
-    await anilistRepository.saveAnimeBanners([
-      {
-        animeMedias: [],
-        animePatch: {
-          malId: 990701,
-          synopsis: 'AniList synopsis',
-          source: 'Manga',
-          trailerYoutubeId: 'abc123',
+      await anilistRepository.saveAnimeBanners([
+        {
+          animeMedias: [],
+          animePatch: {
+            malId: 990701,
+            synopsis: 'AniList synopsis',
+            source: 'Manga',
+            trailerYoutubeId: 'abc123',
+          },
         },
-      },
-    ] as never)
+      ] as never)
 
-    expect(
-      await rows(sql`
+      expect(
+        await rows(sql`
         SELECT synopsis, source, trailer_youtube_id FROM anime WHERE mal_id = 990701
       `)
-    ).toEqual([
-      { synopsis: 'MAL synopsis', source: 'Manga', trailer_youtube_id: 'abc123' },
-    ])
-  })
-})
+      ).toEqual([
+        {
+          synopsis: 'MAL synopsis',
+          source: 'Manga',
+          trailer_youtube_id: 'abc123',
+        },
+      ])
+    })
+  }
+)
