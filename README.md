@@ -653,6 +653,9 @@ bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokpl
 | `--deadline S` | No empieza lotes ni reintentos pasado ese tiempo (por defecto 14400) |
 | `--limit N` | Máximo de ids por paso, para la primera corrida |
 | `--only a,b` | Solo esos pasos |
+| `--rate N` | Autores: peticiones por segundo (2; máximo 8). Un 429 vuelve a 2 |
+| `--daily-cap N` | Autores: peticiones a FxEmbed por día (3000) |
+| `--drain` | Autores: pasadas sobre todo lo pendiente hasta que una halle menos del 2% |
 
 - Solo rellena huecos. Correcciones, fusiones de artistas y borrados siguen
   siendo manuales (`correct:entity-facts`, `artists:merge`).
@@ -662,7 +665,8 @@ bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokpl
   `task_type`): primero lo nunca intentado, después lo más antiguo pasado el
   intervalo. Una fila de `ingest.task_policy` cambia el intervalo de un paso.
 - Un paso que falla no frena al resto; sale con código 1 y vuelve a intentar.
-- Dos corridas a la vez no: la segunda sale sin hacer nada.
+- Dos corridas del mismo paso a la vez no: la segunda sale sin hacer nada.
+  Con `--only` y pasos distintos sí pueden ir juntas.
 - Logos de revistas: solo los revisados a ojo (`reviewed.ts`).
 - Studios usa `TMDB_API_KEY`.
 - Autores (`images:authors`): foto del perfil de X que ya está enlazado, por la

@@ -3,9 +3,12 @@
  *
  * Usage: bun dist/src/scripts/enrichRefresh.js [--dry] [--allow-remote]
  *        [--deadline SECONDS] [--limit N] [--only step,step]
+ *        [--rate N] [--daily-cap N] [--drain]
  *
  * `--dry` only counts what is due: no provider is called, nothing is written.
- * `--limit` is per step. Exit 1 when a step failed.
+ * `--limit` is per step. Exit 1 when a step failed. The last three are for the
+ * author pictures: requests a second (2, at most 8), requests a day (3000) and
+ * passes until one finds under 2% new.
  */
 import { CONFIG } from '../config/config.js'
 import { parseRefreshArgs } from '../libs/enrich-refresh/args.js'
@@ -22,19 +25,20 @@ const main = async () => {
   const { db, pool, closeDb } = await import('../libs/db.js')
   const themes = createThemesPages()
   try {
-    const all = refreshSteps(db, themes)
+    const all = refreshSteps(db, themes, args)
+    const chosen = all.filter((s) => args.only?.includes(s.name) ?? true)
     const unknown = args.only?.filter((n) => !all.some((s) => s.name === n))
     if (unknown?.length) throw new Error(`Unknown step: ${unknown.join(',')}`)
-    const ran = await withRefreshLock(pool, () =>
-      runRefresh(
-        all.filter((s) => args.only?.includes(s.name) ?? true),
-        {
+    const ran = await withRefreshLock(
+      pool,
+      () =>
+        runRefresh(chosen, {
           state: createState(db),
           dry: args.dry,
           limit: args.limit,
           deadline: Date.now() + args.deadlineSeconds * 1_000,
-        }
-      )
+        }),
+      chosen.map((s) => s.name)
     )
     if (!ran) {
       console.log('another enrich:refresh is running; nothing done')

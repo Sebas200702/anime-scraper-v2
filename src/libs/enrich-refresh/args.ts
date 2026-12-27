@@ -1,3 +1,5 @@
+import { MAX_RATE } from '../images/authors/profile.js'
+
 export interface RefreshArgs {
   dry: boolean
   allowRemote: boolean
@@ -5,6 +7,10 @@ export interface RefreshArgs {
   /** Most ids one step takes in this run. */
   limit?: number
   only?: string[]
+  /** Author pictures, for a one-off over the backlog. */
+  rate?: number
+  dailyCap?: number
+  drain?: boolean
 }
 
 const positive = (flag: string, value: string | undefined): number => {
@@ -23,7 +29,12 @@ export const parseRefreshArgs = (argv: readonly string[]): RefreshArgs => {
     const arg = argv[i]
     if (arg === '--dry') args.dry = true
     else if (arg === '--allow-remote') args.allowRemote = true
-    else if (arg === '--deadline')
+    else if (arg === '--drain') args.drain = true
+    else if (arg === '--daily-cap') args.dailyCap = positive(arg, argv[++i])
+    else if (arg === '--rate') {
+      args.rate = positive(arg, argv[++i])
+      if (args.rate > MAX_RATE) throw new Error('Invalid --rate')
+    } else if (arg === '--deadline')
       args.deadlineSeconds = positive(arg, argv[++i])
     else if (arg === '--limit') args.limit = positive(arg, argv[++i])
     else if (arg === '--only') {

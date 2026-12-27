@@ -7,8 +7,9 @@ import { pictureUrl } from './handle.js'
 
 const API = 'https://api.fxtwitter.com/2/profile/'
 const HEADERS = { 'User-Agent': 'anime-catalogue-enrich/1.0' }
-/** Two requests a second, far under FxEmbed's 1,000 a minute. */
-const GAP_MS = 500
+/** Requests a second, far under FxEmbed's 1,000 a minute. */
+export const DEFAULT_RATE = 2
+export const MAX_RATE = 8
 
 export type Profile =
   | { kind: 'picture'; url: string }
@@ -26,18 +27,31 @@ export interface ProfileDeps {
   fetch?: (url: string, init?: RequestInit) => Promise<Response>
   wait?: (ms: number) => Promise<unknown>
   now?: () => number
+  rate?: number
 }
 
 export const createProfiles = ({
-  fetch: request = (url, init) => politeFetch(url, init),
+  fetch: send,
   wait = Bun.sleep,
   now = Date.now,
+  rate = DEFAULT_RATE,
 }: ProfileDeps = {}) => {
   let free = 0
+  let gap = 1_000 / rate
+  /** A 429 or `Retry-After`: everything pauses and slows to the default. */
+  const backOff = (ms: number) => {
+    gap = Math.max(gap, 1_000 / DEFAULT_RATE)
+    free = Math.max(free, now() + ms)
+    return wait(ms)
+  }
+  const request =
+    send ??
+    ((url: string, init?: RequestInit) => politeFetch(url, init, backOff))
   const paced = async (url: string, init?: RequestInit) => {
-    const left = free - now()
-    if (left > 0) await wait(left)
-    free = now() + GAP_MS
+    // The slot is taken before waiting: requests in flight do not share one.
+    const at = Math.max(now(), free)
+    free = at + gap
+    if (at > now()) await wait(at - now())
     return request(url, { ...init, headers: HEADERS })
   }
 

@@ -4,8 +4,11 @@
  */
 import type { Profile } from '../../images/authors/profile.js'
 
-/** First pass and up to two more. */
+/** First pass and up to two more; a draining run goes further. */
 const PASSES = 3
+const MAX_DRAIN_PASSES = 20
+/** A pass of a draining run that finds less than this share is the last. */
+const MIN_YIELD = 0.02
 export const PASS_GAP_MS = 5 * 60_000
 
 /** `null` when today's requests are spent. */
@@ -16,6 +19,11 @@ export interface Clock {
   wait: (ms: number) => Promise<unknown>
   /** Nothing is asked, or waited for, past it. */
   deadline?: number
+  /** Requests in flight at once. */
+  parallel?: number
+  /** Passes go on while they still find pictures. */
+  drain?: boolean
+  onPass?: (pass: number, asked: number, found: number) => void
 }
 
 /**
@@ -25,23 +33,52 @@ export interface Clock {
 export const askInPasses = async <T extends { handle: string }>(
   items: T[],
   ask: Ask,
-  { now, wait, deadline = Number.POSITIVE_INFINITY }: Clock,
-  settle: (item: T, profile: Profile | null) => Promise<void>
+  {
+    now,
+    wait,
+    deadline = Number.POSITIVE_INFINITY,
+    parallel = 1,
+    drain = false,
+    onPass,
+  }: Clock,
+  settle: (item: T, profile: Profile | null) => Promise<unknown>
 ) => {
   let open = items.map((item) => ({ item, at: 0 }))
   for (let pass = 1; open.length; pass++) {
     const missed: typeof open = []
-    for (const { item, at } of open) {
-      const due = pass === 1 ? now() : Math.max(now(), at + PASS_GAP_MS)
-      if (due >= deadline) {
-        await settle(item, null)
-        continue
+    let next = 0
+    let found = 0
+    const worker = async () => {
+      while (next < open.length) {
+        const { item, at } = open[next++]!
+        const due = pass === 1 ? now() : Math.max(now(), at + PASS_GAP_MS)
+        if (due >= deadline) {
+          await settle(item, null)
+          continue
+        }
+        if (due > now()) await wait(due - now())
+        const profile = await ask(item.handle)
+        if (profile?.kind === 'miss') missed.push({ item, at: now() })
+        else {
+          if (profile?.kind === 'picture') found++
+          await settle(item, profile)
+        }
       }
-      if (due > now()) await wait(due - now())
-      const profile = await ask(item.handle)
-      if (profile?.kind === 'miss' && pass < PASSES)
-        missed.push({ item, at: now() })
-      else await settle(item, profile)
+    }
+    // All end before an error leaves: none may write after the run closed.
+    const ends = await Promise.allSettled(
+      Array.from({ length: parallel }, worker)
+    )
+    const failure = ends.find((end) => end.status === 'rejected')
+    if (failure) throw failure.reason
+    onPass?.(pass, open.length, found)
+
+    const last =
+      pass >= PASSES &&
+      (!drain || found < open.length * MIN_YIELD || pass >= MAX_DRAIN_PASSES)
+    if (last) {
+      for (const { item } of missed) await settle(item, { kind: 'miss' })
+      return
     }
     open = missed
   }

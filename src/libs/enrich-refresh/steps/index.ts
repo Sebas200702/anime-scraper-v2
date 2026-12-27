@@ -8,7 +8,7 @@ import type { createThemesPages } from '../themes.js'
 import type { Step } from '../types.js'
 import { aboutStep } from './about.js'
 import { artistImagesStep } from './artists.js'
-import { authorSteps } from './authors.js'
+import { type AuthorOptions, authorSteps } from './authors.js'
 import { entityStep } from './entity.js'
 import { magazineLogosStep, studioLogosStep } from './logos.js'
 import { musicStep } from './music.js'
@@ -16,7 +16,8 @@ import { wikidataStep } from './wikidata.js'
 
 export const refreshSteps = (
   db: typeof Database,
-  themes: ReturnType<typeof createThemesPages>
+  themes: ReturnType<typeof createThemesPages>,
+  { rate, ...authors }: AuthorOptions & { rate?: number } = {}
 ): Step[] => {
   const cache = new Map<string, unknown>()
   // Query answers live for this run only.
@@ -41,6 +42,9 @@ export const refreshSteps = (
     artistImagesStep(db, themes.pages),
     studioLogosStep(),
     magazineLogosStep(),
-    ...authorSteps(db, createProfiles()),
+    ...authorSteps(db, createProfiles({ rate }), {
+      parallel: rate,
+      ...authors,
+    }),
   ]
 }

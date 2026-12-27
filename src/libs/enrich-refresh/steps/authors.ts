@@ -14,6 +14,11 @@ export interface AuthorOptions {
   now?: () => number
   wait?: (ms: number) => Promise<unknown>
   dailyCap?: number
+  /** Requests in flight at once. */
+  parallel?: number
+  /** Passes over the whole backlog until they stop finding pictures. */
+  drain?: boolean
+  log?: (line: string) => void
 }
 
 export const authorSteps = (
@@ -23,6 +28,9 @@ export const authorSteps = (
     now = Date.now,
     wait = Bun.sleep,
     dailyCap = DAILY_REQUESTS,
+    parallel = 1,
+    drain = false,
+    log = console.log,
   }: AuthorOptions = {}
 ): Step[] => {
   const today = () => new Date(now()).toISOString().slice(0, 10)
@@ -46,7 +54,8 @@ export const authorSteps = (
     // Only those without one stay candidates; a first miss comes back sooner.
     intervalDays: 30,
     soonDays: 3,
-    batch: 1_000,
+    // A draining run takes the backlog whole: its passes are over all of it.
+    batch: drain ? Number.MAX_SAFE_INTEGER : 1_000,
     candidates: () => store.pictureless(db),
     async run(ids, deadline) {
       stop()
@@ -62,7 +71,15 @@ export const authorSteps = (
       await askInPasses(
         open,
         ask,
-        { now, wait, deadline },
+        {
+          now,
+          wait,
+          deadline,
+          parallel,
+          drain,
+          onPass: (pass, asked, found) =>
+            log(`images:authors pass ${pass}: asked ${asked}, found ${found}`),
+        },
         async ({ id }, profile) => {
           if (!profile) return void again.push(id)
           if (profile.kind === 'error') return void failed.push(id)
@@ -88,7 +105,7 @@ export const authorSteps = (
     probe: (url) => profiles.probe(url),
     ask,
     handle: async (id) => (await own()).get(id),
-    clock: { now, wait },
+    clock: { now, wait, parallel },
   })
 
   return [check, fill]
