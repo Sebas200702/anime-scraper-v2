@@ -27,7 +27,7 @@ export const collectStaffFacts = (staff: StaffFactsInput[]) => {
   for (const s of staff) {
     const mapped = mapAnilistGender(s.gender)
     if (mapped) gender.set(s.anilistId, mapped)
-    if (s.favourites !== null) favorites.set(s.anilistId, s.favourites)
+    if (s.favourites != null) favorites.set(s.anilistId, s.favourites)
   }
   const rows = (map: Map<number, string | number>): AnilistValue[] =>
     [...map].map(([anilistId, value]) => ({ anilistId, value }))

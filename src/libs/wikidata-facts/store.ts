@@ -32,7 +32,8 @@ const LOAD: Record<FactKind, SQL> = {
         END AS anilist,
         c.gender, c.date_of_birth::text AS date_of_birth, c.blood_type,
         c.height::text AS height,
-        (regexp_match(c.about, ${ABOUT_BIRTHDAY_PATTERN}::text, 'i'))[1]
+        (SELECT string_agg(COALESCE(NULLIF(m[1], ''), '?'), E'\\n')
+          FROM regexp_matches(c.about, ${ABOUT_BIRTHDAY_PATTERN}::text, 'gi') AS m)
           AS birthday
       FROM character c
       LEFT JOIN character_external ce ON ce.character_id = c.mal_id

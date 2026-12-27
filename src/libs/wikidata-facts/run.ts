@@ -34,6 +34,10 @@ export interface FactsDeps {
   log?: (line: string) => void
 }
 
+/** A skipped chunk means the run is incomplete. */
+export const exitCodeFor = (report: FactsReport): 0 | 1 =>
+  Object.values(report).some((kind) => kind.failedChunks > 0) ? 1 : 0
+
 const lookup = async (
   deps: FactsDeps,
   kind: FactKind,

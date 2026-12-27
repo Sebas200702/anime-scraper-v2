@@ -2,7 +2,7 @@ import type { Entity, RawFacts } from '../../types/wikidataFacts.js'
 import type { ItemsById } from './parse.js'
 
 export type Match =
-  | { kind: 'match'; facts: RawFacts }
+  | { kind: 'match'; facts: RawFacts; anilistOnly?: boolean }
   | { kind: 'none' | 'ambiguous' | 'conflict' }
 
 /**
@@ -22,5 +22,6 @@ export const matchEntity = (
   const [first, second] = found.map((items) => [...items.entries()][0])
   if (!first) return { kind: 'none' }
   if (second && second[0] !== first[0]) return { kind: 'conflict' }
-  return { kind: 'match', facts: first[1] }
+  const anilistOnly = entity.malId === null || !byMal.has(entity.malId)
+  return { kind: 'match', facts: first[1], anilistOnly }
 }

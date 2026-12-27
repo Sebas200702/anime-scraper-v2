@@ -15,6 +15,7 @@ export type Pending = Partial<Record<FactField, FillRow[]>>
 export const emptyKindReport = (): KindFactsReport => ({
   targets: 0,
   matched: 0,
+  matchedByAnilistOnly: 0,
   failedChunks: 0,
   conflicts: [],
   ambiguousIds: [],
@@ -51,6 +52,7 @@ export const tallyEntity = (
   if (match.kind === 'ambiguous') report.ambiguousIds.push(entity.id)
   if (match.kind !== 'match') return
   report.matched++
+  if (match.anilistOnly) report.matchedByAnilistOnly++
   if (match.facts.monthDayOnly) bump(report, 'month_day_only')
 
   for (const [name, read] of Object.entries(FIELDS[kind])) {

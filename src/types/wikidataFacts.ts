@@ -57,6 +57,8 @@ export interface FieldCount {
 export interface KindFactsReport {
   targets: number
   matched: number
+  /** Of `matched`, those found only through the AniList id. */
+  matchedByAnilistOnly: number
   failedChunks: number
   /** Entity ids whose MAL and AniList ids point to different items. */
   conflicts: number[]

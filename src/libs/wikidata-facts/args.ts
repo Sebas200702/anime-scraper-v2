@@ -45,16 +45,46 @@ export const parseArgs = (argv: readonly string[]): FactsArgs => {
   return args
 }
 
-const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '[::1]'])
+const LOCAL_HOSTS = new Set(['localhost', '127.0.0.1', '::1', '[::1]'])
+const PROTOCOLS = new Set(['postgres:', 'postgresql:'])
 
-/** Refuses a database that is not on this machine. */
+/** Every host the driver could connect to (URL, `host`, `hostaddr`). */
+const hostsOf = ({ hostname, searchParams }: URL): string[] =>
+  [
+    ...(hostname ? [decodeURIComponent(hostname)] : []),
+    ...[...searchParams]
+      .filter(([key]) => /^host(addr)?$/i.test(key))
+      .map(([, value]) => value),
+  ].flatMap((value) => value.split(','))
+
+/** Refuses a database that is not on this machine; refuses when in doubt. */
 export const assertLocalDatabase = (url: string, allowRemote: boolean) => {
   if (allowRemote) return
-  const { hostname, searchParams } = new URL(url)
-  const host = searchParams.get('host') ?? hostname
-  if (!LOCAL_HOSTS.has(host)) {
+  let hosts: string[] = []
+  try {
+    const parsed = new URL(url)
+    if (PROTOCOLS.has(parsed.protocol)) hosts = hostsOf(parsed)
+  } catch {
+    // Unparseable: refused below without echoing the URL (credentials).
+  }
+  const remote = hosts.filter((host) => !LOCAL_HOSTS.has(host))
+  if (hosts.length === 0 || remote.length > 0) {
     throw new Error(
-      `Refusing non-local database host "${host}" (pass --allow-remote)`
+      `Refusing non-local database host "${remote.join(',')}" (pass --allow-remote)`
     )
   }
+}
+
+/** Resume marks and cached answers of one server's database. */
+export const cacheDirFor = (url: string): string => {
+  const { hostname, port, pathname, searchParams } = new URL(url)
+  const last = (key: string) => searchParams.getAll(key).at(-1)
+  const key = [
+    last('host') || hostname,
+    last('port') || port || '5432',
+    pathname.slice(1),
+  ]
+    .map((part) => part.replace(/[^\w.-]+/g, '_'))
+    .join('_')
+  return `.cache/wikidata-facts/${key}`
 }

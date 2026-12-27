@@ -91,12 +91,12 @@ describe.skipIf(!RUN)('wikidata facts store (Postgres)', () => {
 
   test('a character loads the birthday line of its `about`', async () => {
     await db.execute(
-      sql`UPDATE character SET about = ${'Age: 17\nBirthday: May 3\nHeight: 1'}
+      sql`UPDATE character SET about = ${'Age: 17\n__Birthday__: May 3\nBirth year:\nHeight: 1'}
           WHERE mal_id = ${CHARACTER}`
     )
     const loaded = (await store.load('character')).find(
       (e) => e.id === CHARACTER
     )
-    expect(loaded?.current.birthday).toBe('May 3')
+    expect(loaded?.current.birthday).toBe('May 3\n?')
   })
 })

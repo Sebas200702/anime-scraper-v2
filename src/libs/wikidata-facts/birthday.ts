@@ -1,12 +1,17 @@
 /**
  * Agreement between a Wikidata birth date and the birthday already stored:
- * `staff.birthday` (`1998-04-03`, `1998-04`, `1998`) or the `Birthday:` line
- * of `character.about` (`April 3rd, 1998`, `3 April (Aries)`).
+ * `staff.birthday` (`1998-04-03`, `1998-04`, `1998`) or the birth lines of
+ * `character.about` (`April 3rd, 1998`, `3 April (Aries)`), one per line.
  */
 
-/** Postgres/JS pattern whose group is the birthday line of an `about` text. */
-export const ABOUT_BIRTHDAY_PATTERN =
-  '(?:^|\\n)[ \\t]*(?:birthday|birth ?date|date of birth|born|dob)[ \\t]*:[ \\t]*([^\\n\\r]*)'
+/** Markdown and bullet characters around a label. */
+const MARKS = '[ \\t\u3000*_#>\u2022\u00b7\u30fb\u2010\u2013\u2014-]*'
+
+const LABELS =
+  '(?:birth(?: ?(?:day|date|year|month|season))?(?: (?:date|season))?|date of birth|year of birth|born|dob)'
+
+/** Postgres/JS pattern whose group is the value of a birth line of `about`. */
+export const ABOUT_BIRTHDAY_PATTERN = `(?:^|\\n)${MARKS}${LABELS}[ \\t*_]*:[ \\t*_]*([^\\n\\r]*)`
 
 interface Parts {
   year?: number
@@ -49,19 +54,26 @@ const parse = (text: string): Parts | null => {
   return null
 }
 
-/** True without a stored birthday; every part it has must agree. */
+const agreesWithLine = (
+  [year, monthNumber, day]: number[],
+  line: string
+): boolean => {
+  const parts = parse(line.replace(/^[*_\s]+|[*_\s]+$/g, ''))
+  return (
+    parts !== null &&
+    (parts.year ?? year) === year &&
+    (parts.month ?? monthNumber) === monthNumber &&
+    (parts.day ?? day) === day
+  )
+}
+
+/** True without a stored birthday; every part of every line must agree. */
 export const agreesWithBirthday = (
   timestamp: string,
   birthday: string | null | undefined
 ): boolean => {
   const text = birthday?.trim()
   if (!text) return true
-  const parts = parse(text)
-  if (!parts) return false
-  const [year, monthNumber, day] = timestamp.slice(0, 10).split('-').map(Number)
-  return (
-    (parts.year ?? year) === year &&
-    (parts.month ?? monthNumber) === monthNumber &&
-    (parts.day ?? day) === day
-  )
+  const date = timestamp.slice(0, 10).split('-').map(Number)
+  return text.split('\n').every((line) => agreesWithLine(date, line))
 }

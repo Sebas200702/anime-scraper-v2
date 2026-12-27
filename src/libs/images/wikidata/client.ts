@@ -36,6 +36,20 @@ export interface SparqlClientOptions {
   gapMs?: number
   maxAttempts?: number
   wait?: (ms: number) => Promise<void>
+  /**
+   * A 200 without a `results.bindings` array (truncated, or a server timeout
+   * trace appended) is a transient failure and is never cached.
+   */
+  requireBindings?: boolean
+}
+
+const parseAnswer = (text: string): SparqlJson | null => {
+  try {
+    const json = JSON.parse(text) as SparqlJson
+    return Array.isArray(json?.results?.bindings) ? json : null
+  } catch {
+    return null
+  }
 }
 
 const RETRYABLE = new Set([429, 500, 502, 503, 504])
@@ -47,6 +61,7 @@ export const createSparqlClient = ({
   gapMs = 1_000,
   maxAttempts = 3,
   wait = sleep,
+  requireBindings = false,
 }: SparqlClientOptions) => {
   let lastCall = 0
   const stats = { network: 0, cached: 0, retries: 0 }
@@ -54,7 +69,7 @@ export const createSparqlClient = ({
   const query = async (sparql: string): Promise<SparqlJson> => {
     const key = `q-${createHash('sha1').update(sparql).digest('hex')}`
     const hit = await store.get<SparqlJson>(key)
-    if (hit) {
+    if (hit && (!requireBindings || Array.isArray(hit.results?.bindings))) {
       stats.cached++
       return hit
     }
@@ -84,7 +99,14 @@ export const createSparqlClient = ({
       }
 
       if (res.status === 200) {
-        const json = JSON.parse(res.text) as SparqlJson
+        const json = requireBindings
+          ? parseAnswer(res.text)
+          : (JSON.parse(res.text) as SparqlJson)
+        if (!json) {
+          throw new WikidataTransientError(
+            'Wikidata SPARQL failed: unreadable answer'
+          )
+        }
         await store.set(key, json)
         return json
       }
