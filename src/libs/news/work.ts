@@ -1,0 +1,56 @@
+/** Which work a headline is about: the name only, never the sentence. */
+const QUOTED = /(?:^|\s)['‘"“](.{2,120}?)['’"”](?=\s|$|[,.:;!?])/g
+const SEASON_ONLY = /^(the )?(final|\d+(st|nd|rd|th)|second|third) season$/i
+
+export const quotedIn = (text: string): string[] =>
+  [...text.matchAll(QUOTED)]
+    .map((m) => m[1]!)
+    .filter((q) => !SEASON_ONLY.test(q))
+
+/** "X Gets …", "X Season 2 …", "X Anime's …": `X` ends where this starts. */
+const AFTER_WORK = new RegExp(
+  "\\s(?:(?:(?:tv|web) )?anime(?:'s)?|manga|light novel|webtoon|" +
+    "film(?:'s)?|spin-?off|season \\d+|\\d+(?:st|nd|rd|th) season|" +
+    '(?:final|second|third|fourth) season|temporada \\d+|gets?|reveals?|' +
+    'teaser|trailer|' +
+    'unveils?|announces?|casts|streams|ends|concludes|wraps|delays|' +
+    'confirms?|confirma|anuncia|estrena|shares|releases|posts|' +
+    'to (?:stream|end|expand))(?![\\w-])',
+  'i'
+)
+
+const LAUNCH = [
+  /\badaptation of (?:.+?['’]s )?(.+?)(?: novel| manga)?$/i,
+  /\b(?:launch(?:es)?|begins?|starts?)(?: new| a new)? (.+?)(?: manga| novel)$/i,
+]
+const STREAMS =
+  /^(?:hidive|netflix|crunchyroll|hulu|disney\+?) to stream (.+?)(?: anime)?$/i
+const PERSON = [
+  /\b(?:creator|director|actor|actress|author|composer|artist|seiyuu) (.+?) (?:dies|passes|passed)\b/i,
+  /^(.+?) (?:dies|passes away|passed away)\b/i,
+]
+
+const clean = (name: string | undefined): string | undefined => {
+  const out = name
+    ?.replace(/^.*?\b(?:company|studios?)['’]s /i, '')
+    .replace(/[\s,:;–-]+$/, '')
+    .trim()
+  return out && out.length >= 2 && out.length <= 120 ? out : undefined
+}
+
+export const workOf = (title: string): string | undefined => {
+  const quoted = quotedIn(title)[0]
+  if (quoted) return clean(quoted)
+  for (const re of PERSON) {
+    const person = re.exec(title)?.[1]
+    if (person) return clean(person)
+  }
+  const streamed = STREAMS.exec(title)?.[1]
+  if (streamed) return clean(streamed)
+  for (const re of LAUNCH) {
+    const hit = re.exec(title)?.[1]
+    if (hit) return clean(hit)
+  }
+  const at = AFTER_WORK.exec(title)
+  return at ? clean(title.slice(0, at.index).replace(/^new /i, '')) : undefined
+}

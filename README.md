@@ -543,7 +543,10 @@ antes de promover, unificá esos duplicados en la base local.
 ## Noticias (`news`)
 
 Lee feeds, guarda por item el enlace, el titular, la fecha, el tipo de historia
-y hechos sueltos (`news_signal.facts`), agrupa los del mismo hecho
+y hechos sueltos (`news_signal.facts`: el hecho del titular en `events`,
+`eventWork`, `eventSeason`, `eventName`, `announcedBy`, y las fechas en `dated`
+como `rol|valor|sujeto`, solo de frases que dicen qué fechan; sin año queda
+`--04`), agrupa los del mismo hecho
 (`news_story`) y enlaza el catálogo (`news_story_entity`). Nunca guarda el texto
 de una fuente y no escribe artículos. Las tablas son de la app (migración
 `news_*`): aquí no hay migración en `drizzle/`, a propósito. Orden de
@@ -559,7 +562,7 @@ pasada suelta.
 | Anime News Network | `NEWS_FEED_ANN` | on |
 | MyAnimeList | `NEWS_FEED_MAL` | on |
 | Anime Corner | `NEWS_FEED_ANIMECORNER` | on |
-| Anime Hunch | `NEWS_FEED_ANIMEHUNCH` | on |
+| Anime Hunch | `NEWS_FEED_ANIMEHUNCH` | off (rechaza al lector: 415 o página de desafío) |
 | Anmo Sugoi | `NEWS_FEED_ANMOSUGOI` | on |
 | Anime UK News | `NEWS_FEED_ANIMEUK` | off (`ai-train=no`) |
 | Ramen Para Dos | `NEWS_FEED_RAMENPARADOS` | off (`ai-train=no`) |

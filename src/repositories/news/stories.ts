@@ -6,14 +6,33 @@ import {
   sameStory,
 } from '../../libs/news/group.js'
 import type { Link } from '../../libs/news/match.js'
+import { type CatalogIndex, norm } from '../../libs/news/titles.js'
 import { newsStory, newsStoryEntity } from '../../schemas/newsStory.js'
 import type { NewsStoryType } from '../../types/news.js'
 import type { Tx } from './tx.js'
+
+type StoredSignal = Signal & { storyId: number; work?: string | null }
+
+/** The name and the entries carrying it: "Blue Box" is "Ao no Hako". */
+export const worksOf = (
+  work: string | null | undefined,
+  index: CatalogIndex
+) =>
+  work
+    ? [
+        norm(work),
+        ...(index.get(norm(work)) ?? []).map(
+          ({ row }) => `${row.type}:${row.id}`
+        ),
+      ]
+    : []
 
 const recentStories = async (tx: Tx, at: Date) => {
   const days = sql.raw(`interval '${GROUP_WINDOW_DAYS} days'`)
   const result = await tx.execute(sql`
     SELECT g.story_id AS "storyId", g.source_id AS "sourceId", g.title, s.type,
+      g.facts->'events' AS events, g.facts->>'eventWork' AS work,
+      g.facts->>'eventSeason' AS season,
       coalesce((SELECT array_agg(l.entity_type || ':' || l.entity_id)
         FROM news_story_entity l WHERE l.story_id = s.id), '{}') AS entities
     FROM news_signal g JOIN news_story s ON s.id = g.story_id
@@ -22,9 +41,7 @@ const recentStories = async (tx: Tx, at: Date) => {
       AND ${at.toISOString()}::timestamptz + ${days}
     ORDER BY g.story_id, g.id`)
   const stories = new Map<number, Signal[]>()
-  for (const row of result.rows as unknown as (Signal & {
-    storyId: number
-  })[]) {
+  for (const row of result.rows as unknown as StoredSignal[]) {
     const list = stories.get(row.storyId) ?? []
     list.push(row)
     stories.set(row.storyId, list)
@@ -51,12 +68,20 @@ const lockOpen = async (tx: Tx, storyId: number): Promise<boolean> => {
 export const storyFor = async (
   tx: Tx,
   signal: Signal,
-  at: Date
+  at: Date,
+  index: CatalogIndex
 ): Promise<number> => {
   const matches: { id: number; score: number }[] = []
   for (const [id, signals] of await recentStories(tx, at)) {
     if (signals.some((s) => s.sourceId === signal.sourceId)) continue
-    const score = Math.max(...signals.map((s) => sameStory(signal, s)))
+    const score = Math.max(
+      ...signals.map((s) =>
+        sameStory(signal, {
+          ...s,
+          works: worksOf((s as StoredSignal).work, index),
+        })
+      )
+    )
     if (score > 0) matches.push({ id, score })
   }
   for (const { id } of matches.sort((a, b) => b.score - a.score))

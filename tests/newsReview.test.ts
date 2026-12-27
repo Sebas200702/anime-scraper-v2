@@ -1,6 +1,6 @@
 /** Correcciones de la revisión independiente. */
 import { describe, expect, test } from 'bun:test'
-import { extractDates } from '../src/libs/news/dates.js'
+import { mentionsIn } from '../src/libs/news/dates.js'
 import { extractFacts } from '../src/libs/news/facts.js'
 import { newsFeed } from '../src/libs/news/feeds.js'
 import { newsGet } from '../src/libs/news/http.js'
@@ -167,7 +167,7 @@ describe('news: entradas hostiles', () => {
   })
 
   test('una fecha imposible no es un dato', () => {
-    expect(extractDates('Opens February 31, 2027', day)).toEqual([])
+    expect(mentionsIn('Opens February 31, 2027', day)).toEqual([])
     const bad = item(`${new URL(ann.url).origin}/a`, 't').replace(
       /<pubDate>.*<\/pubDate>/,
       '<pubDate>Wed, 31 Feb 2027 10:00:00 GMT</pubDate>'

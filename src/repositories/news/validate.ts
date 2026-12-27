@@ -16,7 +16,11 @@ export const invalidItem = (item: NewsItem): string | null => {
   const year = item.publishedAt?.getUTCFullYear()
   if (year !== undefined && !(year >= 1990 && year <= 2100))
     return 'fecha de publicación imposible'
-  const { dates } = item.facts
-  if (Array.isArray(dates) && !dates.every(realDate)) return 'fecha imposible'
+  const { dated } = item.facts
+  if (
+    Array.isArray(dated) &&
+    !dated.every((fact) => realDate(String(fact).split('|')[1]))
+  )
+    return 'fecha imposible'
   return null
 }

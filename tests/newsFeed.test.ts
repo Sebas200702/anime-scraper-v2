@@ -31,7 +31,7 @@ describe('news: feeds', () => {
       newsFeeds()
         .filter((f) => f.enabled)
         .map((f) => f.id)
-    ).toEqual(['ann', 'mal', 'animeCorner', 'animeHunch', 'anmoSugoi'])
+    ).toEqual(['ann', 'mal', 'animeCorner', 'anmoSugoi'])
     process.env.NEWS_FEED_ANN = 'off'
     expect(newsFeed('ann')!.enabled).toBe(false)
     delete process.env.NEWS_FEED_ANN

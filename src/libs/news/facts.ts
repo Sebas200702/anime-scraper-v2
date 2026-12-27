@@ -4,10 +4,14 @@
 import * as cheerio from 'cheerio'
 import type { NewsFacts } from '../../types/news.js'
 import { credits } from './credits.js'
-import { extractDates } from './dates.js'
+import { datedFacts } from './dated.js'
+import { announcerIn, castInHeadline, newTitleIn } from './details.js'
+import { eventsOf } from './event.js'
 import { boundedHtml } from './markup.js'
+import { sentencesOf } from './sentences.js'
 import { textLines } from './text.js'
 import { normalizeUrl } from './url.js'
+import { quotedIn } from './work.js'
 
 /** Deja margen bajo el `CHECK` de 8192 bytes de `news_signal.facts`. */
 const MAX_FACTS_BYTES = 7500
@@ -33,11 +37,6 @@ const officialSite = (html: string): string | undefined => {
   return undefined
 }
 
-const quoted = (title: string): string[] =>
-  [...title.matchAll(/(?:^|\s)['‘"“](.{2,120}?)['’"”](?=\s|$|[,.:;!?])/g)].map(
-    (m) => m[1]!
-  )
-
 /** Recorta listas hasta que el JSON cabe en la columna. */
 export const capFacts = (facts: NewsFacts): NewsFacts => {
   const out = structuredClone(facts)
@@ -52,28 +51,44 @@ export const capFacts = (facts: NewsFacts): NewsFacts => {
   return out
 }
 
-export const extractFacts = (input: {
+interface Input {
   title: string
   html: string
   publishedAt: Date | null
   language: string
-}): NewsFacts => {
+}
+
+/** The headline's event and the dates about it. */
+const eventFacts = (input: Input, sentences: string[]): NewsFacts => {
+  const { events, work, season } = eventsOf(input.title)
+  if (!work || !events.length) return {}
+  const isNamed = events.some((e) => e === 'new-title' || e === 'new-manga')
+  const name = isNamed ? newTitleIn(sentences, work) : undefined
+  const said = announcerIn(sentences)
+  const about = { events, work, season }
+  const dated = datedFacts(input.title, sentences, about, input.publishedAt)
+  return {
+    events,
+    eventWork: work,
+    ...(season ? { eventSeason: season } : {}),
+    ...(name ? { eventName: name } : {}),
+    ...(said ? { announcedBy: said } : {}),
+    ...(dated.length ? { dated } : {}),
+  }
+}
+
+export const extractFacts = (input: Input): NewsFacts => {
   const html = boundedHtml(input.html)
   const lines = textLines(html)
   const facts: NewsFacts = { language: input.language }
-  const titles = quoted(input.title)
+  const titles = quotedIn(input.title)
   if (titles.length) facts.titles = titles
-  const dates = extractDates(
-    [input.title, ...lines].join('\n'),
-    input.publishedAt
-  )
-  if (dates.length) {
-    facts.dates = dates.map((d) => d.date)
-    facts.datePrecisions = dates.map((d) => d.precision)
-  }
+  const sentences = sentencesOf(lines)
   const { cast, staff } = credits(lines)
-  if (cast.length) facts.cast = cast
+  const named = cast.length ? cast : castInHeadline(input.title)
+  if (named.length) facts.cast = named
   if (staff.length) facts.staff = staff
+  Object.assign(facts, eventFacts(input, sentences))
   const trailer = YOUTUBE.exec(html)?.[1]
   if (trailer) facts.trailerUrl = `https://www.youtube.com/watch?v=${trailer}`
   const site = officialSite(html)

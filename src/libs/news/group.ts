@@ -1,7 +1,8 @@
 /**
  * ¿Dos items son el mismo hecho? Ante la duda, historias separadas.
  */
-import type { NewsStoryType } from '../../types/news.js'
+import type { NewsEvent, NewsStoryType } from '../../types/news.js'
+import { sameEvent } from './sameEvent.js'
 import { designator, tokens } from './titles.js'
 
 export const GROUP_WINDOW_DAYS = 3
@@ -12,6 +13,11 @@ export interface Signal {
   title: string
   /** `anime:123`, solo enlaces confirmados. */
   entities: string[]
+  /** From the event read in the headline; the first one rules. */
+  events?: NewsEvent[]
+  season?: string
+  /** The work's name and catalog entries, to recognize it. */
+  works?: string[]
 }
 
 /** Tipos que describen un hecho puntual de una obra. */
@@ -53,6 +59,9 @@ export const sameStory = (a: Signal, b: Signal): number => {
   const y = significant(b.title)
   const shared = [...x].filter((t) => y.has(t)).length
   const similarity = shared / Math.max(1, x.size + y.size - shared)
+  // With an event read in both, the event decides, not likeness.
+  if (a.events?.length && b.events?.length)
+    return sameEvent(a, b) ? 2 + similarity : 0
   const [na, nb] = [numbers(a.title), numbers(b.title)]
   if (na && nb && na !== nb) return 0
   const sameEntity = a.entities.some((e) => b.entities.includes(e))

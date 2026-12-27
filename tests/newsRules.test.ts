@@ -1,6 +1,5 @@
 import { describe, expect, test } from 'bun:test'
 import { classify } from '../src/libs/news/classify.js'
-import { extractDates } from '../src/libs/news/dates.js'
 import { capFacts, extractFacts } from '../src/libs/news/facts.js'
 import { sameStory } from '../src/libs/news/group.js'
 import { matchTitle } from '../src/libs/news/match.js'
@@ -38,21 +37,6 @@ describe('news: tipo de historia', () => {
 })
 
 describe('news: hechos', () => {
-  test('fechas con precisión; las pasadas son contexto', () => {
-    expect(
-      extractDates(
-        'Opens January 9. Season in April 2027, then Fall 2027, 10 de marzo de 2027, in 2028. Aired in June 2023.',
-        day
-      )
-    ).toEqual([
-      { date: '2027-01-09', precision: 'day' },
-      { date: '2027-04', precision: 'month' },
-      { date: '2027-fall', precision: 'season' },
-      { date: '2027-03-10', precision: 'day' },
-      { date: '2028', precision: 'year' },
-    ])
-  })
-
   test('valores sueltos, nunca el texto de la fuente', () => {
     const facts = extractFacts({
       title: "'Foo' Season 2 Reveals Cast",
@@ -67,6 +51,9 @@ describe('news: hechos', () => {
     expect(facts).toEqual({
       language: 'en',
       titles: ['Foo'],
+      events: ['cast'],
+      eventWork: 'Foo',
+      eventSeason: '2',
       cast: ['Alice: Jane Roe'],
       staff: ['Director: John Doe'],
       trailerUrl: 'https://www.youtube.com/watch?v=abcdefghijk',

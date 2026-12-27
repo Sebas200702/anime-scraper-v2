@@ -1,5 +1,6 @@
 /**
- * Fuentes de noticias, con un interruptor cada una. `animeUk` y
+ * News sources, each with a switch. `animeHunch` rejects the
+ * reader; `animeUk` and
  * `ramenParaDos` nacen apagadas: publican `ai-train=no` y varios de nuestros
  * proveedores de IA entrenan con lo que reciben.
  */
@@ -33,7 +34,9 @@ const FEEDS: NewsFeed[] = [
     name: 'Anime Hunch',
     url: 'https://animehunch.com/feed/',
     language: 'en',
-    enabled: true,
+    // Answers 415 to a feed reader and, with `Accept: */*`, a challenge
+    // page (2026-12-27). Not bypassed.
+    enabled: false,
   },
   {
     id: 'anmoSugoi',

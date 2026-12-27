@@ -1,0 +1,45 @@
+/** Event details read from the body: short names, never sentences. */
+
+/** Publishers and companies that do announce. An outlet never announces. */
+const COMPANY =
+  /(?:Company|Studios?|Entertainment|Corporation|Productions?|Pictures|Inc\.|Aniplex|Kadokawa|Shueisha|Kodansha|Shogakukan|Square Enix|TOHO|Toei Animation|MAPPA|Bandai Namco(?: Filmworks)?)$/
+const OUTLET =
+  /news network|myanimelist|anime corner|anime hunch|anmo ?sugoi|ramen/i
+const NAME = "\\p{Lu}[\\p{L}\\d&.'-]*(?: \\p{Lu}[\\p{L}\\d&.'-]*){0,4}"
+const SAID = new RegExp(
+  `(?:^The |^| )(${NAME}) (?:announced|revealed|confirmed)\\b`,
+  'u'
+)
+const SITE =
+  /\bofficial (web ?site|X account|Twitter account|YouTube channel)\b[^.]{0,120}?\b(?:announced|revealed|confirmed|presented|streamed)\b/i
+
+export const announcerIn = (sentences: string[]): string | undefined => {
+  for (const sentence of sentences) {
+    if (SITE.test(sentence)) return `the official ${SITE.exec(sentence)![1]}`
+    const name = SAID.exec(sentence)?.[1]
+    if (name && name.length <= 60 && COMPANY.test(name) && !OUTLET.test(name))
+      return name
+  }
+  return undefined
+}
+
+const TITLED =
+  /\b(?:will be titled|(?:will have|has) the title|titled|title(?: will be| is)|new title(?: is|:)?)\s+["'“‘]?(\p{Lu}[^,;"“”]{1,80}?)["'”’]?(?=\s*(?:[,;]|\.(?:\s|$)|$| and | when ))/u
+
+/** The new name of the work; without it, "reveals the title" is no fact. */
+export const newTitleIn = (sentences: string[], work: string) => {
+  for (const sentence of sentences) {
+    const name = TITLED.exec(sentence)?.[1]?.replace(/\.$/, '')
+    if (name && name !== work && name.split(' ').length <= 14) return name
+  }
+  return undefined
+}
+
+/** "Anime Casts Jane Roe, John Doe": the headline's names. */
+export const castInHeadline = (title: string): string[] => {
+  const list =
+    /\bCasts ((?:\p{Lu}[\p{L}'’.-]* ?){1,4}(?:, (?:\p{Lu}[\p{L}'’.-]* ?){1,4})*)$/u.exec(
+      title
+    )?.[1]
+  return list ? list.split(', ').map((n) => n.trim()) : []
+}

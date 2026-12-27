@@ -8,11 +8,16 @@ import { capFacts } from '../libs/news/facts.js'
 import { newsFeed } from '../libs/news/feeds.js'
 import type { CatalogIndex } from '../libs/news/titles.js'
 import { newsSignal } from '../schemas/newsSignal.js'
-import type { NewsFacts, NewsFeedResult, NewsItem } from '../types/news.js'
+import type {
+  NewsEvent,
+  NewsFacts,
+  NewsFeedResult,
+  NewsItem,
+} from '../types/news.js'
 import { sanitizeError } from '../utils/sanitizeError.js'
 import { catalogIndex } from './news/catalog.js'
 import { linksFor } from './news/links.js'
-import { describeStory, storyFor } from './news/stories.js'
+import { describeStory, storyFor, worksOf } from './news/stories.js'
 import type { Tx } from './news/tx.js'
 import { invalidItem } from './news/validate.js'
 import { taskRepository } from './tasks.js'
@@ -50,6 +55,7 @@ const insert = async (
   const facts: NewsFacts = { ...item.facts }
   if (malIds.length) facts.malIds = malIds
   if (candidates.length) facts.candidates = candidates
+  const { events, eventSeason, eventWork } = item.facts
   const storyId = await storyFor(
     tx,
     {
@@ -57,8 +63,12 @@ const insert = async (
       type: item.type,
       title: item.title,
       entities: links.map((l) => `${l.type}:${l.id}`),
+      events: events as NewsEvent[] | undefined,
+      season: eventSeason as string | undefined,
+      works: worksOf(eventWork as string | undefined, index),
     },
-    item.publishedAt ?? new Date()
+    item.publishedAt ?? new Date(),
+    index
   )
   await describeStory(tx, storyId, item.type, links)
   await tx.insert(newsSignal).values({

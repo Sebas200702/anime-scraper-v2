@@ -38,9 +38,18 @@ export const norm = (s: string): string => tokens(s).join(' ').toLowerCase()
 
 const ROMAN: Record<string, string> = { ii: '2', iii: '3', iv: '4' }
 
+const ORDINALS: Record<string, string> = {
+  second: '2',
+  third: '3',
+  fourth: '4',
+  fifth: '5',
+  sixth: '6',
+}
+
 const DESIGNATORS: RegExp[] = [
   /\b(final) season\b/,
-  /\b(\d+)(?:st|nd|rd|th) (?:season|stage|cour)\b/,
+  /\b(\d+)(?:st|nd|rd|th) (?:season|stage|cour|installment|tv anime)\b/,
+  /\b(second|third|fourth|fifth|sixth) (?:season|installment)\b/,
   /\b(?:season|temporada|part|cour) (\d+)\b/,
   /\b(?:temporada|parte) (final|\d+)\b/,
   /\s(ii|iii|iv|[2-9])$/,
@@ -51,7 +60,7 @@ export const designator = (text: string): string | null => {
   const value = norm(text)
   for (const re of DESIGNATORS) {
     const hit = re.exec(value)?.[1]
-    if (hit) return ROMAN[hit] ?? hit
+    if (hit) return ROMAN[hit] ?? ORDINALS[hit] ?? hit
   }
   return null
 }

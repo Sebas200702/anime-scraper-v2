@@ -4,6 +4,33 @@ import type { newsStory } from '../schemas/newsStory.js'
 export type NewsStoryType = (typeof newsStory.$inferSelect)['type']
 export type NewsEntityType = 'anime' | 'manga'
 
+/** What happened. Contract of `news_signal.facts.events` in the app. */
+export type NewsEvent =
+  | 'death'
+  | 'new-season'
+  | 'new-title'
+  | 'new-anime'
+  | 'film'
+  | 'new-manga'
+  | 'ending'
+  | 'delay'
+  | 'premiere'
+  | 'stream'
+  | 'trailer'
+  | 'music'
+  | 'cast'
+  | 'staff'
+
+/** What a date is, in `facts.dated` (`role|value|subject`). */
+export type NewsDateRole =
+  | 'premiere'
+  | 'broadcast'
+  | 'film'
+  | 'stream'
+  | 'event'
+  | 'release'
+  | 'announcement'
+
 /** Contrato de `news_signal.facts` (`newsFactsSchema` en la app). */
 export type NewsFacts = Record<
   string,

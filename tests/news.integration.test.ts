@@ -102,10 +102,11 @@ describe.skipIf(!RUN)('news (Postgres)', () => {
 
   const article = (story: number, status: string, slug: string) =>
     db.execute(sql`INSERT INTO news_article (story_id, status, slug, title,
-      standfirst, body, composed_by, published_at, approved_at)
+      standfirst, body, composed_by, published_at, approved_at, approved_via)
       VALUES (${story}, ${status}, ${slug}, 't', 's', '[]', 'person',
       ${status === 'published' ? sql`now()` : sql`null`},
-      ${status === 'published' ? sql`now()` : sql`null`})`)
+      ${status === 'published' ? sql`now()` : sql`null`},
+      ${status === 'published' ? 'system' : null})`)
 
   const storyOf = async (path: string) =>
     (await signals()).find((r) => r.url === `${host}/${path}`)!
@@ -166,7 +167,7 @@ describe.skipIf(!RUN)('news (Postgres)', () => {
       item('long', { url: `${host}/${'x'.repeat(3000)}` }),
       item('ftp', { url: 'ftp://news.test/a' }),
       item('date', { publishedAt: new Date(Number.NaN) }),
-      item('facts', { facts: { dates: ['2027-02-31'] } }),
+      item('facts', { facts: { dated: ['premiere|2027-02-31|Foo'] } }),
       item('db', { title: 'nul \u0000 byte' }),
       item('ok2')
     )
@@ -215,7 +216,7 @@ describe.skipIf(!RUN)('news (Postgres)', () => {
       )
     await initializeNewsTasks()
     await initializeNewsTasks()
-    expect(await count()).toBe(5)
+    expect(await count()).toBe(4)
     await db.execute(sql`DELETE FROM ingest.task WHERE source = 'news'`)
   })
 })

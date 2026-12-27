@@ -1,5 +1,7 @@
-/** Fechas con su precisión, leídas del titular y el texto de un item. */
-
+/**
+ * Dates of a sentence, with precision and position. A year the sentence does
+ * not fix is never guessed: the value stays `--04-16`.
+ */
 const MONTHS: Record<string, number> = {
   january: 1,
   february: 2,
@@ -44,7 +46,10 @@ const DATE = new RegExp(
     `\\b(?<d2>\\d{1,2}) de (?<m2>${MONTH})(?: (?:de |del )?(?<y2>20\\d\\d))?`,
     `\\b(?<m3>${MONTH})(?: de| del)? (?<y3>20\\d\\d)`,
     `(?<![a-zñ])(?<s>${SEASON})(?: de| del)? (?<y4>20\\d\\d)`,
-    `\\b(?:in|en) (?<y5>20\\d\\d)\\b`,
+    `\\b(?:in|en|for) (?<y5>20\\d\\d)\\b`,
+    // A bare month: after a time word or before "debut".
+    `(?<=\\b(?:in|on|for|from|this|next|en) )(?<m4>${MONTH})\\b`,
+    `\\b(?<m5>${MONTH})(?= (?:tv )?(?:debut|premiere))`,
   ].join('|'),
   'gi'
 )
@@ -55,54 +60,58 @@ export const isRealDay = (year: number, month: number, day: number) => {
 }
 
 const pad = (n: number) => String(n).padStart(2, '0')
-const WEEK = 7 * 86_400_000
 
-/** Fechas con su precisión; las de antes de la noticia son contexto y sobran. */
-export const extractDates = (
-  text: string,
+export interface Mention {
+  date: string
+  precision: 'day' | 'month' | 'season' | 'year'
+  start: number
+  end: number
+  /** Last instant it covers; `null` without a year. */
+  until: number | null
+}
+
+/** "next year" / "this April": the sentence fixes the year. */
+const fixedYear = (sentence: string, publishedAt: Date | null) => {
+  if (!publishedAt) return 0
+  const year = publishedAt.getUTCFullYear()
+  if (/\bnext year\b/i.test(sentence)) return year + 1
+  return /\bthis year\b/i.test(sentence) ? year : 0
+}
+
+export const mentionsIn = (
+  sentence: string,
   publishedAt: Date | null
-): { date: string; precision: string }[] => {
-  const since = publishedAt?.getTime() ? publishedAt.getTime() - WEEK : null
-  const found = new Map<string, string>()
-  for (const match of text.matchAll(DATE)) {
+): Mention[] => {
+  const out: Mention[] = []
+  for (const match of sentence.matchAll(DATE)) {
     const g = match.groups ?? {}
-    const month = MONTHS[(g.m1 ?? g.m2 ?? g.m3 ?? '').toLowerCase()]
+    const name = g.m1 ?? g.m2 ?? g.m3 ?? g.m4 ?? g.m5 ?? ''
+    // Lower-case "may" and "march" are verbs.
+    if ((g.m4 ?? g.m5) && !/^\p{Lu}/u.test(name) && /^(may|march)$/i.test(name))
+      continue
+    const month = MONTHS[name.toLowerCase()]
     const day = Number(g.d1 ?? g.d2)
-    let year = Number(g.y1 ?? g.y2 ?? g.y3 ?? g.y4 ?? g.y5)
-    let value: string
-    let precision: string
-    let end: number
+    const written = Number(g.y1 ?? g.y2 ?? g.y3 ?? g.y4 ?? g.y5)
+    const year = written || (month ? fixedYear(sentence, publishedAt) : 0)
+    const prefix = year ? String(year) : '-'
+    const at = { start: match.index, end: match.index + match[0].length }
     if (day) {
-      if (!month) continue
-      if (!year) {
-        if (!publishedAt) continue
-        year = publishedAt.getUTCFullYear()
-        // Sin año: del año siguiente solo si cae en los próximos 4 meses.
-        const now = publishedAt.getUTCMonth() + 1
-        if (month < now && month + 12 - now <= 4) year++
-      }
-      if (!isRealDay(year, month, day)) continue
-      value = `${year}-${pad(month)}-${pad(day)}`
-      precision = 'day'
-      end = Date.UTC(year, month - 1, day)
+      if (!month || !isRealDay(year || 2024, month, day)) continue
+      const until = year ? Date.UTC(year, month - 1, day) : null
+      const date = `${prefix}-${pad(month)}-${pad(day)}`
+      out.push({ ...at, date, precision: 'day', until })
     } else if (month) {
-      value = `${year}-${pad(month)}`
-      precision = 'month'
-      end = Date.UTC(year, month, 0)
-    } else if (g.s) {
-      const season = SEASONS[g.s.toLowerCase()]!
-      value = `${year}-${season[0]}`
-      precision = 'season'
-      end = Date.UTC(year, season[1] + 2, 0)
-    } else {
-      value = String(year)
-      precision = 'year'
-      end = Date.UTC(year, 11, 31)
+      const until = year ? Date.UTC(year, month, 0) : null
+      const date = `${prefix}-${pad(month)}`
+      out.push({ ...at, date, precision: 'month', until })
+    } else if (g.s && year) {
+      const [season, first] = SEASONS[g.s.toLowerCase()]!
+      const until = Date.UTC(year, first + 2, 0)
+      out.push({ ...at, date: `${year}-${season}`, precision: 'season', until })
+    } else if (year) {
+      const until = Date.UTC(year, 11, 31)
+      out.push({ ...at, date: String(year), precision: 'year', until })
     }
-    if (since === null || end >= since) found.set(value, precision)
   }
-  return [...found].slice(0, 8).map(([date, precision]) => ({
-    date,
-    precision,
-  }))
+  return out
 }
