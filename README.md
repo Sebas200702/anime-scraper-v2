@@ -548,6 +548,18 @@ labelled lines of `character.about` (`Age:`, `Height:`, `Weight:`,
 approximate, qualified or spoiler-only values are skipped and counted.
 Birthdays are only counted; `date_of_birth` is never written.
 
+## Song metadata from Apple
+
+`bun run enrich:music-store [--dry] [--limit N] [--skip ID,ID]
+[--allow-remote]` fills the
+empty `album`, `duration` and `release_date` of songs that have an Apple id,
+asking the store of the song's own link (without one: `jp`, then `us`). It
+stays under 20 requests a minute and accepts only the requested track id.
+Songs Apple does not return are dated under `.cache/music-store/` and skipped
+for 180 days; they are not marked as `source='store'`. The matches of each run
+are written there for review; `--skip` leaves
+out song ids whose Apple link points to another track.
+
 ## Despliegue (Dokploy)
 
 - `Dockerfile`: Bun 1.4.2, build (`tsc` + `tsc-alias`) y runtime de producción.

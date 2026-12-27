@@ -1,7 +1,8 @@
+import type { ScrapingTask } from 'types/index.js'
 import { fetcher } from '../libs/fetcher.js'
+import { appleCountry, lookupTracks } from '../libs/music/apple/lookup.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
 import type { ProxyTarget } from '../libs/transport.js'
-import type { ScrapingTask } from 'types/index.js'
 
 /**
  * Metadatos de una canción en las tiendas, sin credenciales.
@@ -9,7 +10,7 @@ import type { ScrapingTask } from 'types/index.js'
  * - **Spotify (oEmbed)**: devuelve el título exacto de la pista y la carátura
  *   del álbum. No hace falta token y no tiene cuota estricta.
  * - **iTunes (lookup)**: devuelve álbum, artista, duración en ms, fecha de
- *   publicación y carátura.
+ *   publicación y carátura, preguntando en la tienda del enlace de la canción.
  *
  * Sirve para completar el catálogo musical: hasta ahora solo teníamos el
  * título, el artista y el enlace; con esto la ficha de canción tiene álbum,
@@ -38,10 +39,11 @@ export const fetchMusicMeta = async (
   task: ScrapingTask,
   proxy?: ProxyTarget
 ): Promise<MusicMetaPayload> => {
-  const { musicId, spotifyId, appleId } = task.payload as {
+  const { musicId, spotifyId, appleId, appleUrl } = task.payload as {
     musicId?: number
     spotifyId?: string | null
     appleId?: string | null
+    appleUrl?: string | null
   }
   if (!musicId) throw new SkippedTaskError('missing:musicId')
   if (!spotifyId && !appleId) throw new SkippedTaskError('missing:storeIds')
@@ -72,45 +74,30 @@ export const fetchMusicMeta = async (
     }
   }
 
+  let appleAnswered = false
+
   if (appleId) {
     try {
-      const data = await fetcher<{
-        results?: {
-          trackName?: string
-          artistName?: string
-          collectionName?: string
-          trackTimeMillis?: number
-          releaseDate?: string
-          artworkUrl100?: string
-          trackViewUrl?: string
-        }[]
-      }>({
-        url: `https://itunes.apple.com/lookup?id=${encodeURIComponent(appleId)}&entity=song`,
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        agent: proxy,
-        timeoutMs: 45_000,
-      })
-      const track = data?.results?.[0]
-      if (track) {
-        itunes = {
-          title: track.trackName ?? null,
-          artist: track.artistName ?? null,
-          album: track.collectionName ?? null,
-          durationMs: track.trackTimeMillis ?? null,
-          releaseDate: track.releaseDate ?? null,
-          artwork: track.artworkUrl100
-            ? track.artworkUrl100.replace('100x100', '600x600')
-            : null,
-          trackUrl: track.trackViewUrl ?? null,
-        }
-      }
+      const found = await lookupTracks(
+        [{ appleId, country: appleCountry(appleUrl) }],
+        (url) =>
+          fetcher({
+            url,
+            method: 'GET',
+            headers: { Accept: 'application/json' },
+            agent: proxy,
+            timeoutMs: 45_000,
+          })
+      )
+      appleAnswered = true
+      itunes = found.get(appleId) ?? null
     } catch {
       // idem
     }
   }
 
-  if (!spotify && !itunes) {
+  // A miss is an answer: the task completes and waits for its refresh policy.
+  if (!spotify && !appleAnswered) {
     throw new Error('musicMeta: ninguna tienda respondió')
   }
 
