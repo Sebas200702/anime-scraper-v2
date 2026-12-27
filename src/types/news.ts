@@ -85,6 +85,8 @@ export interface FeedState {
   etag?: string
   lastModified?: string
   robots?: { fetchedAt: number; body: string }
+  /** Rules that read the feed last: others need its text again. */
+  reader?: number
 }
 
 export interface NewsFeedResult {
