@@ -56,10 +56,23 @@ describe('enrich refresh runner', () => {
       },
     })
     const report = await runRefresh([broken, step('b', [4])], { state })
-    expect(report[0]).toMatchObject({ tried: 0, failed: 2, left: 1 })
+    expect(report[0]).toMatchObject({ tried: 0, failed: 3, left: 0 })
     expect(report[0]?.error).toBe('boom')
     expect(marked).toEqual({ b: [4] })
     expect(exitCode(report)).toBe(1)
+  })
+
+  test('a batch that always fails does not block the later ones', async () => {
+    const { state, marked } = memoryState()
+    const stuck = step('a', [1, 2, 3], {
+      run: async (part) => {
+        if (part.includes(1)) throw new Error('boom')
+        return { filled: 1 }
+      },
+    })
+    const report = await runRefresh([stuck], { state })
+    expect(report[0]).toMatchObject({ tried: 1, failed: 2, error: 'boom' })
+    expect(marked.a).toEqual([3])
   })
 
   test('failed ids are tried again, the others are not', async () => {

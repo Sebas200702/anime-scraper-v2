@@ -32,6 +32,7 @@ const runStep = async (step: Step, deps: RunnerDeps): Promise<StepReport> => {
     due = open.length
     for (const part of deps.dry ? [] : chunk(ids, step.batch)) {
       if (now() >= (deps.deadline ?? Number.POSITIVE_INFINITY)) break
+      // A batch that fails is left unmarked; the later ones still run.
       try {
         const out = await step.run(part)
         const failed = new Set(out.failed)
@@ -43,7 +44,7 @@ const runStep = async (step: Step, deps: RunnerDeps): Promise<StepReport> => {
         report.failed += failed.size
       } catch (error) {
         report.failed += part.length
-        throw error
+        report.error = messageOf(error)
       }
     }
   } catch (error) {

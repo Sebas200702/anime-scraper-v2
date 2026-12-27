@@ -35,7 +35,8 @@ export const artistImagesStep = (
         dry: false,
         limit: Number.POSITIVE_INFINITY,
         refresh: false,
-        steps: ['ids', 'images', 'links'],
+        // Which person an artist is stays a manual decision.
+        steps: ['ids', 'images'],
       },
       {
         at: () => loadArtists(dir),
@@ -57,13 +58,7 @@ export const artistImagesStep = (
           filled += saved
           return saved
         },
-        writeLinks: async (links) => {
-          const done = await store.writeLinks(
-            links.filter((l) => due.has(l.artistId))
-          )
-          filled += done.length
-          return done
-        },
+        writeLinks: async () => [],
         // Undo files are for watched runs; a container would lose them.
         save: async () => {},
         log: () => {},

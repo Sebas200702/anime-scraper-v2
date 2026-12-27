@@ -655,6 +655,8 @@ bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokpl
 
 - Solo rellena huecos. Correcciones, fusiones de artistas y borrados siguen
   siendo manuales (`correct:entity-facts`, `artists:merge`).
+- No enlaza artista con persona (`artist.mal_id`). Lo que pide ser único
+  (perfiles, compañía de un estudio) se juzga contra todo el catálogo.
 - La memoria está en `ingest.task` (`source = 'enrichRefresh'`, un paso por
   `task_type`): primero lo nunca intentado, después lo más antiguo pasado el
   intervalo. Una fila de `ingest.task_policy` cambia el intervalo de un paso.

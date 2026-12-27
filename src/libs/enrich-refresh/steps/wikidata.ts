@@ -4,6 +4,7 @@ import type { FactKind } from '../../../types/wikidataFacts.js'
 import type { db as Database } from '../../db.js'
 import type { SparqlClient } from '../../images/wikidata/client.js'
 import type { ProcessedSet } from '../../images/wikidata/state.js'
+import { findCatalogShared } from '../../wikidata-facts/extras/catalog.js'
 import { runExtras } from '../../wikidata-facts/extras/run.js'
 import { createExtrasStore } from '../../wikidata-facts/extras/store.js'
 import { runFacts } from '../../wikidata-facts/run.js'
@@ -40,6 +41,9 @@ export const wikidataStep = (
     (e) => e.id
   )
   const shared = { client, processed: unmarked, dry: false, fresh: true }
+  let sharedProfiles: Promise<Set<string>> | undefined
+  const blocked = () =>
+    (sharedProfiles ??= findCatalogShared(client, extras.load))
   return {
     name: `wikidata:${name}`,
     intervalDays: 90,
@@ -66,6 +70,9 @@ export const wikidataStep = (
       if (extraKind) {
         const report = await runExtras([extraKind], {
           ...shared,
+          // Judged on every person, not on the due ones. It throws when the
+          // evidence cannot be read, so nothing is stored without it.
+          ...(extraKind === 'producer' ? {} : { blocked: await blocked() }),
           store: { ...extras, load: () => extraRows.pick(ids) },
         })
         const kind = report[extraKind]!

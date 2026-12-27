@@ -46,7 +46,7 @@ const words = (name: string) =>
 export const normalizeName = (name: string): string =>
   words(name).replace(/ /g, '')
 
-const core = (name: string): string =>
+export const coreName = (name: string): string =>
   words(name).replace(GENERIC, ' ').replace(/ /g, '')
 
 const exactly = (a: string, b: string) =>
@@ -71,7 +71,7 @@ const agreeing = (studio: Studio, key: (name: string) => string) => {
 const matchOne = (studio: Studio): StudioMatch => {
   const base = { producerId: studio.producerId, name: studio.names[0] ?? '' }
   const strict = agreeing(studio, normalizeName)
-  const found = strict.length ? strict : agreeing(studio, core)
+  const found = strict.length ? strict : agreeing(studio, coreName)
   const best = found[0]
   if (!best) return { ...base, status: 'none' }
   const { company, anime } = best

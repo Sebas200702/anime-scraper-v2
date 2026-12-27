@@ -3,7 +3,8 @@ import { sql } from 'drizzle-orm'
 import { db } from '../../db.js'
 import type { StudioRow } from './run.js'
 
-export const loadStudios = async (): Promise<StudioRow[]> =>
+/** `all` also lists those that already have a logo: they claim companies. */
+export const loadStudios = async (all = false): Promise<StudioRow[]> =>
   (
     await db.execute(sql`
     SELECT ap.producer_id AS "producerId",
@@ -15,7 +16,7 @@ export const loadStudios = async (): Promise<StudioRow[]> =>
     JOIN anime a ON a.mal_id = ap.anime_id
     JOIN anime_external_ids e ON e.anime_id = a.mal_id
     WHERE lower(ap.role) = 'studio' AND e.tmdb_id IS NOT NULL
-      AND NOT EXISTS (SELECT 1 FROM producer_media m
-        WHERE m.producer_id = ap.producer_id AND m.media_type = 'logo')
+      AND (${all}::boolean OR NOT EXISTS (SELECT 1 FROM producer_media m
+        WHERE m.producer_id = ap.producer_id AND m.media_type = 'logo'))
     GROUP BY ap.producer_id ORDER BY ap.producer_id`)
   ).rows as unknown as StudioRow[]

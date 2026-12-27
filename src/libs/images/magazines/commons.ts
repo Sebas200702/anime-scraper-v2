@@ -51,12 +51,16 @@ export const toLogo = (info: ImageInfo): Logo | null => {
 }
 
 const post = async (url: string, params: Record<string, string>) => {
-  const res = await politeFetch(url, {
-    method: 'POST',
-    headers: { ...AGENT, Accept: 'application/json' },
-    body: new URLSearchParams(params),
-    signal: AbortSignal.timeout(60_000),
-  })
+  const res = await politeFetch(
+    url,
+    {
+      method: 'POST',
+      headers: { ...AGENT, Accept: 'application/json' },
+      body: new URLSearchParams(params),
+    },
+    undefined,
+    60_000
+  )
   if (!res.ok)
     throw new Error(`${new URL(url).host}: HTTP ${res.status}, stopping`)
   return res.json() as Promise<any>

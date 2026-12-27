@@ -21,3 +21,22 @@ test('a 429 waits what Retry-After asks, a long wait gives up', async () => {
   expect(waits).toEqual([2_000])
   spy.mockRestore()
 })
+
+test('every attempt has its own timeout', async () => {
+  const signals: (AbortSignal | null | undefined)[] = []
+  const spy = spyOn(globalThis, 'fetch').mockImplementation((async (
+    _url: string,
+    init?: RequestInit
+  ) => {
+    signals.push(init?.signal)
+    return new Response('', {
+      status: signals.length < 2 ? 429 : 200,
+      headers: { 'retry-after': '1' },
+    })
+  }) as unknown as typeof fetch)
+  await politeFetch('https://x.test', undefined, async () => {}, 1_000)
+  spy.mockRestore()
+  expect(signals).toHaveLength(2)
+  expect(signals[0]).toBeInstanceOf(AbortSignal)
+  expect(signals[1]).not.toBe(signals[0])
+})
