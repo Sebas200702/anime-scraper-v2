@@ -21,6 +21,7 @@ export type SkipReason =
   | 'mal-held'
   | 'at-group'
   | 'disagree'
+  | 'mal-on-hidden'
 
 export interface LinkPlan {
   links: { artistId: number; malId: number }[]
@@ -32,7 +33,9 @@ export const planStaffLinks = (
   artists: ArtistRow[],
   staff: StaffRow[],
   matches: Map<number, Match>,
-  at: AtArtist[]
+  at: AtArtist[],
+  /** mal_ids held by any row, hidden and broken ones included. */
+  taken: number[] = []
 ): LinkPlan => {
   const byName = new Map<string, Set<StaffRow>>()
   for (const person of staff)
@@ -45,9 +48,12 @@ export const planStaffLinks = (
   const claims = new Map<number, number>()
   for (const artist of artists) {
     const kind = artistKind(artist.name)
-    if (kind !== 'single' || artist.merged) continue
+    if (kind !== 'single') continue
     const anime = new Set(artist.animeIds)
-    const hits = [...(byName.get(nameKey(artist.name)) ?? [])].filter((s) =>
+    const named = [artist.name, ...(artist.aliases ?? [])].flatMap((n) => [
+      ...(byName.get(nameKey(n)) ?? []),
+    ])
+    const hits = [...new Set(named)].filter((s) =>
       s.animeIds.some((id) => anime.has(id))
     )
     if (!hits.length) continue
@@ -55,7 +61,10 @@ export const planStaffLinks = (
     for (const s of hits) claims.set(s.malId, (claims.get(s.malId) ?? 0) + 1)
   }
 
-  const held = new Set(artists.map((a) => a.malId))
+  const held = new Set([
+    ...taken,
+    ...artists.flatMap((a) => [a.malId, ...(a.hiddenMalIds ?? [])]),
+  ])
   const grouped = new Set([...sharedGroups(matches).values()].flat())
   const atById = new Map(at.map((a) => [a.id, a]))
   const plan: LinkPlan = { links: [], review: [], skipped: [] }
@@ -77,6 +86,8 @@ export const planStaffLinks = (
     const otherAl =
       person.anilistId !== null && !!theirs?.anilist.length && !alProof
     if (hits.length > 1) skip('several-staff')
+    else if (artist.hiddenMalIds?.length)
+      skip(artist.hiddenMalIds.includes(malId) ? 'mal-on-hidden' : 'disagree')
     else if (held.has(malId)) skip('mal-held')
     else if (grouped.has(artist.id)) skip('at-group')
     else if ((claims.get(malId) ?? 0) > 1) skip('several-artists')

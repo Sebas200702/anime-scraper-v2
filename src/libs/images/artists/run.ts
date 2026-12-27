@@ -2,14 +2,9 @@
 import type { NewMedia } from '../../../types/index.js'
 import type { AtArtist } from './animethemes.js'
 import { type StaffRow, planStaffLinks } from './link.js'
-import { type ArtistRow, matchArtists } from './match.js'
-import {
-  type IdRow,
-  type IdWrites,
-  idRows,
-  imageRows,
-  planIdWrites,
-} from './plan.js'
+import { matchArtists } from './match.js'
+import { type LoadedRow, foldMerged, groupWrites } from './merged.js'
+import { type IdRow, type IdWrites, planIdWrites } from './plan.js'
 import { buildReport } from './report.js'
 import { undoIds, undoImages, undoLinks } from './undo.js'
 
@@ -56,7 +51,7 @@ export interface Link {
 
 export interface ArtistDeps {
   at: () => Promise<AtArtist[]>
-  artists: () => Promise<ArtistRow[]>
+  artists: () => Promise<LoadedRow[]>
   staff: () => Promise<StaffRow[]>
   externalIds: () => Promise<Map<number, IdRow>>
   /** `artistId|src` of the rows already stored. */
@@ -71,20 +66,21 @@ export interface ArtistDeps {
 export const runArtists = async (args: ArtistArgs, deps: ArtistDeps) => {
   const at = await deps.at()
   if (!at.length) deps.log('no AnimeThemes cache: matching by staff only')
-  const artists = await deps.artists()
+  const existing = await deps.externalIds()
+  const folded = foldMerged(await deps.artists(), existing)
+  const artists = folded.rows
   const staff = await deps.staff()
   const matches = matchArtists(artists, at)
+  const stored = await deps.media()
+  const writes = groupWrites(folded, matches, at, stored)
 
-  const allIds = planIdWrites(idRows(matches, at), await deps.externalIds())
+  const allIds = planIdWrites(writes.ids, existing)
   const ids: IdWrites = {
     inserts: allIds.inserts.slice(0, args.limit),
     updates: allIds.updates.slice(0, args.limit),
   }
-  const stored = await deps.media()
-  const images = imageRows(matches, at)
-    .filter((r) => !stored.has(`${r.entityId}|${r.src}`))
-    .slice(0, args.limit)
-  const plan = planStaffLinks(artists, staff, matches, at)
+  const images = writes.images.slice(0, args.limit)
+  const plan = planStaffLinks(artists, staff, matches, at, folded.taken)
   const links = plan.links.slice(0, args.limit)
 
   const report = buildReport({ artists, staff, matches, at, plan, stored })
@@ -95,7 +91,20 @@ export const runArtists = async (args: ArtistArgs, deps: ArtistDeps) => {
   }
   await deps.save(
     'report.json',
-    JSON.stringify({ dry: args.dry, planned: counts, ...report }, null, 1)
+    JSON.stringify(
+      {
+        dry: args.dry,
+        planned: counts,
+        merged: {
+          brokenChains: folded.broken,
+          idConflicts: writes.conflicts,
+          malOnHiddenOnly: folded.malOnHidden,
+        },
+        ...report,
+      },
+      null,
+      1
+    )
   )
   if (args.dry) return counts
 

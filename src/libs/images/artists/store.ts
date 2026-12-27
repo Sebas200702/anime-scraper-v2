@@ -3,7 +3,7 @@ import { eq, sql } from 'drizzle-orm'
 import { artistExternalIds } from '../../../schemas/artistExternal.js'
 import { db } from '../../db.js'
 import type { StaffRow } from './link.js'
-import type { ArtistRow } from './match.js'
+import type { LoadedRow } from './merged.js'
 import type { IdRow, IdWrites } from './plan.js'
 
 const rows = async <T>(query: ReturnType<typeof sql>): Promise<T[]> =>
@@ -16,11 +16,11 @@ export const hasTable = async (name: string): Promise<boolean> =>
     )
   )[0]?.ok ?? false
 
-export const loadArtistRows = async (): Promise<ArtistRow[]> =>
-  rows<ArtistRow>(sql`
+export const loadArtistRows = async (): Promise<LoadedRow[]> =>
+  rows<LoadedRow>(sql`
     SELECT a.id, a.name, a.mal_id AS "malId",
       -- through jsonb: the column does not exist on every database
-      to_jsonb(a)->>'merged_into' IS NOT NULL AS merged,
+      (to_jsonb(a)->>'merged_into')::int AS "mergedInto",
       COALESCE(array_agg(DISTINCT am.anime_id) FILTER (WHERE am.anime_id IS NOT NULL), '{}') AS "animeIds",
       COALESCE(array_agg(DISTINCT m.title) FILTER (WHERE m.title IS NOT NULL), '{}') AS titles
     FROM artist a

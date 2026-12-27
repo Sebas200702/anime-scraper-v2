@@ -29,9 +29,20 @@ export both skip them.
 
 ## Merged artists
 
-A row with `artist.merged_into` set gets no ids, image or link, and is not a
-second candidate: only the kept row counts. Its `mal_id` still counts as taken.
-Databases without the column work unchanged.
+A row with `artist.merged_into` set (followed to the end of the chain) counts
+as its kept row. Its name, songs and stored ids are evidence for the kept row,
+which gets the ids, image and link where it has none. Hidden rows are never
+written.
+
+- Two AnimeThemes artists in one group: nothing is written for it. Any other
+  disagreeing id column is left empty. Both are listed in `report.json`.
+- A `mal_id` held only by a hidden row is listed and not moved.
+- Cycles and missing targets are listed and ignored.
+- Databases without the column work unchanged.
+
+After the merge, `follow-merge.sql` copies pictures and ids from hidden rows to
+kept rows, reading `merged_into` in the target database. Revert it with
+`follow-merge-undo.sql`, before any `undo.sql` of the load.
 
 ## Output
 

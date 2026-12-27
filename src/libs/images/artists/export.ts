@@ -2,6 +2,7 @@
 import { createHash } from 'node:crypto'
 import { mkdir, readFile, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
+import { buildFollowSql, buildFollowUndoSql } from './follow-merge.js'
 import {
   type RunFiles,
   type Snapshot,
@@ -44,7 +45,12 @@ export const exportProduction = async (runDir: string, outDir: string) => {
   }
   const data = selectImported(snapshot, await readRun(runDir))
   await mkdir(outDir, { recursive: true })
-  const files = { 'load.sql': buildLoadSql(data), 'undo.sql': buildUndoSql() }
+  const files = {
+    'load.sql': buildLoadSql(data),
+    'undo.sql': buildUndoSql(),
+    'follow-merge.sql': buildFollowSql(),
+    'follow-merge-undo.sql': buildFollowUndoSql(),
+  }
   const sums: string[] = []
   for (const [name, text] of Object.entries(files)) {
     await writeFile(join(outDir, name), text)
