@@ -42,8 +42,13 @@ export const createState = (
       return [...ids.filter((id) => !tried.has(id)), ...stale]
     },
 
-    async mark(step: Step, ids: number[]) {
-      const at = new Date(now()).toISOString()
+    async mark(step: Step, ids: number[], dueInDays?: number) {
+      // Due sooner is a try dated back: `refresh_after` would let a worker in.
+      const back =
+        dueInDays === undefined
+          ? 0
+          : Math.max(0, (await interval(step)) - dueInDays * DAY_MS)
+      const at = new Date(now() - back).toISOString()
       for (const part of chunk(ids, 1_000)) {
         const values = sql.join(
           part.map(

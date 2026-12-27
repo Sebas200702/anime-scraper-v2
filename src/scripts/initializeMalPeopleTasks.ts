@@ -10,11 +10,14 @@ import { taskRepository } from '../repositories/tasks.js'
  */
 export const initializeMalPeopleTasks = async () => {
   const existing = await taskRepository.getExistingEntityIds('malPeople')
-  console.log(`Found ${existing.size} existing malPeople tasks — skipping those`)
+  console.log(
+    `Found ${existing.size} existing malPeople tasks — skipping those`
+  )
 
   const missing = await db.execute(sql`
     SELECT s.mal_id FROM staff s
-    WHERE NOT EXISTS (SELECT 1 FROM staff_media m WHERE m.staff_id = s.mal_id)
+    WHERE NOT EXISTS (SELECT 1 FROM staff_media m
+      WHERE m.staff_id = s.mal_id AND m.source IS DISTINCT FROM 'x')
     ORDER BY s.mal_id
   `)
 

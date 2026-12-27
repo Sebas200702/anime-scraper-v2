@@ -45,7 +45,8 @@ export const staffTargets = async (limit?: number) =>
   rows<{ mal_id: number }>(sql`
     SELECT s.mal_id FROM staff s
     ORDER BY
-      NOT EXISTS (SELECT 1 FROM staff_media sm WHERE sm.staff_id = s.mal_id) DESC,
+      NOT EXISTS (SELECT 1 FROM staff_media sm WHERE sm.staff_id = s.mal_id
+        AND sm.source IS DISTINCT FROM 'x') DESC,
       (EXISTS (SELECT 1 FROM character_voice_actor v WHERE v.staff_id = s.mal_id)
        OR EXISTS (SELECT 1 FROM anime_staff a WHERE a.staff_id = s.mal_id)) DESC,
       s.mal_id

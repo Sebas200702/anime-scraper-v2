@@ -42,7 +42,8 @@ export const loadStaffRows = async (): Promise<StaffRow[]> =>
     )
     SELECT s.mal_id AS "malId", array_prepend(s.name, COALESCE(alt.names, '{}')) AS names,
       s.anilist_id AS "anilistId", works.ids AS "animeIds",
-      EXISTS (SELECT 1 FROM staff_media m WHERE m.staff_id = s.mal_id) AS "hasImage"
+      EXISTS (SELECT 1 FROM staff_media m WHERE m.staff_id = s.mal_id
+        AND m.source IS DISTINCT FROM 'x') AS "hasImage"
     FROM staff s
     JOIN works ON works.staff_id = s.mal_id
     LEFT JOIN alt ON alt.staff_id = s.mal_id`)
