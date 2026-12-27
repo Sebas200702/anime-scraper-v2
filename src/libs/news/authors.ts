@@ -5,6 +5,9 @@ const WORD = "\\p{Lu}[\\p{L}'’.-]*?"
 const PERSON = `${WORD}(?: ${WORD}){0,3}`
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
+/** "Kotobukiya's Foo plastic model series": whoever makes it wrote nothing. */
+const PRODUCT = ' (?:[\\p{L}-]+ ){0,3}(?:models?|figures?|toys?|games?)\\b'
+
 interface Of {
   work: string
   name?: string
@@ -15,7 +18,7 @@ const formsFor = ({ work, name }: Of) => {
   return [
     // "Yuu Shimizu and Makoto Aogiri's Foo", "Foo" being the work.
     new RegExp(
-      `(?:^|\\s)(${PERSON})(?: and (${PERSON}))?['’]s (?:new )?(?:${title})`,
+      `(?:^|\\s)(${PERSON})(?: and (${PERSON}))?['’]s (?:new )?(?:${title})(?!${PRODUCT})`,
       'u'
     ),
     new RegExp(

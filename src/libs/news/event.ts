@@ -30,7 +30,7 @@ const RULES: [NewsEvent, RegExp][] = [
   ],
   [
     'new-anime',
-    /\b(second|third|fourth|2nd|3rd|4th) (installment|tv anime)\b|\bgets?\b.{0,20}\b(anime|adaptation)\b|\b(anime|adaptation)\b.{0,30}\b(announced|confirmed|in production|green-?lit)\b|\bconfirma (su )?anime\b|\btendrá anime\b/i,
+    /\b(second|third|fourth|2nd|3rd|4th) (installment|tv anime)\b|\bgets?\b.{0,20}\b(anime|adaptation)\b(?! run\b)|\b(anime|adaptation)\b.{0,30}\b(announced|confirmed|in production|green-?lit)\b|\bconfirma (su )?anime\b|\btendrá anime\b/i,
   ],
   [
     'film',
