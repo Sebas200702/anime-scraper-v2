@@ -72,3 +72,14 @@ Assumption: "crear" means building the records and collecting existing images, n
 - **L26** (2026-12-27): second look at 9 disputed links: 4 pictures were right (206004, 203652, 287043, 306257: same character in another design) and were restored on local `anidev` with restore-4.sql; 101483, 251525 and 271907 are other characters; 142581 and 204609 cannot be told and stay removed. Production files regenerated: remove-wrong.sql 84d6bac2..., remove-wrong-2.sql 34cd4808... (remove-wrong-46910.sql unchanged); never use the *.ran-local.sql copies there. Studio logos: 27 from TMDB in local `anidev`; production load.sql 50587e4f..., undo.sql e81cc334... in `.cache/images/studios/production/`. Wikidata adds no studio logo; it has 62 magazine logos.
 - **L27** (2026-12-27): 10 magazine logos from Wikimedia Commons in local `anidev` (magazine_media, app migration 0059), seen by eye. 52 more exist but are not loaded: Commons answered 429 twice; waiting for the user's decision on contact details in the User-Agent. Production load.sql 5d3d024f..., undo.sql 04fe5978... in `.cache/images/magazines/production/`; it runs after 0058, its copy script and 0059.
 - **L28** (2026-12-27): app work complete: Media tab for characters, staff, artists, studios (feat/entity-media 085aa02f) and magazines (feat/magazine-media, on top of feat/entity-facts dc4f2d78). Seen at 390 and 1440 px; `bun run test` 12,833 passed. Known and not fixed: social cards draw Japanese titles as "??" (no Japanese font in the card renderer). Open user decisions: contact in the User-Agent for the other 52 Commons logos; member pictures on shared artist credits.
+- **L29** (2026-12-27): production order, agreed with `entity-facts`; run by the user only. Files are git-ignored under `.cache/images/` here, except step 1 (worktree `anime-scraper-v2-foreign-art`, `.cache/images/foreign-artwork/`). Undo in reverse order.
+  1. Deploy the fixed scraper; `final/cleanup.sql` (ea568916df23), `v2/refill.sql` (6940f9f3ae89). Not `final/local-fix.sql`.
+  2. `wrong-character-pictures/`: `remove-wrong.sql` (84d6bac26dec), `remove-wrong-46910.sql` (0f34d5235257), `remove-wrong-2.sql` (34cd48080984).
+  3. `studios/production/load.sql` (50587e4f5a71).
+  4. App migration 0054; `artists/production/load.sql` (c98ef7c43ca3).
+  5. App migrations 0055-0058, the magazine copy script, 0059.
+  6. PENDING from `entity-facts`: facts load, then its two artist merges (files and sha256 to come).
+  7. `artists/production/follow-merge.sql` (e3dde7c3b3d8), once, after both merges.
+  8. `magazines/production/load.sql` (5d3d024f2867), any time after step 5.
+  9. App deploy, after the migrations and the copy script.
+  Not verified: the whole sequence on one copy of production. Do that before the real run. The 55 artist links of the second local import are not in any production file.
