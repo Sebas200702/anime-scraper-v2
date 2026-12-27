@@ -57,13 +57,20 @@ const showFacts = (story: Told, sentences: string[]) =>
       ]
     })
 
-export const aboutIn = (story: Told, sentences: string[]): string[] => {
+export const aboutIn = (
+  story: Told,
+  sentences: string[],
+  /** Those a labelled line names. */
+  authors: string[] = []
+): string[] => {
   const [event] = story.events
   if (event === 'death') return personFacts(sentences, story)
   if (event === 'business') return []
   const isBook = BOOK.includes(event!)
   const facts = [
-    ...authorsIn(sentences, story).map((name) => `author|${name}`),
+    ...(authors.length ? authors : authorsIn(sentences, story)).map(
+      (name) => `author|${name}`
+    ),
     ...(story.name &&
     story.name !== story.work &&
     /\bauthor\b/i.test(story.headline)

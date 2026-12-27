@@ -12,6 +12,7 @@ import { announcerIn, castInHeadline, newTitleIn } from './details.js'
 import { eventsOf } from './event.js'
 import { inlineCreditsIn, pairedCastIn } from './inlineCredits.js'
 import { labelled } from './label.js'
+import { licensedAuthors, licensedRelease } from './licensed.js'
 import { boundedHtml } from './markup.js'
 import { nativeTitleIn } from './nativeTitle.js'
 import { officialSite } from './officialSite.js'
@@ -25,11 +26,10 @@ import { textLines } from './text.js'
 import { voicesIn } from './voices.js'
 import { quotedIn } from './work.js'
 
-/** Deja margen bajo el `CHECK` de 8192 bytes de `news_signal.facts`. */
+/** Bajo el `CHECK` de 8192 bytes de `news_signal.facts`. */
 const MAX_FACTS_BYTES = 7500
 
-/** Who announces the news is named at the start. */
-const LEAD = 3
+const LEAD = 3 // Who announces the news is named at the start.
 
 const YOUTUBE =
   /(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/)([\w-]{11})(?![\w-])/g
@@ -86,6 +86,7 @@ const eventFacts = (
           ...datedFacts(title, sentences, about, publishedAt),
           ...songsIn(title, sentences, work),
           ...streamingIn(title, sentences, work),
+          ...licensedRelease(lines, work),
         ]
       : []),
   ]
@@ -100,7 +101,8 @@ const eventFacts = (
   const relation = relationOf(title, work, news!)
   const own = aboutIn(
     { ...about, headline: title, medium: relation.eventMedium, publishedAt },
-    sentences
+    sentences,
+    licensedAuthors(lines, work)
   )
   return {
     events,

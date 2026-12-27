@@ -45,7 +45,7 @@ const isStart = ({ kind, value }: Claim) =>
 /** The coming volume of a series that starts or ends belongs to its news. */
 const isBookRelease = ([news]: NewsEvent[], { kind, value }: Claim) =>
   kind === 'dated' &&
-  (news === 'ending' || news === 'new-manga') &&
+  ['ending', 'new-manga', 'license'].includes(news!) &&
   /^release\|.* (volume|chapter) \d+$/.test(value)
 
 const first = (story: Story, claim: Claim): NewsNovelty => {

@@ -45,7 +45,7 @@ const formsFor = ({ work, name }: Of) => {
   ]
 }
 
-const isPerson = (name: string) =>
+export const isPerson = (name: string) =>
   name.length >= 2 &&
   name.length <= 40 &&
   !COMPANY.test(name) &&
