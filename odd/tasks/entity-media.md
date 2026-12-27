@@ -83,3 +83,4 @@ Assumption: "crear" means building the records and collecting existing images, n
   8. `magazines/production/load.sql` (5d3d024f2867), any time after step 5.
   9. App deploy, after the migrations and the copy script.
   Not verified: the whole sequence on one copy of production. Do that before the real run. The 55 artist links of the second local import are not in any production file.
+- **L30** (2026-12-27): the one app branch is now `feat/entity-facts` at 9b34e92b (facts, media, magazines, awards); it holds 9e7b2c6f. Any further app change starts from it. Step 9 of L29 deploys this branch.
