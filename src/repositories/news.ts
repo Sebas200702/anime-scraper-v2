@@ -6,6 +6,7 @@ import { and, eq, inArray, sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
 import { capFacts } from '../libs/news/facts.js'
 import { newsFeed } from '../libs/news/feeds.js'
+import { factsAfter } from '../libs/news/stored.js'
 import type { CatalogIndex } from '../libs/news/titles.js'
 import { newsSignal } from '../schemas/newsSignal.js'
 import type {
@@ -21,27 +22,6 @@ import { describeStory, storyFor, worksOf } from './news/stories.js'
 import type { Tx } from './news/tx.js'
 import { invalidItem } from './news/validate.js'
 import { taskRepository } from './tasks.js'
-
-/**
- * Labels of two readings are never mixed. A page's reading beats the feed's;
- * an outlet without pages is always its feed, read again.
- */
-const factsAfter = (
-  before: NewsFacts,
-  item: NewsItem,
-  feed: string
-): NewsFacts => {
-  const { malIds, candidates } = before
-  const { reader } = item.facts
-  const isFeedOnly = !!reader && !newsFeed(feed)?.articlePages
-  if (!item.enriched && !isFeedOnly && before.labelled === true)
-    return { ...before, ...(reader && { reader }) }
-  return {
-    ...item.facts,
-    ...(malIds && { malIds }),
-    ...(candidates && { candidates }),
-  }
-}
 
 /** Una URL conocida se actualiza: no se reagrupa ni se duplica. */
 const update = async (
