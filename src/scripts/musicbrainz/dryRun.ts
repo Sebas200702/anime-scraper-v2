@@ -1,20 +1,20 @@
 /**
  * Who each artist is on MusicBrainz and what would be stored. Reads the local
- * database only and writes reports to `.cache/musicbrainz/`.
+ * database only; writes under `.cache/musicbrainz/<name>/`. Stop it at any
+ * time: the same command goes on where it was.
  *
  * Usage: DATABASE_URL=... bun run artists:musicbrainz
- *        [--id 10043,...] [--sample N] [--seed text] [--name report]
+ *        --all | --sample N [--seed text] | --id 10043,...  [--name dir]
  */
-import { mkdir, writeFile } from 'node:fs/promises'
+import { existsSync, readFileSync } from 'node:fs'
+import { appendFile, writeFile } from 'node:fs/promises'
 import { CONFIG } from '../../config/config.js'
-import { transportGet } from '../../libs/images/music/http.js'
-import { createJsonStore } from '../../libs/images/music/state.js'
-import { createSparqlClient } from '../../libs/images/wikidata/client.js'
-import { transportGet as sparqlGet } from '../../libs/images/wikidata/http.js'
-import { createBrainzClient } from '../../libs/musicbrainz/client.js'
+import type { Row } from '../../libs/musicbrainz/resolve.js'
+import { createDeps } from './deps.js'
+import { drain } from './drain.js'
 import { openDatabase } from './load.js'
-import { planArtists } from './plan.js'
 import { tableOf, totalsOf } from './report.js'
+import { openResults } from './results.js'
 
 const DIR = '.cache/musicbrainz'
 
@@ -23,48 +23,46 @@ const option = (flag: string): string | undefined => {
   return at > 0 ? process.argv[at + 1] : undefined
 }
 
+/** Two runs would double the request rate. */
+const lock = async (path: string) => {
+  const pid = existsSync(path) ? Number(readFileSync(path, 'utf8')) : 0
+  // After a reboot the number may belong to anything else.
+  const cmd = `/proc/${pid}/cmdline`
+  if (pid && existsSync(cmd) && readFileSync(cmd, 'utf8').includes('dryRun'))
+    throw new Error(`Already running (pid ${pid})`)
+  await writeFile(path, `${process.pid}`)
+}
+
 const main = async () => {
   const ids = (option('--id') ?? '').split(',').filter(Boolean).map(Number)
   const size = Number(option('--sample') ?? 0)
-  if (!ids.length && !size) throw new Error('Pass --id or --sample')
-  const seed = option('--seed') ?? 'mb-1'
-  const name = option('--name') ?? (ids.length ? 'ids' : `sample-${size}`)
+  const all = process.argv.includes('--all')
+  if (!ids.length && !size && !all)
+    throw new Error('Pass --all, --sample or --id')
+  const name =
+    option('--name') ?? (all ? 'full' : size ? `sample-${size}` : 'ids')
+  const out = `${DIR}/${name}`
+  const results = await openResults<Row>(`${out}/results.jsonl`)
+  await lock(`${DIR}/run.pid`)
   const db = await openDatabase(CONFIG.DATABASE_URL)
-  const started = Date.now()
-  try {
-    const held = ids.length ? await db.byId(ids) : await db.sample(size, seed)
-    const brainz = createBrainzClient({
-      http: transportGet,
-      store: createJsonStore(`${DIR}/answers`),
-    })
-    const sparql = createSparqlClient({
-      http: sparqlGet,
-      store: createJsonStore(`${DIR}/wikidata`),
-      maxAttempts: 5,
-      requireBindings: true,
-    })
-    const rows = await planArtists(
-      held,
-      brainz,
-      sparql,
-      await db.mbids(),
-      console.log
-    )
-    const totals = totalsOf(rows)
-    const population = await db.population()
-    await mkdir(DIR, { recursive: true })
-    await writeFile(
-      `${DIR}/${name}.json`,
-      JSON.stringify({ seed, population, totals, rows }, null, 1)
-    )
-    await writeFile(`${DIR}/${name}.md`, tableOf(rows))
-    console.log(JSON.stringify({ population, totals }, null, 2))
-    console.log(
-      `DRY RUN. requests: ${JSON.stringify(brainz.stats)}, seconds: ${Math.round((Date.now() - started) / 1000)}, report: ${DIR}/${name}.md`
-    )
-  } finally {
-    await db.close()
-  }
+  const artists = await (all
+    ? db.all()
+    : size
+      ? db.sample(size, option('--seed') ?? 'mb-1')
+      : db.byId(ids))
+  await db.close()
+  await drain(artists, createDeps(DIR), results, async (row) => {
+    if (row.picture)
+      await appendFile(
+        `${out}/deezer-pictures.jsonl`,
+        `${JSON.stringify(row.picture)}\n`
+      )
+    await results.add(row)
+  })
+  const totals = totalsOf(results.rows)
+  await writeFile(`${out}/totals.json`, JSON.stringify(totals, null, 2))
+  await writeFile(`${out}/report.md`, tableOf(results.rows))
+  console.log(JSON.stringify(totals))
 }
 
 if (import.meta.main) {

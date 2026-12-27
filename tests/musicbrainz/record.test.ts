@@ -1,4 +1,5 @@
 import { expect, test } from 'bun:test'
+import { cleanAnswer } from '../../src/libs/musicbrainz/occupations.js'
 import { recordOf } from '../../src/libs/musicbrainz/record.js'
 import {
   itemsQuery,
@@ -70,9 +71,10 @@ test('the Wikidata step drops sensitive values', async () => {
   const { drafts, noLinks } = await wikidataDrafts(
     [{ id: 1, name: 'Mina Sato', item: 'Q42' }],
     {
-      query: async () => ({
-        results: { bindings: [row('singer'), row('politician')] },
-      }),
+      query: async () =>
+        cleanAnswer({
+          results: { bindings: [row('singer'), row('politician')] },
+        }),
     }
   )
   expect(drafts.get(1)?.facts.map((f) => f.value)).toEqual(['singer'])

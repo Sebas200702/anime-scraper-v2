@@ -2,7 +2,6 @@
 import type { Draft } from '../../types/entityFacts.js'
 import { mergeDrafts } from '../entity-facts/draft.js'
 import { buildFactsQuery } from '../entity-facts/query.js'
-import { isSensitiveFact } from '../entity-facts/sensitive.js'
 import { draftFromClaims } from '../entity-facts/wikidata.js'
 import type { SparqlClient } from '../images/wikidata/client.js'
 import { chunk } from '../images/wikidata/sparql.js'
@@ -49,9 +48,8 @@ export const wikidataDrafts = async (
     for (const { id, name, item } of part) {
       const own = claims.get(id)?.get(item)
       if (!own) continue
-      const occupations = [...(own.get('occupation')?.values() ?? [])]
-      if (occupations.some((o) => isSensitiveFact('occupation', o.value)))
-        noLinks.add(id)
+      // The mark the cache leaves where a sensitive occupation was.
+      if (own.has('nolinks')) noLinks.add(id)
       const draft = draftFromClaims('artist', item, own, name)
       drafts.set(id, mergeDrafts('artist', name, [draft]))
     }
