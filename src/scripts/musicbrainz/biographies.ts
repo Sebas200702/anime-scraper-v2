@@ -7,7 +7,7 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { transportGet } from '../../libs/images/music/http.js'
-import { summaryOf } from '../../libs/musicbrainz/bio/prose.js'
+import { leadOf } from '../../libs/musicbrainz/bio/prose.js'
 import { bioSql, bioUndoSql } from '../../libs/musicbrainz/bio/sql.js'
 import type { Biography } from '../../libs/musicbrainz/bio/sql.js'
 import { articles } from '../../libs/musicbrainz/bio/wikipedia.js'
@@ -47,14 +47,21 @@ export const writeBiographies = async (out: string, rows: Row[]) => {
 
   const found: Biography[] = []
   let withArticle = 0
+  const skipped: Record<string, number> = {}
   for await (const batch of articles([...single.keys()], get)) {
     for (const [item, article] of batch) {
       const row = single.get(item)
       if (!row || !article) continue
       withArticle++
-      const about = summaryOf(article.intro)
-      if (about)
-        found.push({ id: row.id, name: row.name, about, url: article.url })
+      const lead = leadOf(article.intro)
+      if ('about' in lead)
+        found.push({
+          id: row.id,
+          name: row.name,
+          about: lead.about,
+          url: article.url,
+        })
+      else skipped[lead.skipped] = (skipped[lead.skipped] ?? 0) + 1
     }
     console.log(`biographies ${found.length}, articles ${withArticle}`)
   }
@@ -65,7 +72,7 @@ export const writeBiographies = async (out: string, rows: Row[]) => {
   await writeFile(`${out}/bios.sql`, bioSql(found))
   await writeFile(`${out}/bios-undo.sql`, bioUndoSql())
   console.log(
-    `${single.size} items, ${withArticle} with an article, ${found.length} biographies`
+    `${single.size} items, ${withArticle} with an article, ${found.length} biographies, skipped ${JSON.stringify(skipped)}`
   )
 }
 

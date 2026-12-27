@@ -1,6 +1,6 @@
 /**
- * The introduction of an article as a short biography, without the sentences
- * that tell something we never store about a real person.
+ * The first paragraph of an article as a short biography: as written, or not
+ * at all when it tells something we never store about a real person.
  */
 import { isSensitiveFact } from '../../entity-facts/sensitive.js'
 
@@ -36,47 +36,49 @@ const MONTHS =
 /** A name after "born", or words that announce another name. */
 const OTHER_NAME = [
   new RegExp(`\\bborn (?:as )?(?!(?:${MONTHS}|In|On)\\b)\\p{Lu}`, 'u'),
-  /\b(?:born as|real name|birth name|legal name|maiden name|née)\b/i,
+  /\b(?:born as|real name|birth name|legal name|maiden name|née|né)(?!\p{L})/iu,
+  /本名/,
 ]
 
-export const isSensitiveSentence = (sentence: string): boolean =>
-  [...PATTERNS, ...OTHER_NAME].some((p) => p.test(sentence)) ||
-  isSensitiveFact('occupation', sentence)
+export const namesAnother = (text: string): boolean =>
+  OTHER_NAME.some((p) => p.test(text))
 
-/** Brackets hold birth names, dates and readings: all of it goes. */
-const withoutBrackets = (text: string): string => {
-  const next = text.replace(/\s*(?:\([^()]*\)|（[^（）]*）|\[[^[\]]*\])/g, '')
-  return next === text ? text : withoutBrackets(next)
-}
+export const isSensitive = (text: string): boolean =>
+  PATTERNS.some((p) => p.test(text)) || isSensitiveFact('occupation', text)
 
-/** A sentence that leans on the one before it says nothing on its own. */
-const LEANS =
-  /^(?:This|These|That|Those|However|Despite|Following|Afterwards)\b/
+/**
+ * Takes a birth or other name out of the brackets after the subject's name,
+ * the one change made to the text.
+ */
+const withoutBirthName = (text: string): string =>
+  text.replace(/\s*[(（]([^()（）]*)[)）]/g, (whole, inside: string) => {
+    if (!namesAnother(inside)) return whole
+    const kept = inside
+      .split(';')
+      .map((part) =>
+        namesAnother(part)
+          ? part
+              .split(',')
+              .filter((piece) => !namesAnother(piece))
+              .join(',')
+          : part
+      )
+      .map((part) => part.trim())
+      .filter(Boolean)
+    return kept.length ? ` (${kept.join('; ')})` : ''
+  })
 
-const segmenter = new Intl.Segmenter('en', { granularity: 'sentence' })
-const MAX_CHARS = 1200
+const MIN_CHARS = 60
 
-/** `null` when what is left would not say who this is. */
-export const summaryOf = (intro: string): string | null => {
-  let out = ''
-  let dropped = false
-  let first = true
-  for (const paragraph of withoutBrackets(intro).split('\n')) {
-    let kept = ''
-    for (const { segment } of segmenter.segment(paragraph.trim())) {
-      const sentence = segment.trim()
-      if (!sentence) continue
-      const bad: boolean =
-        isSensitiveSentence(sentence) || (dropped && LEANS.test(sentence))
-      // The first sentence is the one that names the subject.
-      if (first && bad) return null
-      first = false
-      dropped = bad
-      if (bad) continue
-      if (out.length + kept.length + sentence.length > MAX_CHARS) break
-      kept += kept ? ` ${sentence}` : sentence
-    }
-    if (kept) out += out ? `\n\n${kept}` : kept
-  }
-  return out.length >= 40 ? out : null
+export type Lead =
+  | { about: string }
+  | { skipped: 'short' | 'sensitive' | 'other-name' }
+
+export const leadOf = (intro: string): Lead => {
+  const first = intro.split('\n').find((p) => p.trim()) ?? ''
+  const about = withoutBirthName(first.trim())
+  if (about.length < MIN_CHARS) return { skipped: 'short' }
+  if (namesAnother(about)) return { skipped: 'other-name' }
+  if (isSensitive(about)) return { skipped: 'sensitive' }
+  return { about }
 }

@@ -19,7 +19,13 @@ interface Entities {
 }
 
 interface Pages {
-  query?: { pages?: { title: string; extract?: string }[] }
+  query?: {
+    pages?: {
+      title: string
+      extract?: string
+      pageprops?: { disambiguation?: string }
+    }[]
+  }
 }
 
 export interface Article {
@@ -51,7 +57,8 @@ export async function* articles(
       const { query } = (await get(
         url('en.wikipedia.org', {
           action: 'query',
-          prop: 'extracts',
+          prop: 'extracts|pageprops',
+          ppprop: 'disambiguation',
           exintro: '1',
           explaintext: '1',
           exlimit: `${PAGES}`,
@@ -61,7 +68,8 @@ export async function* articles(
       if (!query?.pages) throw new Error('Wikipedia answered without pages')
       for (const page of query.pages) {
         const item = titles.get(page.title)
-        if (!item || !page.extract) continue
+        const isList = page.pageprops?.disambiguation !== undefined
+        if (!item || !page.extract || isList) continue
         const path = encodeURIComponent(page.title.replace(/ /g, '_'))
         found.set(item, {
           title: page.title,

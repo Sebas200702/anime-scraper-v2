@@ -1,31 +1,26 @@
 import { expect, test } from 'bun:test'
-import {
-  isSensitiveSentence,
-  summaryOf,
-} from '../../src/libs/musicbrainz/bio/prose.js'
+import { leadOf, namesAnother } from '../../src/libs/musicbrainz/bio/prose.js'
 import { bioSql } from '../../src/libs/musicbrainz/bio/sql.js'
 import { articles } from '../../src/libs/musicbrainz/bio/wikipedia.js'
 
-test('drops sensitive sentences, brackets and what leans on them', () => {
+test('takes the first paragraph as written, but for a birth name', () => {
   const intro =
-    'Mina Sato (born Hanako Suzuki; 1 May 1970) is a Japanese singer. ' +
-    'She married in 2001. This led to a break. She sang many anime themes.'
-  expect(summaryOf(intro)).toBe(
-    'Mina Sato is a Japanese singer. She sang many anime themes.'
-  )
+    'Mina Sato (born Hanako Suzuki; 1 May 1970) is a Japanese singer of anime themes.\nShe married in 2001.'
+  expect(leadOf(intro)).toEqual({
+    about: 'Mina Sato (1 May 1970) is a Japanese singer of anime themes.',
+  })
 })
 
-test('stores nothing when the first sentence is hit', () => {
-  expect(summaryOf('Mina Sato is the daughter of a singer. She sings.')).toBe(
-    null
-  )
-})
-
-test('knows other names from places and dates after born', () => {
-  expect(isSensitiveSentence('She was born Hanako Suzuki.')).toBe(true)
-  expect(isSensitiveSentence('She was born in Tokyo on May 1.')).toBe(false)
-  expect(isSensitiveSentence('He was born May 1, 1970.')).toBe(false)
-  expect(isSensitiveSentence('A personal song of the season.')).toBe(false)
+test('loads nothing short, sensitive or naming another name', () => {
+  const rest = ' She sings the themes of many anime series.'
+  expect(leadOf('A singer.')).toEqual({ skipped: 'short' })
+  expect(leadOf(`Mina is the daughter of a singer.${rest}`)).toEqual({
+    skipped: 'sensitive',
+  })
+  expect(leadOf(`Mina was born Hanako Suzuki.${rest}`)).toEqual({
+    skipped: 'other-name',
+  })
+  expect(namesAnother('born May 1, 1970 in Tokyo')).toBe(false)
 })
 
 test('takes the article of the item and no other', async () => {
@@ -43,8 +38,8 @@ test('takes the article of the item and no other', async () => {
   expect(batch?.[1]).toEqual(['Q2', null])
 })
 
-test('credits the source and fills only an empty biography', () => {
+test('fills only an empty biography, the text alone', () => {
   const sql = bioSql([{ id: 1, name: 'M', about: 'Text.', url: 'u' }])
-  expect(sql).toContain('(Source: Wikipedia, CC BY-SA 4.0)')
+  expect(sql).toContain("'Text.'")
   expect(sql).toContain('a.about IS NULL')
 })

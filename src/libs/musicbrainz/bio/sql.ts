@@ -1,6 +1,6 @@
 /**
- * The biographies as SQL. Needs `artist.about` and `artist.about_url`, which
- * no migration adds yet: without them the file changes nothing.
+ * The biographies as SQL, into `artist.about` and `artist.about_url`
+ * (migration 0063 of the app). Without them the file changes nothing.
  */
 import { JOURNAL, SAME, statements, text } from '../sqlBase.js'
 
@@ -11,8 +11,6 @@ export interface Biography {
   url: string
 }
 
-export const CREDIT = 'Wikipedia, CC BY-SA 4.0'
-
 const file = (body: string[]) =>
   ['\\set ON_ERROR_STOP on', 'BEGIN;', ...body, 'COMMIT;', ''].join('\n')
 
@@ -22,12 +20,7 @@ export const bioSql = (rows: Biography[]): string =>
   target text NOT NULL, key text NOT NULL, value text NOT NULL,
   PRIMARY KEY (artist_id, target, key));`,
     ...statements(
-      rows.map((r) => [
-        `${r.id}`,
-        text(r.name),
-        text(`${r.about}\n\n(Source: ${CREDIT})`),
-        text(r.url),
-      ]),
+      rows.map((r) => [`${r.id}`, text(r.name), text(r.about), text(r.url)]),
       'id, name, about, url',
       `UPDATE artist a SET about = v.about, about_url = v.url FROM v
   WHERE ${SAME} AND a.about IS NULL RETURNING a.id, v.url AS val`,
