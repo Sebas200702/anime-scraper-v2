@@ -5,9 +5,10 @@ import type { SparqlClient } from '../images/wikidata/client.js'
 import { chunk } from '../images/wikidata/sparql.js'
 import { runSplitting } from '../images/wikidata/split.js'
 import { parseExtras } from '../wikidata-facts/extras/parse.js'
+import { loadKnown } from '../wikidata-facts/known.js'
 import { matchEntity } from '../wikidata-facts/match.js'
 import type { IdSource } from '../wikidata-facts/sparql.js'
-import { ID_PROPERTIES, buildFactsQuery, buildIdsQuery } from './query.js'
+import { ID_PROPERTIES, buildFactsQuery } from './query.js'
 
 /** Ids per query: every value is a row of its own, so chunks stay small. */
 const CHUNK = 150
@@ -37,26 +38,8 @@ export const lookupClaims = async (
     ambiguous: 0,
   }
   // One list per property first: only ids Wikidata knows are asked about.
-  const known = new Map<IdSource, Set<number>>()
-  for (const source of ['mal', 'anilist'] as const) {
-    const property = ID_PROPERTIES[kind][source]
-    if (property) {
-      const json = await client.query(buildIdsQuery(property))
-      known.set(
-        source,
-        new Set(
-          (json.results?.bindings ?? []).map((row) => Number(row.id?.value))
-        )
-      )
-    }
-  }
-  const idOf = (source: IdSource, target: Target): number[] => {
-    const id = source === 'mal' ? target.malId : target.anilistId
-    return id !== null && known.get(source)?.has(id) ? [id] : []
-  }
-  const listed = targets.filter(
-    (t) => idOf('mal', t).length + idOf('anilist', t).length > 0
-  )
+  const { idOf, split } = await loadKnown(client, ID_PROPERTIES[kind])
+  const [listed] = split(targets)
   const ask = async (source: IdSource, part: Target[]) => {
     const ids = part.flatMap((t) => idOf(source, t))
     if (ids.length === 0) return new Map<number, Map<string, ItemClaims>>()

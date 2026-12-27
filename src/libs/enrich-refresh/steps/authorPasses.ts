@@ -23,6 +23,10 @@ export interface Clock {
   parallel?: number
   /** Passes go on while they still find pictures. */
   drain?: boolean
+  passes?: number
+  /** A pass that finds this share or less is the last. */
+  minYield?: number
+  gapMs?: number
   onPass?: (pass: number, asked: number, found: number) => void
 }
 
@@ -39,6 +43,9 @@ export const askInPasses = async <T extends { handle: string }>(
     deadline = Number.POSITIVE_INFINITY,
     parallel = 1,
     drain = false,
+    passes = drain ? MAX_DRAIN_PASSES : PASSES,
+    minYield,
+    gapMs = PASS_GAP_MS,
     onPass,
   }: Clock,
   settle: (item: T, profile: Profile | null) => Promise<unknown>
@@ -51,7 +58,7 @@ export const askInPasses = async <T extends { handle: string }>(
     const worker = async () => {
       while (next < open.length) {
         const { item, at } = open[next++]!
-        const due = pass === 1 ? now() : Math.max(now(), at + PASS_GAP_MS)
+        const due = pass === 1 ? now() : Math.max(now(), at + gapMs)
         if (due >= deadline) {
           await settle(item, null)
           continue
@@ -73,9 +80,11 @@ export const askInPasses = async <T extends { handle: string }>(
     if (failure) throw failure.reason
     onPass?.(pass, open.length, found)
 
-    const last =
-      pass >= PASSES &&
-      (!drain || found < open.length * MIN_YIELD || pass >= MAX_DRAIN_PASSES)
+    const spent =
+      minYield !== undefined
+        ? found <= open.length * minYield
+        : drain && pass >= PASSES && found < open.length * MIN_YIELD
+    const last = pass >= passes || spent
     if (last) {
       for (const { item } of missed) await settle(item, { kind: 'miss' })
       return

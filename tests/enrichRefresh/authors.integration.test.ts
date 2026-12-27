@@ -42,7 +42,9 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
   let asked: string[]
   let retry: number
   let retried: boolean[]
-  let slow: number
+  /** Holds every other answer until `top` was refused. */
+  let gate: { wait: Promise<void>; open: () => void } | undefined
+  let askedAtRefusal: number
 
   const run = (
     only: 'fill' | 'check',
@@ -56,8 +58,12 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
         resolve: async (handle, allow) => {
           asked.push(handle)
           if (retry) retried.push((await allow?.(retry)) ?? false)
-          // The others are still in flight when the first answers.
-          if (slow && asked.length > 1) await Bun.sleep(slow)
+          if (gate && handle !== 'top') await gate.wait
+          if (gate && handle === 'top') {
+            askedAtRefusal = asked.length
+            // After every step that follows the answer: the refusal is known.
+            setImmediate(gate.open)
+          }
           ;(times[handle] ??= []).push(clock)
           const next = answers[handle]
           if (!Array.isArray(next)) return next ?? { kind: 'miss' }
@@ -84,7 +90,8 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
     clock += 100 * DAY
     asked = []
     times = {}
-    retry = slow = 0
+    retry = 0
+    gate = undefined
     retried = []
     probes = {}
     answers = {
@@ -254,9 +261,14 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
       await link(id, `more${id}`)
     }
     answers.top = { kind: 'blocked' }
-    slow = 30
+    let open = () => {}
+    const wait = new Promise<void>((done) => {
+      open = done
+    })
+    gate = { wait, open }
     const [report] = await run('fill', undefined, undefined, 4)
-    await Bun.sleep(200)
+    // No request starts once the refusal is answered.
+    expect(asked.length).toBe(askedAtRefusal)
     expect(asked.length).toBeLessThanOrEqual(4)
     expect(report!.error).toContain('refused')
   })

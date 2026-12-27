@@ -4,6 +4,7 @@
  * Usage: bun dist/src/scripts/enrichRefresh.js [--dry] [--allow-remote]
  *        [--deadline SECONDS] [--limit N] [--only step,step]
  *        [--rate N] [--daily-cap N] [--drain]
+ *        [--passes N] [--min-yield PERCENT] [--gap MINUTES]
  *
  * `--dry` only counts what is due: no provider is called, nothing is written.
  * `--limit` is per step. Exit 1 when a step failed. The last three are for the

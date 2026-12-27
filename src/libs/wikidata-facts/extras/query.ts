@@ -7,7 +7,10 @@ import { MAX_VALUES_PER_QUERY } from '../../images/wikidata/sparql.js'
 import type { IdSource } from '../sparql.js'
 
 /** Artists are linked to a MAL person (and through staff to AniList). */
-const PROPERTIES: Record<ExtraKind, Partial<Record<IdSource, string>>> = {
+export const PROPERTIES: Record<
+  ExtraKind,
+  Partial<Record<IdSource, string>>
+> = {
   artist: { mal: 'P4084', anilist: 'P11227' },
   staff: { mal: 'P4084', anilist: 'P11227' },
   producer: { mal: 'P11490' },
