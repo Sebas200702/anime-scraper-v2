@@ -1,9 +1,9 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
-import { mediaRepository } from './media.js'
+import type { TvdbEpisodesProcessorResult } from '../types/index.js'
 import { chunk } from '../utils/chunk.js'
 import { normalizeText } from '../utils/normalize.js'
-import type { TvdbEpisodesProcessorResult } from '../types/index.js'
+import { mediaRepository } from './media.js'
 
 interface OurEpisode {
   id: number
@@ -160,7 +160,8 @@ export const tvdbEpisodesRepository = {
                 NULLIF(e.title, ''),
                 'Episode ' || lpad(e.number::text, 2, '0')
               ),
-              v.title
+              v.title,
+              e.title
             ),
             aired = COALESCE(NULLIF(e.aired, ''), v.aired)
         FROM (VALUES ${sql.join(
