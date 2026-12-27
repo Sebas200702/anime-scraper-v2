@@ -208,9 +208,30 @@ describe('a title without genres', () => {
     expect(judge(tosca, { ...bare, links: { anidb: '1' } }, []).verdict).toBe(
       'match'
     )
-    expect(judge({ ...tosca, refTvdbId: 59635 }, bare, []).verdict).toBe(
-      'match'
+  })
+
+  test('a curated reference id is never proof of animation', () => {
+    const curated = { ...tosca, refTvdbId: 59635 }
+    expect(judge(curated, bare, []).verdict).toBe('review')
+    const other = { ...bare, names: ['The Dark Side of Modern Love'] }
+    expect(judge(curated, other, []).verdict).toBe('review')
+    const season = { ...tosca, malId: 1, title: 'Tosca Encore' }
+    expect(judge(season, other, [curated]).verdict).toBe('review')
+  })
+
+  test('a curated series with animation keeps a differently named season', () => {
+    const curated = { ...tosca, refTvdbId: 59635 }
+    const series = { ...bare, names: ['Other name'], genres: ['Animation'] }
+    expect(judge(curated, series, []).verdict).toBe('franchise')
+    expect(judge(curated, { ...series, genres: ['Drama'] }, []).verdict).toBe(
+      'foreign'
     )
+  })
+
+  test('does not word a doubt as one a reference mapping may settle', () => {
+    const elsewhere = { ...bare, names: ['Heat'] }
+    for (const judged of [judge(tosca, bare, []), judge(tosca, elsewhere, [])])
+      expect(judged.evidence.startsWith('no genres,')).toBe(false)
   })
 
   test('is not a franchise on a name alone', () => {

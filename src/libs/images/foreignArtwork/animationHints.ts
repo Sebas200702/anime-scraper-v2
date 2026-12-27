@@ -21,14 +21,9 @@ export const extendsName = (anime: AnimeInfo, owner: Owner): string | null => {
   return null
 }
 
-/** Something besides the title shows a record without genres is animation. */
-export const shownAnimated = (
-  anime: AnimeInfo,
-  owner: Owner,
-  related: readonly AnimeInfo[]
-): boolean =>
-  owner.malIds.length > 0 ||
-  !!owner.links.anidb ||
-  (owner.provider === 'tvdb' &&
-    owner.kind !== 'movie' &&
-    [anime, ...related].some((entry) => entry.refTvdbId === owner.id))
+/**
+ * Something in the record itself shows that a title without genres is
+ * animation. A curated or reference id links a series; it never proves this.
+ */
+export const shownAnimated = (owner: Owner): boolean =>
+  owner.malIds.length > 0 || !!owner.links.anidb

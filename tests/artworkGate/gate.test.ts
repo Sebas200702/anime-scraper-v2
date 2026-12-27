@@ -73,6 +73,27 @@ describe('artwork identity gate', () => {
     expect(await gate.resolve(32281, 'tvdb', 7)).toMatchObject({ ok: false })
   })
 
+  test('a curated id does not make a record without genres animated', async () => {
+    const curated = {
+      anime: anime(2841, 'Kuro Ai', { type: 'OVA', refTvdbId: 80682 }),
+      related: [],
+    }
+    const bare = { year: 2006, genres: [] }
+    const gate = gateOf(
+      [curated],
+      [owner('tvdb-series-80682', 'The Dark Side of Modern Love', bare)]
+    )
+    expect(await gate.resolve(2841, 'tvdb', 80682)).toMatchObject({ ok: false })
+    const animated = gateOf(
+      [curated],
+      [owner('tvdb-series-80682', 'Another Name', { genres: ['Animation'] })]
+    )
+    expect(await animated.resolve(2841, 'tvdb', 80682)).toMatchObject({
+      ok: true,
+      verdict: 'franchise',
+    })
+  })
+
   test('loads anime once per batch and each title once', async () => {
     const calls = { lookups: [] as string[], loads: [] as number[][], logs: [] }
     const gate = gateOf(

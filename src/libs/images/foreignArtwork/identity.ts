@@ -101,10 +101,10 @@ export const judge = (
   }
   const franchise = same ? null : franchiseEvidence(anime, owner, related)
   if (same || franchise) {
-    if (animated === null && !shownAnimated(anime, owner, related))
+    if (animated === null && !shownAnimated(owner))
       return {
         verdict: 'review',
-        evidence: `no genres, nothing shows it is animation: ${label}`,
+        evidence: `nothing shows it is animation, no genres: ${label}`,
       }
     return franchise
       ? { verdict: 'franchise', evidence: franchise }
@@ -126,7 +126,7 @@ export const judge = (
   const near = nearName(anime, owner)
   if (near) return { verdict: 'review', evidence: near }
   if (animated === null && startGap(anime, owner) <= 1)
-    return { verdict: 'review', evidence: `no genres, same year: ${label}` }
+    return { verdict: 'review', evidence: `same year, no genres: ${label}` }
   return {
     verdict: 'foreign',
     reason: 'different-title',
