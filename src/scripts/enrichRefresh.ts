@@ -12,7 +12,7 @@
  */
 import { CONFIG } from '../config/config.js'
 import { parseRefreshArgs } from '../libs/enrich-refresh/args.js'
-import { withRefreshLock } from '../libs/enrich-refresh/lock.js'
+import { LOCKED_EXIT, withRefreshLock } from '../libs/enrich-refresh/lock.js'
 import { exitCode, runRefresh } from '../libs/enrich-refresh/runner.js'
 import { createState } from '../libs/enrich-refresh/state.js'
 import { refreshSteps } from '../libs/enrich-refresh/steps/index.js'
@@ -41,7 +41,10 @@ const main = async () => {
       chosen.map((s) => s.name)
     )
     if (!ran) {
-      console.log('another enrich:refresh is running; nothing done')
+      console.error(
+        `enrich:refresh skipped: another run holds a lock on one of its steps; nothing done (exit ${LOCKED_EXIT})`
+      )
+      process.exitCode = LOCKED_EXIT
       return
     }
     console.log(args.dry ? 'DRY RUN (nothing asked or written)' : 'RUN')

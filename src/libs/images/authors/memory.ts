@@ -11,9 +11,9 @@ export const CHECK_STEP = 'images:authors:check'
 const BUDGET = 'images:authors:requests'
 
 export interface Memory {
-  /** Day the picture was first seen gone. */
+  /** When the picture was first seen gone. */
   gone?: string
-  /** Day the profile first missed: for a gone picture, or for a new one. */
+  /** When the profile first missed: for a gone picture, or for a new one. */
   missed?: string
   undo?: { src: string; day: string; to?: string }[]
 }

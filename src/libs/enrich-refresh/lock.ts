@@ -1,6 +1,12 @@
 import type { Pool } from 'pg'
 
 const KEY = 'enrich:refresh'
+/** Exit code of a run that did nothing because another holds its lock. */
+export const LOCKED_EXIT = 3
+
+/** Both author steps write the same pictures and share FxEmbed's budget. */
+const lockKey = (step: string) =>
+  `${KEY}:${step.startsWith('images:authors') ? 'images:authors' : step}`
 
 /**
  * A session advisory lock per step, on their own connection: a run that dies
@@ -15,8 +21,7 @@ export const withRefreshLock = async <T>(
   const client = await pool.connect()
   const held: string[] = []
   try {
-    for (const step of steps) {
-      const key = `${KEY}:${step}`
+    for (const key of new Set(steps.map(lockKey))) {
       const { rows } = await client.query(
         'SELECT pg_try_advisory_lock(hashtext($1)) AS ok',
         [key]

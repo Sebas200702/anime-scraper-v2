@@ -23,8 +23,11 @@ export type Profile =
 
 export type Probe = 'ok' | 'gone' | 'unknown'
 
+/** Whether a refused request may be tried again after `afterMs`. */
+export type Retry = (afterMs: number) => Promise<boolean>
+
 export interface ProfileDeps {
-  fetch?: (url: string, init?: RequestInit) => Promise<Response>
+  fetch?: (url: string, init?: RequestInit, retry?: Retry) => Promise<Response>
   wait?: (ms: number) => Promise<unknown>
   now?: () => number
   rate?: number
@@ -46,19 +49,21 @@ export const createProfiles = ({
   }
   const request =
     send ??
-    ((url: string, init?: RequestInit) => politeFetch(url, init, backOff))
-  const paced = async (url: string, init?: RequestInit) => {
+    ((url: string, init?: RequestInit, retry?: Retry) =>
+      politeFetch(url, init, backOff, undefined, retry))
+  const paced = async (url: string, init?: RequestInit, retry?: Retry) => {
     // The slot is taken before waiting: requests in flight do not share one.
     const at = Math.max(now(), free)
     free = at + gap
     if (at > now()) await wait(at - now())
-    return request(url, { ...init, headers: HEADERS })
+    return request(url, { ...init, headers: HEADERS }, retry)
   }
 
   return {
-    async resolve(handle: string): Promise<Profile> {
+    async resolve(handle: string, retry?: Retry): Promise<Profile> {
       try {
-        const res = await paced(API + encodeURIComponent(handle))
+        const api = API + encodeURIComponent(handle)
+        const res = await paced(api, undefined, retry)
         if (res.status === 404) return { kind: 'miss' }
         if (res.status === 403 || res.status === 429) return { kind: 'blocked' }
         if (!res.ok) return { kind: 'error' }
@@ -71,12 +76,13 @@ export const createProfiles = ({
       }
     },
 
-    async probe(url: string): Promise<Probe> {
+    async probe(url: string, retry?: Retry): Promise<Probe> {
       try {
-        const { status } = await paced(url, {
-          method: 'HEAD',
-          redirect: 'manual',
-        })
+        const { status } = await paced(
+          url,
+          { method: 'HEAD', redirect: 'manual' },
+          retry
+        )
         if (status === 404 || status === 410) return 'gone'
         return status === 200 ? 'ok' : 'unknown'
       } catch {

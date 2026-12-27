@@ -5,8 +5,8 @@ import type { db as Database } from '../../db.js'
 import { handleOf } from './handle.js'
 
 export const SOURCE = 'x'
-/** Behind every other source: any other picture wins. */
-const PRIORITY = 90
+/** Behind every other source and the column default: any other picture wins. */
+const PRIORITY = 1_000
 
 /** Staff with no picture and an X link, most credited first. */
 export const pictureless = async (db: typeof Database): Promise<number[]> => {

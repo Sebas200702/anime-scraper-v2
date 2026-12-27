@@ -21,7 +21,11 @@ export interface CheckDeps {
   /** Undefined once the handle is no longer the person's alone. */
   handle: (staffId: number) => Promise<string | undefined>
   clock: Omit<Clock, 'deadline'>
+  deadlineIs: (deadline: number) => void
 }
+
+/** Two sightings count as two days only this far apart. */
+const APART_MS = 20 * 3_600_000
 
 /** `soon` asks again in days, `again` on the next run. */
 type Verdict = 'kept' | 'replaced' | 'retired' | 'again' | 'soon' | 'failed'
@@ -32,8 +36,10 @@ export const checkStep = ({
   ask,
   handle,
   clock,
+  deadlineIs,
 }: CheckDeps): Step => {
-  const today = () => new Date(clock.now()).toISOString().slice(0, 10)
+  const stamp = () => new Date(clock.now()).toISOString()
+  const recent = (at: string) => clock.now() - Date.parse(at) < APART_MS
 
   /** The picture's own URL; `ask` when the account has to be asked. */
   const look = async (row: store.Linked): Promise<Verdict | 'ask'> => {
@@ -44,8 +50,8 @@ export const checkStep = ({
       if (gone || missed) await writeMemory(db, row.staffId, { undo })
       return 'kept'
     }
-    if (!gone) await writeMemory(db, row.staffId, { gone: today(), undo })
-    return !gone || gone === today() ? 'again' : 'ask'
+    if (!gone) await writeMemory(db, row.staffId, { gone: stamp(), undo })
+    return !gone || recent(gone) ? 'again' : 'ask'
   }
 
   const decide = async (
@@ -54,10 +60,10 @@ export const checkStep = ({
   ): Promise<Verdict> => {
     if (!profile) return 'again'
     if (profile.kind === 'error') return 'failed'
-    const day = today()
+    const at = stamp()
     const { gone, missed, undo = [] } = await readMemory(db, row.staffId)
-    if (profile.kind === 'miss' && (!missed || missed === day)) {
-      await writeMemory(db, row.staffId, { gone, missed: day, undo })
+    if (profile.kind === 'miss' && (!missed || recent(missed))) {
+      await writeMemory(db, row.staffId, { gone, missed: missed ?? at, undo })
       return 'soon'
     }
     const next = profile.kind === 'picture' ? profile.url : undefined
@@ -68,7 +74,7 @@ export const checkStep = ({
     }
     // The undo is written before the row changes.
     await writeMemory(db, row.staffId, {
-      undo: [...undo, { src: row.src, day, to: next }],
+      undo: [...undo, { src: row.src, day: at, to: next }],
     })
     if (next) await store.replacePicture(db, row, next)
     else await store.retirePicture(db, row)
@@ -84,6 +90,7 @@ export const checkStep = ({
       ...new Set((await store.linkedPictures(db)).map((r) => r.staffId)),
     ],
     async run(ids, deadline = Number.POSITIVE_INFINITY) {
+      deadlineIs(deadline)
       const verdicts = new Map<number, Verdict>()
       const open: { row: store.Linked; handle: string }[] = []
       for (const row of await store.linkedPictures(db, ids)) {

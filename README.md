@@ -665,7 +665,8 @@ bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokpl
   `task_type`): primero lo nunca intentado, después lo más antiguo pasado el
   intervalo. Una fila de `ingest.task_policy` cambia el intervalo de un paso.
 - Un paso que falla no frena al resto; sale con código 1 y vuelve a intentar.
-- Dos corridas del mismo paso a la vez no: la segunda sale sin hacer nada.
+- Dos corridas del mismo paso a la vez no: la segunda lo dice y sale con
+  código 3 sin hacer nada. Los dos pasos de autores comparten un candado.
   Con `--only` y pasos distintos sí pueden ir juntas.
 - Logos de revistas: solo los revisados a ojo (`reviewed.ts`).
 - Studios usa `TMDB_API_KEY`.
@@ -675,9 +676,10 @@ bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokpl
   FxEmbed responde 404 a menudo en la primera petición: en la misma corrida se
   reintenta hasta dos veces, con 5 minutos entre peticiones del mismo usuario;
   lo que siga faltando vuelve a los 3 días y después cada 30. Máximo 3000
-  peticiones al día (reintentos incluidos), 2 por segundo.
+  peticiones al día (reintentos incluidos, también tras un 429 o 503), 2 por
+  segundo. Un rechazo (403 o 429) detiene el paso.
 - `images:authors:check`: retira o reemplaza una foto solo si su URL da 404/410
-  en dos días distintos, y para retirar además el perfil debe responder sin
+  en dos días distintos (al menos 20 horas), y para retirar además el perfil debe responder sin
   foto, o no existir en dos días distintos. El valor anterior queda en
   `ingest.task.payload`.
 

@@ -40,17 +40,24 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
   let times: Record<string, number[]>
   let probes: Record<string, Probe>
   let asked: string[]
+  let retry: number
+  let retried: boolean[]
+  let slow: number
 
   const run = (
     only: 'fill' | 'check',
     dailyCap?: number,
-    deadline?: number
+    deadline?: number,
+    parallel?: number
   ) => {
     const steps = authorSteps(
       db,
       {
-        resolve: async (handle) => {
+        resolve: async (handle, allow) => {
           asked.push(handle)
+          if (retry) retried.push((await allow?.(retry)) ?? false)
+          // The others are still in flight when the first answers.
+          if (slow && asked.length > 1) await Bun.sleep(slow)
           ;(times[handle] ??= []).push(clock)
           const next = answers[handle]
           if (!Array.isArray(next)) return next ?? { kind: 'miss' }
@@ -62,6 +69,7 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
         now: () => clock,
         wait: async (ms) => void (clock += ms),
         dailyCap,
+        parallel,
       }
     )
     const name = only === 'fill' ? 'images:authors' : 'images:authors:check'
@@ -76,6 +84,8 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
     clock += 100 * DAY
     asked = []
     times = {}
+    retry = slow = 0
+    retried = []
     probes = {}
     answers = {
       low: { kind: 'picture', url: pic('low') },
@@ -126,7 +136,7 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
     expect(mine[0]).toBe('top')
     expect(mine.sort()).toEqual(['low', 'own', 'top'])
     expect(await pictures(TOP)).toEqual([
-      { src: pic('top'), source: 'x', priority: 90, media_type: 'poster' },
+      { src: pic('top'), source: 'x', priority: 1000, media_type: 'poster' },
     ])
     expect(await pictures(SHARED)).toEqual([])
     expect((await pictures(HELD)).map((r) => r.source)).toEqual(['mal'])
@@ -234,6 +244,47 @@ describe.skipIf(!RUN)('author pictures (Postgres)', () => {
     const [report] = await run('fill')
     expect(asked).toEqual(['top'])
     expect(report!.error).toContain('refused')
+  })
+
+  test('a refusal holds while other requests are in flight', async () => {
+    for (let id = 990811; id < 990821; id++) {
+      await db.execute(
+        sql`INSERT INTO staff (mal_id, name) VALUES (${id}, ${`P ${id}`})`
+      )
+      await link(id, `more${id}`)
+    }
+    answers.top = { kind: 'blocked' }
+    slow = 30
+    const [report] = await run('fill', undefined, undefined, 4)
+    await Bun.sleep(200)
+    expect(asked.length).toBeLessThanOrEqual(4)
+    expect(report!.error).toContain('refused')
+  })
+
+  test('retries count in the cap and stop at the deadline', async () => {
+    retry = 1_000
+    await run('fill', 3)
+    expect(asked).toHaveLength(2)
+    expect(retried).toEqual([true, false])
+    clock += 10 * DAY
+    asked = []
+    retried = []
+    retry = 120_000
+    await run('fill', undefined, clock + 60_000)
+    expect(retried[0]).toBe(false)
+  })
+
+  test('two different days are at least 20 hours apart', async () => {
+    await add(TOP, 'old')
+    probes[pic('old')] = 'gone'
+    clock += 13 * 3_600_000
+    await run('check')
+    clock += 2 * 3_600_000
+    await run('check')
+    expect(asked).toEqual([])
+    clock += 18 * 3_600_000
+    await run('check')
+    expect((await pictures(TOP)).map((r) => r.src)).toEqual([pic('top')])
   })
 
   test('gone on two different days: replaced, the old one kept', async () => {

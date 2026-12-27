@@ -35,6 +35,10 @@ export const authorSteps = (
 ): Step[] => {
   const today = () => new Date(now()).toISOString().slice(0, 10)
   let refused = false
+  /** The deadline of the batch being run. */
+  let until = Number.POSITIVE_INFINITY
+  const inTime = (afterMs: number) => now() + afterMs < until
+  const take = () => memory.takeRequest(db, today(), dailyCap)
   let handles: Promise<Map<number, string>> | undefined
   const own = () => (handles ??= store.ownHandles(db))
   const stop = () => {
@@ -42,9 +46,13 @@ export const authorSteps = (
   }
   const ask: Ask = async (handle) => {
     stop()
-    if (!(await memory.takeRequest(db, today(), dailyCap))) return null
-    const profile = await profiles.resolve(handle)
-    refused = profile.kind === 'blocked'
+    if (!(await take())) return null
+    const profile = await profiles.resolve(
+      handle,
+      async (afterMs) => !refused && inTime(afterMs) && (await take())
+    )
+    // Sticks: answers still in flight must not clear it.
+    refused ||= profile.kind === 'blocked'
     stop()
     return profile
   }
@@ -57,7 +65,8 @@ export const authorSteps = (
     // A draining run takes the backlog whole: its passes are over all of it.
     batch: drain ? Number.MAX_SAFE_INTEGER : 1_000,
     candidates: () => store.pictureless(db),
-    async run(ids, deadline) {
+    async run(ids, deadline = Number.POSITIVE_INFINITY) {
+      until = deadline
       stop()
       const found = await own()
       const failed: number[] = []
@@ -102,8 +111,11 @@ export const authorSteps = (
 
   const check = checkStep({
     db,
-    probe: (url) => profiles.probe(url),
+    probe: (url) => profiles.probe(url, async (ms) => inTime(ms)),
     ask,
+    deadlineIs: (deadline) => {
+      until = deadline
+    },
     handle: async (id) => (await own()).get(id),
     clock: { now, wait, parallel },
   })
