@@ -1,8 +1,9 @@
-import { taskRepository } from '../repositories/tasks.js'
-import { db } from '../libs/db.js'
-import { animeExternalIds } from '../schemas/animeExternal.js'
-import { anime } from '../schemas/anime.js'
 import { eq, isNotNull } from 'drizzle-orm'
+import { db } from '../libs/db.js'
+import { taskRepository } from '../repositories/tasks.js'
+import { artTaskKey } from '../repositories/tasks/artTaskKeys.js'
+import { anime } from '../schemas/anime.js'
+import { animeExternalIds } from '../schemas/animeExternal.js'
 import { hasTmdbKey } from '../services/tmdb.js'
 
 /**
@@ -21,29 +22,35 @@ export const initializeTmdbTasks = async () => {
     return
   }
 
-  const existing = await taskRepository.getExistingEntityIds('tmdb')
+  const existing = await taskRepository.getArtTaskOwners('tmdb')
   console.log(`Found ${existing.size} existing tmdb tasks — skipping those`)
 
   const entries = await db
     .select({
       animeId: animeExternalIds.animeId,
       tmdbId: animeExternalIds.tmdbId,
+      type: anime.type,
     })
     .from(animeExternalIds)
     .innerJoin(anime, eq(animeExternalIds.animeId, anime.malId))
     .where(isNotNull(animeExternalIds.tmdbId))
     .orderBy(animeExternalIds.animeId)
 
-  const tasks = entries
-    .filter((e) => e.tmdbId !== null && !existing.has(`tmdb_${e.tmdbId}`))
-    .map((e) => ({
+  const tasks = entries.flatMap((e) => {
+    if (e.tmdbId === null) return []
+    const movie = e.type === 'Movie'
+    const entityId = artTaskKey('tmdb_', e.tmdbId, movie, existing)
+    if (!entityId) return []
+    existing.set(entityId, movie)
+    return {
       source: 'tmdb',
-      entityId: `tmdb_${e.tmdbId}`,
+      entityId,
       taskType: 'tmdb_images_hydration',
       priority: 15,
       status: 'pending' as const,
       payload: { animeId: e.animeId, tmdbId: e.tmdbId },
-    }))
+    }
+  })
 
   if (tasks.length > 0) {
     for (let i = 0; i < tasks.length; i += 5000) {

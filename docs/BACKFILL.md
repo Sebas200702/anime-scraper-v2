@@ -173,12 +173,24 @@ Un valor inválido aborta con el texto de uso.
 ### Banners y miniaturas: TVDB, TMDB y el cruce de ids
 | Herramienta | Qué hace |
 |---|---|
-| `bun run tvdb:seed-ids` | Busca la serie en TVDB por título+año+tipo y guarda el id (verificado con el nombre de la serie) |
+| `bun run tvdb:seed-ids` | Busca la serie en TVDB por título+año+tipo y guarda el id (nombre o alias **igual** a `title`/`title_english`/`title_japanese`, mismo tipo y año conocido a ±1; varios ids válidos se descartan) |
 | `bun run tvdb:fix-duplicates` | Un id de TVDB compartido por varios animes es un falso positivo del buscador: se conserva solo en el anime cuyo título coincide con el nombre (o alias) de la serie, y se borra la media de la serie equivocada |
-| `bun run tmdb:seed-ids` | Mapea MAL → TMDB: primero con los `remote_ids` de TVDB (**exacto**, sin key) y después con la búsqueda de TMDB (verificada por nombre traducido **y** original, año ±1 y tipo) |
+| `bun run tmdb:seed-ids` | Mapea MAL → TMDB: primero con los `remote_ids` de TVDB (ficha `/movies` para películas y `/series` para el resto, sin key) y después con la búsqueda de TMDB (verificada por nombre traducido **y** original, año ±1 y tipo) |
 | `bun run anilist:seed-ids` | Amplía el enlace a AniList: el bulk por año solo cruzaba por `idMal`; ahora se empareja por **año + título normalizado** (los cortos sin `idMal` en AniList quedan enlazados) |
 | `bun run artists:match-staff` | Relaciona los artistas de música con su persona de MAL por nombre normalizado (los homónimos se descartan) |
 | `bun run artists:merge-duplicates` | Fusiona los artistas que solo difieren en mayúsculas |
+
+**Compuerta de identidad** (`src/libs/artworkGate`)
+- TVDB y TMDB numeran series y películas por separado. Antes de guardar arte,
+  títulos, fechas o stills (tareas `tvdbSeriesArtworks`, `tvdbEpisodes`, `tmdb`
+  y los scripts `images/tvdbArtworks.ts` e `images/tmdbArt.ts`) se lee el título
+  dueño del id: primero en el tipo que implica el anime, y en el otro solo vale
+  si la misma comprobación lo confirma.
+- Se acepta si es el anime o la serie de su franquicia. Si no, no se guarda, se
+  registra `artwork rejected: {...}` y la tarea queda `skipped` con
+  `identity:<provider>:<kind>:<id>:<motivo>`.
+- Cuesta una consulta extra al proveedor por título.
+- Las imágenes de ani.zip aún no pasan por la compuerta.
 
 **Fuentes y su estado**
 - **TVDB** (`TVDB_API_KEY`): artworks de serie (banner, clearlogo, clearart, icon,
@@ -405,3 +417,75 @@ bun run enrich:wikidata-facts                     # full run, resumable
 - Query answers and resume marks live in
   `.cache/wikidata-facts/<host>_<port>_<database>/`. A restored database keeps
   that key: pass `--fresh`. Delete the directory to ask Wikidata again.
+
+## 11. Removing artwork of another title
+
+`src/scripts/images/foreignArtworkAudit.ts` writes the report;
+`src/scripts/images/foreignArtworkCleanup.ts` turns it into three SQL files in
+`.cache/images/foreign-artwork/` (`--report` and `--out` change the input and
+output directories):
+
+```bash
+bun src/scripts/images/foreignArtworkCleanup.ts            # dry run: files and counts
+bun src/scripts/images/foreignArtworkCleanup.ts --apply    # local DB only
+# --mal-id 1,2 limits it and writes cleanup-1-2.sql / undo-1-2.sql
+
+# any other database, with the same files:
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f cleanup.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f undo.sql       # restores
+```
+
+`cleanup.sql` is one transaction and safe to run twice. It matches rows by
+natural key, changes an id or title only while it still holds the audited
+value, and first copies what it touches into `ingest.*_foreign_removed_20261226`
+tables, which `undo.sql` reads. `local-fix.sql` is for a database an earlier
+plan already cleaned: in one transaction it restores from those tables, drops
+the restored backup entries and cleans with the new plan. It deletes only `foreign` art, never the last
+poster of an anime, and leaves episode air dates alone (the dry run lists
+them). Tasks of a removed id are re-armed with the replacement or marked
+`skipped` without the id.
+
+A URL id proves the owner of a row only while that record still lists at least
+one of the images; otherwise the row is `unattributed`, because TVDB reuses
+record numbers. A title match without genres needs other proof of animation.
+`review` entries settled by looking at the images are recorded in
+`src/libs/images/foreignArtwork/judged.json`, which the audit reads.
+
+## 12. Refilling artwork after the cleanup
+
+Local database only; `refill.sql` carries the result elsewhere with no fetching.
+Outputs go to `.cache/images/foreign-artwork/v2/`. The provider quota may be
+shared: the scripts default to 2 TVDB and 4 TMDB requests in flight.
+
+```bash
+R=src/scripts/images/artworkRefill.ts; V=.cache/images/foreign-artwork/v2
+bun $R baseline                 # once, before any write
+bun $R targets                  # ids-affected, ids-missing, ids-seed
+bun src/scripts/seedTvdbIds.ts --ids-file $V/ids-seed.txt
+bun src/scripts/seedTmdbIds.ts --ids-file $V/ids-seed.txt
+# own art first on every provider, then what a movie may borrow
+for phase in --own-only ''; do
+  for s in tvdbArtworks tmdbArt; do
+    bun src/scripts/images/$s.ts --ids-file $V/ids-affected.txt --all $phase
+    bun src/scripts/images/$s.ts --ids-file $V/ids-missing.txt --gaps $phase
+  done
+done
+bun $R audit && bun $R coverage
+bun $R sql                      # refill.sql and refill-undo.sql
+```
+
+- `--dry` writes nothing to the database. Seeds then take `--out ids.json`, the
+  art scripts `--overlay ids.json` and `--out offered.json`.
+- A movie confirmed only as part of a franchise series gets the types it has
+  none of, and never that series' posters. This applies to these scripts, not
+  to the queue tasks.
+
+## 13. Artistas e imágenes repetidas
+
+- `bun run images:artists`: imágenes, ids externos y enlace con staff de los
+  artistas (`docs/images/ARTISTS.md`).
+- `bun run images:duplicates`: marca `duplicate_of` en fotos repetidas; corrida
+  completa de unas 21 horas, reanudable (`docs/images/DUPLICATES.md`).
+
+Ambos aceptan `--dry` y `--limit`, dejan archivo de undo y solo escriben en una
+base local salvo `--allow-remote`.

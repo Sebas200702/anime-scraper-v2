@@ -5,7 +5,9 @@
  * (`run.ts`): a MAL id fetched by either run is served from cache to the
  * other. Stops on a ban, an empty proxy pool or a long failure streak.
  */
+import type { ArtworkGate } from '../../artworkGate/types.js'
 import { AnizipBanError, type AnizipClient } from './client.js'
+import { confirmIds } from './confirm.js'
 import { type IdsWriter, parseAnizipIds } from './ids.js'
 import { NoProxiesError } from './pool.js'
 import { FailureStreakError, MAX_FAILURE_STREAK } from './transient.js'
@@ -17,12 +19,16 @@ export interface IdsReport {
   noIds: number
   tvdbFilled: number
   tmdbFilled: number
+  /** Ids of a title the identity gate did not confirm: not stored. */
+  tvdbRejected: number
+  tmdbRejected: number
   failed: number
 }
 
 export interface IdsDeps {
   client: Pick<AnizipClient, 'get'>
   writer: IdsWriter
+  gate: ArtworkGate
   dry: boolean
   concurrency?: number
   maxFailureStreak?: number
@@ -39,6 +45,8 @@ export const runAnizipIds = async (
     noIds: 0,
     tvdbFilled: 0,
     tmdbFilled: 0,
+    tvdbRejected: 0,
+    tmdbRejected: 0,
     failed: 0,
   }
   const queue = [...malIds]
@@ -58,7 +66,16 @@ export const runAnizipIds = async (
       report.noIds++
       return
     }
-    const filled = await deps.writer.fill(malId, ids, deps.dry)
+    // Only the ids that would be written are worth a lookup.
+    const wanted = await deps.writer.fill(malId, ids, true)
+    if (!wanted.tvdb && !wanted.tmdb) return
+    const confirmed = await confirmIds(deps.gate, malId, {
+      tvdbId: wanted.tvdb ? ids.tvdbId : null,
+      tmdbId: wanted.tmdb ? ids.tmdbId : null,
+    })
+    if (wanted.tvdb && !confirmed.tvdbId) report.tvdbRejected++
+    if (wanted.tmdb && !confirmed.tmdbId) report.tmdbRejected++
+    const filled = await deps.writer.fill(malId, confirmed, deps.dry)
     if (filled.tvdb) report.tvdbFilled++
     if (filled.tmdb) report.tmdbFilled++
   }

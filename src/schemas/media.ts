@@ -1,15 +1,17 @@
 /**
- * ESPEJO de `anidev-v2/src/lib/db/schemas/anime-media, manga-media, character-media, staff-media, producer-media, music-media, episode-media` — anidev-v2 es el dueño del
+ * ESPEJO de `anidev-v2/src/lib/db/schemas/anime-media, manga-media, character-media, staff-media, artist-media, producer-media, music-media, episode-media` — anidev-v2 es el dueño del
  * DDL y el scraper solo lo refleja para escribir en la misma forma.
  *
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { index, integer, pgTable, serial, text, type AnyPgColumn, uniqueIndex } from 'drizzle-orm/pg-core'
 import { anime } from './anime.js'
 import { manga } from './manga.js'
+import { sql } from 'drizzle-orm'
 import { character } from './character.js'
 import { staff } from './staff.js'
+import { artist } from './artist.js'
 import { producer } from './producer.js'
 import { music } from './music.js'
 import { episode } from './episode.js'
@@ -85,6 +87,10 @@ export const characterMedia = pgTable(
     size: text('size'),
     source: text('source'),
     priority: integer('priority').notNull().default(100),
+    duplicateOf: integer('duplicate_of').references(
+      (): AnyPgColumn => characterMedia.id,
+      { onDelete: 'set null' }
+    ),
   },
   (t) => [
     index('character_media_character_id_type_priority_idx').on(
@@ -97,6 +103,10 @@ export const characterMedia = pgTable(
       t.mediaType,
       t.src
     ),
+    // Keeps the self reference cheap to clear when rows are deleted.
+    index('character_media_duplicate_of_idx')
+      .on(t.duplicateOf)
+      .where(sql`${t.duplicateOf} IS NOT NULL`),
   ]
 )
 
@@ -112,6 +122,10 @@ export const staffMedia = pgTable(
     size: text('size'),
     source: text('source'),
     priority: integer('priority').notNull().default(100),
+    duplicateOf: integer('duplicate_of').references(
+      (): AnyPgColumn => staffMedia.id,
+      { onDelete: 'set null' }
+    ),
   },
   (t) => [
     index('staff_media_staff_id_type_priority_idx').on(
@@ -126,6 +140,45 @@ export const staffMedia = pgTable(
       t.mediaType,
       t.src
     ),
+    // Keeps the self reference cheap to clear when rows are deleted.
+    index('staff_media_duplicate_of_idx')
+      .on(t.duplicateOf)
+      .where(sql`${t.duplicateOf} IS NOT NULL`),
+  ]
+)
+
+export const artistMedia = pgTable(
+  'artist_media',
+  {
+    id: serial('id').primaryKey(),
+    artistId: integer('artist_id')
+      .notNull()
+      .references(() => artist.id, { onDelete: 'cascade' }),
+    mediaType: text('media_type').notNull(),
+    src: text('src').notNull(),
+    size: text('size'),
+    source: text('source'),
+    priority: integer('priority').notNull().default(100),
+    duplicateOf: integer('duplicate_of').references(
+      (): AnyPgColumn => artistMedia.id,
+      { onDelete: 'set null' }
+    ),
+  },
+  (t) => [
+    index('artist_media_artist_id_type_priority_idx').on(
+      t.artistId,
+      t.mediaType,
+      t.priority
+    ),
+    uniqueIndex('artist_media_entity_type_src_unique').on(
+      t.artistId,
+      t.mediaType,
+      t.src
+    ),
+    // Keeps the self reference cheap to clear when rows are deleted.
+    index('artist_media_duplicate_of_idx')
+      .on(t.duplicateOf)
+      .where(sql`${t.duplicateOf} IS NOT NULL`),
   ]
 )
 

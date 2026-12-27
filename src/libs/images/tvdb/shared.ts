@@ -23,6 +23,8 @@ export interface SharedSeries {
   type: string | null
   /** Media types each anime of the series is missing (anime id -> types). */
   missing: Record<string, string[]>
+  /** Media types each anime has no row of. */
+  lacking?: Record<string, string[]>
 }
 
 /**
@@ -34,6 +36,14 @@ export const SHARED_TYPE_CAPS: Readonly<Record<string, number>> = {
   clearlogo: 8,
   background: 10,
   clearart: 4,
+}
+
+/** Caps for filling every type an anime lacks (`--gaps`). */
+export const GAP_CAPS: Readonly<Record<string, number>> = {
+  ...SHARED_TYPE_CAPS,
+  poster: 4,
+  banner: 4,
+  icon: 2,
 }
 
 /** Every media type the catalogue stores, for full (`--all`) runs. */

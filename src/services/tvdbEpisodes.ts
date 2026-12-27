@@ -1,3 +1,4 @@
+import type { ScrapingTask } from 'types/index.js'
 /**
  * Episodios de una serie de TVDB (`/series/{id}/episodes/default`).
  *
@@ -11,10 +12,10 @@
  * otro episodio).
  */
 import { CONFIG } from '../config/config.js'
+import { type ArtworkGate, artworkGate } from '../libs/artworkGate/index.js'
 import { fetcher } from '../libs/fetcher.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
 import type { ProxyTarget } from '../libs/transport.js'
-import type { ScrapingTask } from 'types/index.js'
 
 export interface TvdbEpisode {
   number?: number
@@ -26,7 +27,8 @@ export interface TvdbEpisode {
 
 export const fetchTvdbEpisodes = async (
   task: ScrapingTask,
-  proxy?: ProxyTarget
+  proxy?: ProxyTarget,
+  gate: ArtworkGate = artworkGate
 ): Promise<{ animeId: number; tvdbId: number; episodes: TvdbEpisode[] }> => {
   const { animeId, tvdbId } = task.payload as {
     animeId?: number
@@ -34,6 +36,9 @@ export const fetchTvdbEpisodes = async (
   }
   if (!animeId) throw new SkippedTaskError('missing:animeId')
   if (!tvdbId) throw new SkippedTaskError('missing:tvdbId')
+  if ((await gate.require(animeId, 'tvdb', tvdbId)) === 'movie') {
+    throw new SkippedTaskError('identity:tvdb:movie_has_no_episodes')
+  }
 
   const response = await fetcher<{
     data?: { episodes?: TvdbEpisode[] }

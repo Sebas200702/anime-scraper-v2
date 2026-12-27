@@ -193,6 +193,7 @@ const main = async (): Promise<void> => {
   let completed = 0
   let okCount = 0
   let failCount = 0
+  let foreignCount = 0
   let totalUpdated = 0
   let totalInserted = 0
   let totalThumbnails = 0
@@ -218,6 +219,7 @@ const main = async (): Promise<void> => {
 
       if (result.ok) {
         okCount += 1
+        if (result.foreignMapping) foreignCount += 1
         totalUpdated += result.updatedEpisodes
         totalInserted += result.insertedEpisodes
         totalThumbnails += result.insertedThumbnails
@@ -249,7 +251,7 @@ const main = async (): Promise<void> => {
 
   const totalSec = Math.max(1, (Date.now() - startedAt) / 1000)
   console.log(
-    `[anizip-enrich] summary: ok=${okCount} failed=${failCount} updatedEpisodes=${totalUpdated} insertedEpisodes=${totalInserted} insertedThumbnails=${totalThumbnails} elapsed=${totalSec.toFixed(1)}s rate=${(completed / totalSec).toFixed(1)}/s${args.dry ? ' (dry-run)' : ''}`
+    `[anizip-enrich] summary: ok=${okCount} failed=${failCount} foreignMapping=${foreignCount} updatedEpisodes=${totalUpdated} insertedEpisodes=${totalInserted} insertedThumbnails=${totalThumbnails} elapsed=${totalSec.toFixed(1)}s rate=${(completed / totalSec).toFixed(1)}/s${args.dry ? ' (dry-run)' : ''}`
   )
 }
 

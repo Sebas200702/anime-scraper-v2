@@ -1,4 +1,4 @@
-import { sql, type SQL } from 'drizzle-orm'
+import { type SQL, sql } from 'drizzle-orm'
 import { REFRESH_POLICY, type RefreshPolicy } from '../../config/sources.js'
 import {
   CLOSING_WINDOW_SECONDS,
@@ -6,6 +6,7 @@ import {
   closingRefreshDue,
   taskAnimeId,
 } from './animeSets.js'
+import { notIdentitySkip } from './identitySkip.js'
 
 /**
  * SQL puro del re-armado hot (S9). Sin conexión: `hotRearm.ts` lo ejecuta y
@@ -62,7 +63,7 @@ export const rearmHotSql = (opts: {
         AND (
           (t.status = 'completed' AND (t.refresh_after IS NULL OR t.refresh_after <= now() OR t.refresh_after > now() + p.hot_seconds * interval '1 second'))
           OR (t.status = 'completed' AND p.hot_seconds > ${sql.raw(String(CLOSING_WINDOW_SECONDS))} AND ${closingRefreshDue('t')})
-          OR (t.status IN ('dead_letter', 'skipped') AND t.updated_at < now() - (${opts.backoffHours} * interval '1 hour'))
+          OR (t.status IN ('dead_letter', 'skipped') AND t.updated_at < now() - (${opts.backoffHours} * interval '1 hour') AND ${sql.raw(notIdentitySkip('t'))})
         )
       ORDER BY t.updated_at ASC
       LIMIT ${opts.limit}
