@@ -1,4 +1,5 @@
 /** Logo files of Wikidata items (P154) and their data on Wikimedia Commons. */
+import { politeFetch } from '../polite.js'
 
 export interface Logo {
   src: string
@@ -50,7 +51,7 @@ export const toLogo = (info: ImageInfo): Logo | null => {
 }
 
 const post = async (url: string, params: Record<string, string>) => {
-  const res = await fetch(url, {
+  const res = await politeFetch(url, {
     method: 'POST',
     headers: { ...AGENT, Accept: 'application/json' },
     body: new URLSearchParams(params),
