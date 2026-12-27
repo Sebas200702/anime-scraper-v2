@@ -28,10 +28,15 @@ const AFTER_WORK = new RegExp(
     'teaser|trailer|adds?|sets?|opens|premieres|debuts|heads to|tendrá|' +
     'delayed|postponed|pushed back|(?:opening|ending) (?:theme|song)|' +
     'magazine|ceases|unveils?|announces?|casts|streams|ends|concludes|wraps|delays|' +
-    'confirms?|confirma|anuncia|estrena|shares|releases|posts|' +
+    'confirms?|confirma|anuncia|estrena|revela|presenta|muestra|lanza|' +
+    'shares|releases|posts|' +
     'to (?:stream|end|expand))(?![\\w-])',
   'i'
 )
+
+/** "Anime de Charisma", "El manga de Foo". */
+const BEFORE_WORK =
+  /^(?:new |(?:el |la )?(?:anime|manga|novela|película|serie) (?:de |del ))/i
 
 const LAUNCH = [
   /\badaptation of (?:.+?['’]s )?(.+?)(?: novel| manga)?$/i,
@@ -68,5 +73,7 @@ export const workOf = (title: string): string | undefined => {
     if (hit) return clean(hit)
   }
   const at = AFTER_WORK.exec(title)
-  return at ? clean(title.slice(0, at.index).replace(/^new /i, '')) : undefined
+  return at
+    ? clean(title.slice(0, at.index).replace(BEFORE_WORK, ''))
+    : undefined
 }

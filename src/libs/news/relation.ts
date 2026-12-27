@@ -1,5 +1,6 @@
 /** What the headline says the news is to the work: never deduced. */
 import type { NewsEvent } from '../../types/news.js'
+import { lastVolumeIn } from './endings.js'
 
 const RELATIONS: [string, RegExp][] = [
   ['spin-off', /\bspin-?offs?\b/i],
@@ -38,7 +39,9 @@ export const relationOf = (title: string, work: string, event: NewsEvent) => {
       ? (/\b(light novel|manga|novel)\b/i.exec(after)?.[1] ??
         /\b(light novel|manga|novel)\b/i.exec(before)?.[1])
       : undefined
-  const part = PART.exec(after)
+  // "Concludes with 8th Volume": the series ends, not the volume.
+  const isLast = event === 'ending' && lastVolumeIn(title) !== undefined
+  const part = isLast ? null : PART.exec(after)
   return {
     ...(relation ? { eventRelation: relation } : {}),
     ...(medium ? { eventMedium: medium.toLowerCase() } : {}),

@@ -12,7 +12,20 @@ const PLAN =
 /** Denied or unknown: nothing is promised. */
 const NOT_A_PLAN = /\b(not|yet|unannounced|no (?:international )?streaming)\b/i
 
-export const streamingIn = (sentences: string[], work: string): Claim[] =>
+/** "HIDIVE to Stream Foo Anime": the service is the headline's subject. */
+const BY_SERVICE = new RegExp(`^${SERVICES.source} to stream\\b`, 'i')
+
+export const streamingIn = (
+  headline: string,
+  sentences: string[],
+  work: string
+): Claim[] => {
+  const told = readIn(sentences, work)
+  const isNamed = BY_SERVICE.test(headline) && told.length === 0
+  return isNamed ? readIn([headline], work) : told
+}
+
+const readIn = (sentences: string[], work: string): Claim[] =>
   sentences.flatMap((from) => {
     const plan = PLAN.exec(from)
     if (!plan || NOT_A_PLAN.test(from)) return []

@@ -50,6 +50,12 @@ const namesOf = ({ kind, value }: Claim): string[] => {
 const isStart = ({ kind, value }: Claim) =>
   kind !== 'dated' || /^(premiere|broadcast|film|stream)\|/.test(value)
 
+/** The coming volume of a series that starts or ends belongs to its news. */
+const isBookRelease = ([news]: NewsEvent[], { kind, value }: Claim) =>
+  kind === 'dated' &&
+  (news === 'ending' || news === 'new-manga') &&
+  /^release\|.* (volume|chapter) \d+$/.test(value)
+
 const first = (story: Story, claim: Claim): NewsNovelty => {
   const { headline, sentences, events, season, publishedAt } = story
   if (claim.kind === 'trailerUrl')
@@ -60,6 +66,7 @@ const first = (story: Story, claim: Claim): NewsNovelty => {
   )
   const worded = noveltyOf(claim, season, publishedAt)
   if (worded !== 'unknown') return worded
+  if (isBookRelease(events, claim)) return 'new'
   if (isHeadline || named) return 'new'
   const kinds = claim.kind === 'dated' ? FIRST : ANSWERS[claim.kind]
   const isLead = sentences.slice(0, 2).includes(claim.from)
