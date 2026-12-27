@@ -85,7 +85,7 @@ const fold = (text: string) =>
  * that opens with another name opens with the birth name.
  */
 const opensWith = (text: string, title: string): boolean => {
-  const head = fold(text.split(/[(（]| (?:is|was|are|were) /)[0] ?? '')
+  const head = fold(text.split(/[(（,]| (?:is|was|are|were) /)[0] ?? '')
   const words = title.replace(/ \([^)]*\)$/, '').split(' ')
   return [words[0], words.at(-1)].every((w) => head.includes(fold(w ?? '')))
 }
