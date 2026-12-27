@@ -10,7 +10,7 @@ import type { ScrapingTask } from '../types/index.js'
 import type { NewsFeedResult } from '../types/news.js'
 
 /** Raised when more is read from the same text: stored signals take it. */
-export const READER = 3
+export const READER = 4
 
 export const processNewsFeed = (
   raw: RawFeed | null,

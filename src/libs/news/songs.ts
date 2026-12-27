@@ -17,10 +17,13 @@ const BY = new RegExp(
   `^[^"“]{0,70}?\\b(?:by|de|por) (?:[\\p{Ll}-]+ ){0,4}(${NAME})`,
   'u'
 )
+/** "Emi Oka as Vera performs": the person sings, not the character. */
 const PERFORMS = new RegExp(
-  `(${NAME})(?:['’]s? | (?:will )?(?:performs?|sings?|provides?|interpreta) )[^"“]{0,60}$`,
+  `(${NAME})(?: as ${NAME})? (?:will )?(?:performs?|sings?|provides?|interpreta) [^"“]{0,60}$`,
   'u'
 )
+const OWNS = new RegExp(`(${NAME})['’]s? [^"“]{0,60}$`, 'u')
+const WROTE = /\b(written|composed|arranged|penned|produced|directed)\b/i
 const REACH = 60
 
 const clean = (text: string) =>
@@ -51,7 +54,12 @@ const inSentence = (from: string, work: string): Claim[] => {
     const after = from.slice(end, titles[index + 1]?.index)
     if (!ABOUT.test(before.slice(-REACH)) && !ABOUT.test(after.slice(0, REACH)))
       return []
-    const artist = BY.exec(after)?.[1] ?? PERFORMS.exec(before)?.[1] ?? ''
+    const by = BY.exec(after)
+    const artist =
+      (by && !WROTE.test(by[0]) ? by[1] : undefined) ??
+      PERFORMS.exec(before)?.[1] ??
+      OWNS.exec(before)?.[1] ??
+      ''
     const value = `${clean(artist)}|${song}|${slotOf(before, after)}`
     return [{ kind: 'songs' as const, value, from, at: title.index }]
   })

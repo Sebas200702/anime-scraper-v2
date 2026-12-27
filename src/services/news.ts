@@ -71,17 +71,19 @@ export const fetchNewsFeed = async (
     }
     if (!robotsAllows(robots.body, feed.url))
       throw new SkippedTaskError('robots:disallowed')
+    // New rules need the text a 304 would hide.
+    const seen = payload.reader === READER ? payload : {}
     const res = await newsGet(feed.url, {
       source: feed.url,
-      etag: payload.etag,
-      lastModified: payload.lastModified,
+      etag: seen.etag,
+      lastModified: seen.lastModified,
       fetch: deps.fetch,
     })
     const state: FeedState = {
-      etag: res.status === 304 ? payload.etag : res.etag,
-      lastModified:
-        res.status === 304 ? payload.lastModified : res.lastModified,
+      etag: res.status === 304 ? seen.etag : res.etag,
+      lastModified: res.status === 304 ? seen.lastModified : res.lastModified,
       robots,
+      reader: READER,
     }
     const entries =
       res.status === 304

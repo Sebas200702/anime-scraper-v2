@@ -30,7 +30,7 @@ const RULES: [NewsEvent, RegExp][] = [
   ],
   [
     'new-anime',
-    /\b(second|third|fourth|2nd|3rd|4th) (installment|tv anime)\b|\bgets?\b.{0,20}\b(anime|adaptation)\b|\b(anime|adaptation)\b.{0,30}\b(announced|confirmed|in production|green-?lit)\b|\bconfirma (su )?anime\b|\btendrá anime\b/i,
+    /\b(second|third|fourth|2nd|3rd|4th) (installment|tv anime)\b|\bgets?\b.{0,20}\b(anime|adaptation)\b(?! run\b)|\b(anime|adaptation)\b.{0,30}\b(announced|confirmed|in production|green-?lit)\b|\bconfirma (su )?anime\b|\btendrá anime\b/i,
   ],
   [
     'film',
@@ -50,7 +50,7 @@ const RULES: [NewsEvent, RegExp][] = [
   ],
   [
     'premiere',
-    /\b(premieres?|debuts?|estrena|estreno)\b|\b(film|movie|película)\b.{0,5}\b(opens|sets|se estrena)\b|\b(winter|spring|summer|fall) 20\d\d\b|\b(for|in) 20\d\d\b/i,
+    /\b(premieres?|debuts?|estrena(?! (?:su|un|el|nuevo) (?:\w+ )?(?:episodio|cap[ií]tulo|tráiler|avance|vídeo|video|visual))|estreno)\b|\b(film|movie|película)\b.{0,5}\b(opens|sets|se estrena)\b|\b(winter|spring|summer|fall) 20\d\d\b|\b(for|in) 20\d\d\b/i,
   ],
   ['stream', /\bto stream\b|\bstreams? (on|from)\b/i],
   [

@@ -38,7 +38,10 @@ export const relationOf = (title: string, work: string, event: NewsEvent) => {
     : event === 'new-manga'
       ? (/\b(light novel|manga|novel)\b/i.exec(after)?.[1] ??
         /\b(light novel|manga|novel)\b/i.exec(before)?.[1])
-      : undefined
+      : // "Foo Movie 30 Teaser": the news is of a film, not of the series.
+        !relation && /^ (?:movie|film)\b(?!['’])/i.test(after)
+        ? 'film'
+        : undefined
   // "Concludes with 8th Volume": the series ends, not the volume.
   const isLast = event === 'ending' && lastVolumeIn(title) !== undefined
   const part = isLast ? null : PART.exec(after)

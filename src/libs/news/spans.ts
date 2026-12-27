@@ -43,6 +43,7 @@ const plausible = (
     if (['a', 'an', 'the'].includes(prev)) return false
     return (
       MEDIA.has(next) ||
+      (next === 'tv' && L[start + 2] === 'anime') ||
       VERBS.has(next) ||
       DERIVED.has(next) ||
       BEFORE.has(prev)
