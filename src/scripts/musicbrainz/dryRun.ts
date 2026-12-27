@@ -71,12 +71,12 @@ const main = async () => {
   }
   await deezerPass(openOnes(rows, artists), stores, source)
   await refill('pass 3, deezer')
-  await writeBiographies(out, rows)
   await picturePass(rows, artists, stores)
   await save('pictures')
 
   await linkedPass(openOnes(rows, artists), stores, source)
   await refill('apple, linked tracks')
+  await writeBiographies(out, rows)
   await applePass(openOnes(rows, artists), stores, source, () =>
     refill('apple, search')
   )

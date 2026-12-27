@@ -36,9 +36,9 @@ export const localPass = async (
 
 const itemOf = (artist: MbArtist) => wikidataIdOf(artist.relations ?? [])
 
-const PARALLEL = 2
+const PARALLEL = 1
 
-/** Two batches of 200 at a time. */
+/** One batch of 200 at a time: other jobs share the address. */
 const inBatches = async <T>(
   list: T[],
   run: (part: T[]) => Promise<void>

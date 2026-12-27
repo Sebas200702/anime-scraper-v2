@@ -5,32 +5,15 @@
  *
  * Usage: bun src/scripts/musicbrainz/biographies.ts [--name full]
  */
-import { writeFile } from 'node:fs/promises'
-import { transportGet } from '../../libs/images/music/http.js'
+import { existsSync } from 'node:fs'
+import { appendFile, writeFile } from 'node:fs/promises'
 import { leadOf } from '../../libs/musicbrainz/bio/prose.js'
 import { bioSql, bioUndoSql } from '../../libs/musicbrainz/bio/sql.js'
 import type { Biography } from '../../libs/musicbrainz/bio/sql.js'
 import { articles } from '../../libs/musicbrainz/bio/wikipedia.js'
 import type { Row } from '../../libs/musicbrainz/decide.js'
-import { DIR, option, readRows } from './options.js'
-
-const GAP_MS = 1_000
-const MAX_TRIES = 6
-
-const get = async (url: string): Promise<unknown> => {
-  for (let tries = 1; ; tries++) {
-    await Bun.sleep(GAP_MS)
-    const res = await transportGet(url, {
-      headers: { 'user-agent': 'music-metadata-fetch/1.0' },
-    })
-    const body = res.status === 200 ? JSON.parse(res.text) : null
-    // `maxlag` answers 200 with an error when the servers are behind.
-    if (body && !body.error) return body
-    if (tries >= MAX_TRIES)
-      throw new Error(`${new URL(url).host} answered ${res.status}`)
-    await Bun.sleep(5_000 * 2 ** (tries - 1))
-  }
-}
+import { DIR, log, option, readRows } from './options.js'
+import { politeGet } from './wikimedia.js'
 
 export const writeBiographies = async (out: string, rows: Row[]) => {
   const owners = new Map<string, Row[]>()
@@ -45,34 +28,44 @@ export const writeBiographies = async (out: string, rows: Row[]) => {
     )
   )
 
-  const found: Biography[] = []
-  let withArticle = 0
+  // Each batch is written as it comes, so a stop loses nothing.
+  const bios = `${out}/biographies.jsonl`
+  const done = `${out}/biographies-done.txt`
+  const found = existsSync(bios) ? await readRows<Biography>(bios) : []
+  const asked = new Set(existsSync(done) ? await readRows<string>(done) : [])
+  const open = [...single.keys()].filter((item) => !asked.has(item))
   const skipped: Record<string, number> = {}
-  for await (const batch of articles([...single.keys()], get)) {
+  const write = async () => {
+    await writeFile(`${out}/bios.sql`, bioSql(found))
+    await writeFile(`${out}/bios-undo.sql`, bioUndoSql())
+  }
+  for await (const batch of articles(open, politeGet)) {
     for (const [item, article] of batch) {
       const row = single.get(item)
       if (!row || !article) continue
-      withArticle++
       const lead = leadOf(article.intro)
-      if ('about' in lead)
-        found.push({
-          id: row.id,
-          name: row.name,
-          about: lead.about,
-          url: article.url,
-        })
-      else skipped[lead.skipped] = (skipped[lead.skipped] ?? 0) + 1
+      if (!('about' in lead)) {
+        skipped[lead.skipped] = (skipped[lead.skipped] ?? 0) + 1
+        continue
+      }
+      const bio = {
+        id: row.id,
+        name: row.name,
+        about: lead.about,
+        url: article.url,
+      }
+      found.push(bio)
+      await appendFile(bios, `${JSON.stringify(bio)}\n`)
     }
-    console.log(`biographies ${found.length}, articles ${withArticle}`)
+    // Item ids are JSON strings, one a line.
+    await appendFile(done, batch.map(([i]) => `"${i}"\n`).join(''))
+    await write()
+    log(`biographies ${found.length}, items ${asked.size + batch.length}`)
+    for (const [item] of batch) asked.add(item)
   }
-  await writeFile(
-    `${out}/biographies.jsonl`,
-    found.map((b) => `${JSON.stringify(b)}\n`).join('')
-  )
-  await writeFile(`${out}/bios.sql`, bioSql(found))
-  await writeFile(`${out}/bios-undo.sql`, bioUndoSql())
-  console.log(
-    `${single.size} items, ${withArticle} with an article, ${found.length} biographies, skipped ${JSON.stringify(skipped)}`
+  await write()
+  log(
+    `${found.length} biographies of ${single.size} items, skipped now ${JSON.stringify(skipped)}`
   )
 }
 

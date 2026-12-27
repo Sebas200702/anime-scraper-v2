@@ -12,6 +12,7 @@ import { indexSource } from '../../libs/musicbrainz/dump/source.js'
 import { cleanStore } from '../../libs/musicbrainz/occupations.js'
 import { createStores } from '../../libs/musicbrainz/stores.js'
 import { DIR, INDEX_DIR, readRows } from './options.js'
+import { wikimediaTurn } from './wikimedia.js'
 
 /** Calls one after another: each source paces itself on the previous call. */
 export const serial = <A extends unknown[], R>(
@@ -33,9 +34,13 @@ export const createSource = async (): Promise<Source> =>
 
 export const createServices = () => {
   const sparql = createSparqlClient({
-    http: sparqlGet,
+    http: async (url, init) => {
+      await wikimediaTurn()
+      return sparqlGet(url, init)
+    },
     store: cleanStore(createJsonStore(`${DIR}/wikidata`)),
-    maxAttempts: 5,
+    // A 429 pauses the run for as long as it lasts.
+    maxAttempts: Number.POSITIVE_INFINITY,
     requireBindings: true,
   })
   return {
