@@ -1,7 +1,6 @@
 /**
  * Hechos de un item: valores cortos, nunca frases ni texto de la fuente.
  */
-import * as cheerio from 'cheerio'
 import type { NewsFacts } from '../../types/news.js'
 import { aliasesIn } from './aliases.js'
 import { castList } from './castList.js'
@@ -9,7 +8,7 @@ import { credits } from './credits.js'
 import { datedFacts } from './dated.js'
 import { announcerIn, castInHeadline, newTitleIn } from './details.js'
 import { eventsOf } from './event.js'
-import { boundedHtml } from './markup.js'
+import { boundedHtml, loadHtml } from './markup.js'
 import { nativeTitleIn } from './nativeTitle.js'
 import { productionIn } from './people.js'
 import { licenseOf } from './publishers.js'
@@ -29,7 +28,7 @@ const SOCIAL =
   /(^|\.)(x\.com|twitter\.com|facebook\.com|instagram\.com|youtube\.com|youtu\.be|tiktok\.com)$/
 
 const officialSite = (html: string): string | undefined => {
-  const $ = cheerio.load(html, null, false)
+  const $ = loadHtml(html)
   for (const a of $('a[href]').toArray()) {
     const link = $(a)
     const before = (a.prev as { data?: string } | null)?.data ?? ''
@@ -103,7 +102,17 @@ const eventFacts = (
   }
 }
 
+/** Foreign markup never stops a run: an unreadable one gives no facts. */
 export const extractFacts = (input: Input): NewsFacts => {
+  try {
+    return factsOf(input)
+  } catch (error) {
+    console.log(`news: facts not read (${(error as Error).name})`)
+    return { language: input.language }
+  }
+}
+
+const factsOf = (input: Input): NewsFacts => {
   const html = boundedHtml(input.html)
   const lines = textLines(html)
   const facts: NewsFacts = { language: input.language }

@@ -24,6 +24,7 @@ export const onHost = (url: string, sourceUrl: string): boolean => {
   try {
     const a = new URL(url)
     const b = new URL(sourceUrl)
+    if (a.username || a.password) return false
     return (
       (a.protocol === 'https:' || a.protocol === 'http:') &&
       a.port === b.port &&
@@ -33,3 +34,7 @@ export const onHost = (url: string, sourceUrl: string): boolean => {
     return false
   }
 }
+
+/** An HTTPS source is never read over plain HTTP. */
+export const isDowngrade = (sourceUrl: string, url: string): boolean =>
+  new URL(sourceUrl).protocol === 'https:' && new URL(url).protocol !== 'https:'

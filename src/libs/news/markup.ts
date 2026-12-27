@@ -2,6 +2,9 @@
  * Acota el marcado ajeno antes de parsearlo, en tiempo lineal: tamaño máximo y
  * profundidad máxima (las etiquetas de más se quitan, el texto queda).
  */
+import * as cheerio from 'cheerio'
+import { safeMarkup } from './safeMarkup.js'
+
 export const MAX_ITEM_CHARS = 100_000
 const MAX_DEPTH = 200
 
@@ -25,12 +28,12 @@ const limitDepth = (markup: string, xml = false): string => {
   })
 }
 
-export const boundedHtml = (html: string, max = MAX_ITEM_CHARS): string => {
-  const cut = html.slice(0, max)
-  // Una etiqueta sin cerrar al final (`<br <br …`) no se parsea.
-  const open = cut.indexOf('<', cut.lastIndexOf('>') + 1)
-  return limitDepth(open < 0 ? cut : cut.slice(0, open))
-}
+export const boundedHtml = (html: string, max = MAX_ITEM_CHARS): string =>
+  safeMarkup(html.slice(0, max))
+
+/** Sin reconstrucción de formatos: lineal sobre el marcado ya saneado. */
+export const loadHtml = (html: string) =>
+  cheerio.load(html, { xml: { xmlMode: false } }, false)
 
 /** Igual para un documento XML: el contenido CDATA es texto y no se toca. */
 export const boundedXml = (xml: string): string => {

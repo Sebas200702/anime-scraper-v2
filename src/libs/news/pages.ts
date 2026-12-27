@@ -8,6 +8,7 @@ import { FetchError } from '../httpError.js'
 import { parseArticle } from './article.js'
 import { pagesEnabled } from './enabled.js'
 import { type Fetch, newsGet } from './http.js'
+import { pinnedFetch } from './pinnedFetch.js'
 import { isPublicHost } from './publicHost.js'
 import { crawlDelayMs, robotsAllows } from './robots.js'
 
@@ -65,8 +66,9 @@ export const readPages = async (
     try {
       const res = await newsGet(entry.url, {
         source: raw.feed.url,
-        fetch: deps.fetch,
+        fetch: deps.fetch ?? pinnedFetch(),
         maxBytes: MAX_PAGE_BYTES,
+        allow: (url) => robotsAllows(robots, url),
       })
       const article = parseArticle(raw.feed.id, res.text)
       entry.refs = article.refs

@@ -10,7 +10,7 @@ import {
   parseRetryAfter,
 } from '../httpError.js'
 import { NEWS_USER_AGENT } from './robots.js'
-import { onHost } from './url.js'
+import { isDowngrade, onHost } from './url.js'
 
 export const MAX_BYTES = 3 * 1024 * 1024
 const TIMEOUT_MS = 20_000
@@ -49,6 +49,8 @@ export const newsGet = async (
     lastModified?: string
     fetch?: Fetch
     maxBytes?: number
+    /** Asked of every URL, each redirect included. */
+    allow?: (url: string) => boolean
   }
 ): Promise<NewsResponse> => {
   const { source, etag, lastModified } = options
@@ -59,13 +61,16 @@ export const newsGet = async (
     ...(lastModified ? { 'If-Modified-Since': lastModified } : {}),
   }
   let target = url
+  const refuse = (why: string) =>
+    new FetchError({
+      kind: 'invalid_body',
+      url: target,
+      message: `${why}: ${target}`,
+    })
   for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
-    if (!onHost(target, source))
-      throw new FetchError({
-        kind: 'invalid_body',
-        url: target,
-        message: `Off-host URL refused: ${target}`,
-      })
+    if (!onHost(target, source)) throw refuse('Off-host URL refused')
+    if (isDowngrade(source, target)) throw refuse('HTTP refused')
+    if (options.allow?.(target) === false) throw refuse('Refused by robots.txt')
     let res: Response
     try {
       res = await (options.fetch ?? fetch)(target, {
@@ -74,6 +79,7 @@ export const newsGet = async (
         signal: AbortSignal.timeout(TIMEOUT_MS),
       })
     } catch (error) {
+      if (error instanceof FetchError) throw error
       throw new FetchError({ kind: 'network', url: target, cause: error })
     }
     if (res.status === 304) return { status: 304, text: '' }
