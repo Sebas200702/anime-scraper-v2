@@ -1,27 +1,37 @@
-/** The rows to enrich. A producer id that is studio and magazine is neither. */
+/**
+ * The rows to enrich. A number that is studio and magazine is each on its own
+ * side; while `magazine` does not exist it is neither.
+ */
 import { type SQL, sql } from 'drizzle-orm'
 import type { EntityKind, Target } from '../../types/entityFacts.js'
+import { type Db, hasMagazines } from '../magazines.js'
 
-export interface Db {
-  execute(query: SQL): PromiseLike<{ rows: unknown[] }>
-}
+export type { Db }
 
 const unique = (partition: string, value: string) =>
   `CASE WHEN count(*) OVER (PARTITION BY ${partition}) = 1 THEN ${value} END`
 
-const producer = (works: 'anime' | 'manga') => {
-  const other = works === 'anime' ? 'manga' : 'anime'
-  return `SELECT t.mal_id AS id, coalesce((SELECT min(n.title)
-      FROM producer_title n WHERE n.producer_id = t.mal_id), '') AS name,
-      t.mal_id AS "malId", NULL AS "anilistId", t.about, to_jsonb(t) AS current
-    FROM producer t
-    WHERE EXISTS (SELECT 1 FROM ${works}_producer w WHERE w.producer_id = t.mal_id)
-      AND NOT EXISTS (SELECT 1 FROM ${other}_producer o
-        WHERE o.producer_id = t.mal_id)
-    ORDER BY t.mal_id`
-}
+/** A shared stub holds both names: the company's is not the magazine's. */
+const studio = (split: boolean) => `SELECT t.mal_id AS id, coalesce((
+      SELECT n.title FROM producer_title n WHERE n.producer_id = t.mal_id
+      ORDER BY ${split ? 'n.title IN (SELECT m.name FROM magazine m WHERE m.mal_id = t.mal_id),' : ''}
+        n.title LIMIT 1), '') AS name,
+    t.mal_id AS "malId", NULL AS "anilistId", t.about, to_jsonb(t) AS current
+  FROM producer t
+  WHERE EXISTS (SELECT 1 FROM anime_producer w WHERE w.producer_id = t.mal_id)
+  ${
+    split
+      ? ''
+      : `AND NOT EXISTS (SELECT 1 FROM manga_producer o
+      WHERE o.producer_id = t.mal_id)`
+  }
+  ORDER BY t.mal_id`
 
-const LOAD: Record<EntityKind, string> = {
+const MAGAZINE = `SELECT t.mal_id AS id, t.name, t.mal_id AS "malId",
+    NULL AS "anilistId", t.about, to_jsonb(t) AS current
+  FROM magazine t ORDER BY t.mal_id`
+
+const LOAD: Record<'staff' | 'artist' | 'character', string> = {
   staff: `SELECT t.mal_id AS id, t.name, t.mal_id AS "malId",
       ${unique('t.anilist_id', 't.anilist_id')} AS "anilistId",
       t.about, to_jsonb(t) - 'about' AS current
@@ -39,8 +49,6 @@ const LOAD: Record<EntityKind, string> = {
       FROM character_external WHERE anilist_id IS NOT NULL
       GROUP BY character_id HAVING count(DISTINCT anilist_id) = 1
     ) x ON x.character_id = t.mal_id ORDER BY t.mal_id`,
-  studio: producer('anime'),
-  magazine: producer('manga'),
 }
 
 export const loadTargets = async (
@@ -49,7 +57,13 @@ export const loadTargets = async (
   limit?: number
 ): Promise<Target[]> => {
   const window = limit ? sql` LIMIT ${limit}` : sql``
-  const { rows } = await db.execute(sql`${sql.raw(LOAD[kind])}${window}`)
+  let query: string
+  if (kind === 'studio') query = studio(await hasMagazines(db))
+  else if (kind === 'magazine') {
+    if (!(await hasMagazines(db))) return []
+    query = MAGAZINE
+  } else query = LOAD[kind]
+  const { rows } = await db.execute(sql`${sql.raw(query)}${window}`)
   return (rows as Target[]).map((row) => ({
     ...row,
     id: Number(row.id),

@@ -3,7 +3,7 @@ import type { FactField, FactKind, FillRow } from '../../types/wikidataFacts.js'
 import { chunk } from '../../utils/chunk.js'
 
 export interface FillTarget {
-  table: 'staff' | 'character' | 'producer' | 'artist'
+  table: 'staff' | 'character' | 'producer' | 'magazine' | 'artist'
   /** Primary key column; `mal_id` unless said. */
   key?: 'id'
   column: string

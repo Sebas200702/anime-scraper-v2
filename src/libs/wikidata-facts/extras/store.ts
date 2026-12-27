@@ -47,8 +47,9 @@ const LOAD: Record<ExtraKind, SQL> = {
       coalesce((SELECT min(t.title) FROM producer_title t
         WHERE t.producer_id = p.mal_id), '') AS name,
       p.mal_id AS "malId", NULL AS "anilistId",
-      EXISTS (SELECT 1 FROM manga_producer mp
-        WHERE mp.producer_id = p.mal_id) AS shared,
+      (to_regclass('public.magazine') IS NULL AND EXISTS (
+        SELECT 1 FROM manga_producer mp WHERE mp.producer_id = p.mal_id))
+        AS shared,
       to_jsonb(p)->>'website' AS website,
       to_jsonb(p)->>'country' AS country
     FROM producer p

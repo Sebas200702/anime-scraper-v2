@@ -4,6 +4,8 @@ import { isPublicAlias } from './aliases.js'
 import { emptyDraft, fold } from './values.js'
 
 export const MAX_PER_KIND = 20
+/** A long career passes 20 awards early in the alphabet. */
+export const MAX_AWARDS = 80
 
 /** `drafts` in order of trust. */
 export const mergeDrafts = (
@@ -34,7 +36,11 @@ export const mergeDrafts = (
   for (const fact of drafts.flatMap((d) => d.facts)) {
     const key = `${fact.kind}|${fold(fact.value)}`
     const count = counts.get(fact.kind) ?? 0
-    if (seen.has(key) || count >= MAX_PER_KIND) continue
+    if (
+      seen.has(key) ||
+      count >= (fact.kind === 'award' ? MAX_AWARDS : MAX_PER_KIND)
+    )
+      continue
     if (fact.kind === 'alias' && names.has(fold(fact.value))) continue
     const person = kind === 'staff' || kind === 'artist'
     if (fact.kind === 'alias' && person && !isPublicAlias(fact.value, own))

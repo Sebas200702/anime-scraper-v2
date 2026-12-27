@@ -40,6 +40,8 @@ export interface PromotionPlan {
    * con `remaps` por clave natural.
    */
   surrogateId?: boolean
+  /** A table the source may not have yet: skipped, not an error. */
+  optional?: boolean
   /**
    * Filtro SQL aplicado al leer del origen (sin comillas en los valores que
    * Banshee: se interpola tal cual). Sirve para no promover filas con datos
@@ -64,6 +66,26 @@ export const PROMOTION_PLAN: PromotionPlan[] = [
     table: 'producer_title',
     strategy: 'upsert',
     key: ['producer_id', 'title'],
+  },
+  { table: 'magazine', strategy: 'upsert', key: ['mal_id'], optional: true },
+  {
+    table: 'magazine_fact',
+    strategy: 'insert-missing',
+    key: ['magazine_id', 'kind', 'value'],
+    optional: true,
+  },
+  {
+    table: 'magazine_external_link',
+    strategy: 'insert-missing',
+    surrogateId: true,
+    key: ['magazine_id', 'url'],
+    optional: true,
+  },
+  {
+    table: 'magazine_external_id',
+    strategy: 'insert-missing',
+    key: ['magazine_id', 'source', 'value'],
+    optional: true,
   },
 
   // 3. Anime y sus satélites
@@ -611,6 +633,14 @@ export const promote = async ({
           // An id of the source database: merges are applied on each one.
           !(entry.table === 'artist' && column === 'merged_into')
       )
+
+      if (
+        entry.optional &&
+        (await columnsOf(source, entry.table)).length === 0
+      ) {
+        log(`⏭  ${entry.table}: no existe en origen (omitida)`)
+        continue
+      }
 
       // La DB de prod puede ser anterior al esquema local (p. ej. aún sin
       // `manga`): promover una tabla inexistente rompería la transacción

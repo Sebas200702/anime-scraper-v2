@@ -2,6 +2,7 @@ import type { Db } from './load.js'
 /** Totals of a dry run, or the writes of a real one. */
 import type { Built } from './run.js'
 import {
+  addAwards,
   addFacts,
   addIds,
   addMembers,
@@ -75,4 +76,25 @@ export const writeRecords = async (
     totals.links = await addStaffLinks(db, built.links)
   }
   return totals
+}
+
+/** Only awards and their details; nothing else of the records is written. */
+export const writeAwards = async (built: Built, db: Db, dry: boolean) => {
+  const out: Record<string, unknown> = {}
+  for (const kind of new Set(built.records.map((r) => r.kind))) {
+    const rows = built.records
+      .filter((r) => r.kind === kind)
+      .flatMap(({ target, draft }) =>
+        draft.facts
+          .filter((f) => f.kind === 'award')
+          .map((f) => ({ ...f, id: target.id, position: f.position ?? 0 }))
+      )
+    out[kind] = {
+      read: rows.length,
+      withYear: rows.filter((r) => r.details?.some((d) => d.year)).length,
+      withWork: rows.filter((r) => r.details?.some((d) => d.work)).length,
+      ...(dry ? {} : await addAwards(db, kind, rows)),
+    }
+  }
+  return out
 }

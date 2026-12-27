@@ -80,7 +80,7 @@ const runPass = async (
             if (match.kind === 'conflict') report.conflicts.push(entity.id)
             if (match.kind === 'ambiguous') report.ambiguousIds.push(entity.id)
             if (match.kind !== 'match') continue
-            // The magazine page reads the same row (split pending, T4).
+            // Before the split the magazine page reads the same row.
             if (entity.shared) {
               report.matched++
               report.reasons.shared_id = (report.reasons.shared_id ?? 0) + 1

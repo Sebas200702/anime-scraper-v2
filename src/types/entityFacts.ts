@@ -9,11 +9,18 @@ export type EntityKind =
 
 export type FactSource = 'wikidata' | 'biography' | 'animethemes'
 
+/** When an award was given and for what; unknown keys are left out. */
+export interface AwardDetail {
+  year?: number
+  work?: string
+}
+
 export interface Fact {
   kind: string
   value: string
   source: FactSource
   position?: number
+  details?: AwardDetail[]
 }
 
 export interface ExternalId {

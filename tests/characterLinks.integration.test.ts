@@ -37,6 +37,18 @@ describe.skipIf(!enabled)('doubtful character links (Postgres)', () => {
     await closeDb?.()
   })
 
+  test('a doubtful link no other row holds is kept', async () => {
+    const { loadSuspects, loadOthers } = await import(
+      '../src/libs/character-links/suspects.js'
+    )
+    expect(await loadSuspects(db)).toEqual([])
+    expect((await loadOthers(db)).map((o) => o.id)).toEqual([A, A + 1, A + 3])
+    await db.execute(
+      sql.raw(`INSERT INTO character (mal_id, name, anilist_id) VALUES
+        (${A + 4}, 'Holder', ${A}), (${A + 5}, 'Other', ${A + 3})`)
+    )
+  })
+
   test('drops only the doubtful links, once', async () => {
     const { dropLinks, loadSuspects, loadOthers } = await import(
       '../src/libs/character-links/suspects.js'

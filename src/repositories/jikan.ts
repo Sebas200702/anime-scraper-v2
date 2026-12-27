@@ -1,31 +1,33 @@
+import { db } from '../libs/db.js'
+import { magazineOnlyIds } from '../libs/magazines.js'
 import { anime, animeTitleSynonym } from '../schemas/anime.js'
 import { demographic, genre, theme } from '../schemas/animeTaxonomy.js'
 import { character, characterNickname } from '../schemas/character.js'
-import { staff, staffAlternativeName } from '../schemas/staff.js'
 import { producer, producerTitle } from '../schemas/producer.js'
-import { mediaRepository } from './media.js'
-import { unique } from '../utils/deduplicate.js'
-import { normalizeText } from '../utils/normalize.js'
-import { nativeNameOrNull } from '../utils/characterName.js'
+import { staff, staffAlternativeName } from '../schemas/staff.js'
 import { batchUpsert } from '../shared/batchUpsert.js'
 import type {
   AnimeProcessorResult,
   CharacterProcessorResult,
-  StaffProcessorResult,
-  ProducerProcessorResult,
   NewAnime,
-  NewGenre,
-  NewDemographic,
-  NewTheme,
   NewAnimeTitleSynonym,
-  NewMedia,
   NewCharacter,
   NewCharacterNickname,
-  NewStaff,
-  NewStaffAlternativeName,
+  NewDemographic,
+  NewGenre,
+  NewMedia,
   NewProducer,
   NewProducerTitle,
+  NewStaff,
+  NewStaffAlternativeName,
+  NewTheme,
+  ProducerProcessorResult,
+  StaffProcessorResult,
 } from '../types/index.js'
+import { nativeNameOrNull } from '../utils/characterName.js'
+import { unique } from '../utils/deduplicate.js'
+import { normalizeText } from '../utils/normalize.js'
+import { mediaRepository } from './media.js'
 
 export const jikanRepository = {
   async saveAnime(animeResults: AnimeProcessorResult[]) {
@@ -147,7 +149,14 @@ export const jikanRepository = {
     return uniqueStaffs.length
   },
 
-  async saveProducer(producersResult: ProducerProcessorResult[]) {
+  async saveProducer(input: ProducerProcessorResult[]) {
+    const magazines = await magazineOnlyIds(
+      db,
+      input.flatMap((r) => (r.producer ? [r.producer.malId] : []))
+    )
+    const producersResult = input.filter(
+      (r) => !r.producer || !magazines.has(r.producer.malId)
+    )
     const producers: NewProducer[] = []
     const producerTitles: NewProducerTitle[] = []
     const producerMedia: NewMedia[] = []

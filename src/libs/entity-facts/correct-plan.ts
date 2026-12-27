@@ -1,5 +1,6 @@
 /** What the rules would change in the loaded rows. */
 import { sql } from 'drizzle-orm'
+import { hasMagazines } from '../magazines.js'
 import { isPublicAlias } from './aliases.js'
 import { mapAgency, startContradicted } from './corrections.js'
 import type { Db } from './load.js'
@@ -23,7 +24,7 @@ const ANIME = `coalesce(a.year, ${year('a.aired_from')})`
  * (staff id, year) of every credit that dates a person's own work. A dub is
  * dated by the original broadcast, so only Japanese voice roles count.
  */
-const STAFF_CREDITS = `
+export const STAFF_CREDITS = `
   SELECT c.staff_id AS id, ${ANIME} AS y FROM anime_staff c
     JOIN anime a ON a.mal_id = c.anime_id
   UNION SELECT v.staff_id, ${ANIME} FROM character_voice_actor v
@@ -91,8 +92,9 @@ export const planCorrections = async (db: Db): Promise<Correction[]> => {
     ),
   })
   const all = []
-  for (const owner of ['staff', 'artist', 'character', 'producer'])
-    all.push(await facts(owner))
+  const owners = ['staff', 'artist', 'character', 'producer']
+  if (await hasMagazines(db)) owners.push('magazine')
+  for (const owner of owners) all.push(await facts(owner))
   const names = new Map<string, number>()
   for (const { rows } of all)
     for (const r of rows)

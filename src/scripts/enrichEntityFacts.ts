@@ -4,7 +4,9 @@
  *
  * Usage: bun src/scripts/enrichEntityFacts.ts [--dry] [--limit N]
  *        [--only staff,artist,character,studio,magazine] [--out file.json]
- *        [--gap-ms N] [--allow-remote]
+ *        [--gap-ms N] [--allow-remote] [--awards]
+ *
+ * `--awards` writes only the awards of staff and artists, with year and work.
  */
 import { existsSync } from 'node:fs'
 import { readFile, readdir, writeFile } from 'node:fs/promises'
@@ -18,7 +20,7 @@ import { planCorrections } from '../libs/entity-facts/correct-plan.js'
 import { type Db, loadTargets } from '../libs/entity-facts/load.js'
 import { buildRecords } from '../libs/entity-facts/run.js'
 import type { Claimed } from '../libs/entity-facts/social.js'
-import { writeRecords } from '../libs/entity-facts/write.js'
+import { writeAwards, writeRecords } from '../libs/entity-facts/write.js'
 import { createSparqlClient } from '../libs/images/wikidata/client.js'
 import { transportGet } from '../libs/images/wikidata/http.js'
 import { createJsonStore } from '../libs/images/wikidata/state.js'
@@ -41,6 +43,7 @@ const THEMES_DIR = '.cache/animethemes'
 const parse = (argv: string[]) => {
   const args = {
     dry: false,
+    awards: false,
     allowRemote: false,
     gapMs: 1_000,
     only: KINDS,
@@ -51,6 +54,7 @@ const parse = (argv: string[]) => {
     const arg = argv[i]
     if (arg === '--dry') args.dry = true
     else if (arg === '--allow-remote') args.allowRemote = true
+    else if (arg === '--awards') args.awards = true
     else if (arg === '--limit') args.limit = Number(argv[++i])
     else if (arg === '--gap-ms') args.gapMs = Number(argv[++i])
     else if (arg === '--out') args.out = argv[++i]
@@ -92,7 +96,10 @@ const main = async () => {
       requireBindings: true,
     })
     const started = Date.now()
-    const built = await buildRecords(args.only, {
+    const kinds = args.awards
+      ? args.only.filter((k) => k === 'staff' || k === 'artist')
+      : args.only
+    const built = await buildRecords(kinds, {
       client,
       targets: (kind) => loadTargets(db, kind, args.limit),
       themes: await readThemes(),
@@ -114,9 +121,12 @@ const main = async () => {
       ),
       log: console.log,
     })
-    const totals = await writeRecords(built, db, args.dry)
+    const totals = args.awards
+      ? await writeAwards(built, db, args.dry)
+      : await writeRecords(built, db, args.dry)
     // What a fill writes is held to the same rules as what it wrote before.
-    if (!args.dry) await applyWithUndo(db, await planCorrections(db))
+    if (!args.dry && !args.awards)
+      await applyWithUndo(db, await planCorrections(db))
     if (args.out)
       await writeFile(
         args.out,

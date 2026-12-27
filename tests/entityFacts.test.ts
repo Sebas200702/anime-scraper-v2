@@ -182,6 +182,14 @@ describe('sample findings', () => {
   })
 })
 
+describe('magazine item', () => {
+  test('a magazine keeps its Wikidata item on its own table', () => {
+    expect(draftFromClaims('magazine', 'Q1', claims([])).ids).toEqual([
+      { source: 'wikidata', value: 'Q1' },
+    ])
+  })
+})
+
 describe('merge', () => {
   test('first source wins a column; kinds are deduplicated and capped', () => {
     const many = Array.from({ length: 30 }, (_, i) => ({

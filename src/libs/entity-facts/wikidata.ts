@@ -1,5 +1,10 @@
 /** The claims of one Wikidata item as a draft. */
-import type { Draft, EntityKind } from '../../types/entityFacts.js'
+import type {
+  AwardDetail,
+  Draft,
+  EntityKind,
+  Fact,
+} from '../../types/entityFacts.js'
 import type { ItemClaims } from '../../types/wikidataExtras.js'
 import { formatBirthday, readDate } from '../wikidata-facts/dates.js'
 import {
@@ -119,6 +124,46 @@ const columnsOf = (kind: EntityKind, claims: ItemClaims, stored: string) => {
   return columns
 }
 
+const ITEM_ID = /^Q\d+$/
+
+const readTitle = (raw: string) => (ITEM_ID.test(raw) ? null : readValue(raw))
+
+const detailsOf = (packed: string[]): AwardDetail[] => {
+  const out = new Map<string, AwardDetail>()
+  for (const extra of packed) {
+    const [year, ...rest] = extra.split('|')
+    const work = readTitle(rest.join('|'))
+    const detail = {
+      ...(Number(year) > 0 ? { year: Number(year) } : {}),
+      ...(work ? { work } : {}),
+    }
+    if (Object.keys(detail).length) out.set(JSON.stringify(detail), detail)
+  }
+  return [...out.values()].sort(
+    (a, b) =>
+      (a.year ?? Infinity) - (b.year ?? Infinity) ||
+      (a.work ?? '').localeCompare(b.work ?? '')
+  )
+}
+
+/** One fact per award, however many times it was won. */
+const awardsOf = (claims: ItemClaims): Fact[] => {
+  const won = new Map<string, string[]>()
+  for (const { value, extra } of valuesOf(claims, 'award')) {
+    const name = readTitle(value)
+    if (name) won.set(name, [...(won.get(name) ?? []), extra ?? ''])
+  }
+  return [...won].map(([value, packed]) => {
+    const details = detailsOf(packed)
+    return {
+      kind: 'award',
+      value,
+      source: 'wikidata',
+      ...(details.length ? { details } : {}),
+    }
+  })
+}
+
 export const draftFromClaims = (
   kind: EntityKind,
   item: string,
@@ -127,20 +172,24 @@ export const draftFromClaims = (
 ): Draft => {
   const draft = emptyDraft()
   draft.columns = columnsOf(kind, claims, stored)
-  for (const fact of FACTS[kind])
+  for (const fact of FACTS[kind]) {
+    if (fact === 'award') {
+      draft.facts.push(...awardsOf(claims))
+      continue
+    }
     for (const { value } of valuesOf(claims, fact)) {
       const read = fact === 'agency' ? readAgency : readValue
       const clean = read(value)
       if (clean)
         draft.facts.push({ kind: fact, value: clean, source: 'wikidata' })
     }
+  }
   // Ids of a kind whose properties were not asked for are never present.
   for (const source of Object.keys(ID_FORMATS))
     for (const { value } of valuesOf(claims, source)) {
       const id = checkExternalId(source, value)
       if (id) draft.ids.push({ source, value: id })
     }
-  if (kind !== 'artist' && kind !== 'magazine')
-    draft.ids.push({ source: 'wikidata', value: item })
+  if (kind !== 'artist') draft.ids.push({ source: 'wikidata', value: item })
   return draft
 }

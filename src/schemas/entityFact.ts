@@ -17,6 +17,7 @@ import {
 } from 'drizzle-orm/pg-core'
 import { artist } from './artist.js'
 import { character } from './character.js'
+import { magazine } from './magazine.js'
 import { producer } from './producer.js'
 import { staff } from './staff.js'
 
@@ -87,5 +88,11 @@ export const producerFact = factTable(
   'producer_fact',
   'producer_id',
   () => producer.malId,
+  ['founder', 'parent', 'owner', 'alias']
+)
+export const magazineFact = factTable(
+  'magazine_fact',
+  'magazine_id',
+  () => magazine.malId,
   ['founder', 'parent', 'owner', 'alias']
 )

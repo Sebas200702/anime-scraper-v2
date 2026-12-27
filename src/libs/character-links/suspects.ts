@@ -34,7 +34,13 @@ const DIFFERS = `EXISTS (SELECT 1 FROM character_external_id w
     WHERE w.character_id = c.mal_id AND w.source = 'anilist'
       AND w.value = e.anilist_id::text)`
 const LINKED = `e.anilist_id IS NOT NULL AND c.mal_id < 1000000000`
-const SUSPECT = `${LINKED} AND ((${DIFFERS}) OR (${ONE_WORD} AND ${CONTRADICTED}))`
+const DOUBT = `${LINKED} AND ((${DIFFERS}) OR (${ONE_WORD} AND ${CONTRADICTED}))`
+/** Doubt alone removes no link: another row holding its id does. */
+const HELD = `(EXISTS (SELECT 1 FROM character_external o
+    WHERE o.anilist_id = e.anilist_id AND o.character_id <> c.mal_id)
+  OR EXISTS (SELECT 1 FROM "character" o
+    WHERE o.anilist_id = e.anilist_id AND o.mal_id <> c.mal_id))`
+const SUSPECT = `${DOUBT} AND ${HELD}`
 
 const rowsOf = async <T>(db: Db, query: string): Promise<T[]> =>
   (await db.execute(sql.raw(query))).rows as T[]
@@ -66,7 +72,8 @@ export const loadOthers = (db: Db) =>
     `SELECT c.mal_id AS id, c.name, c.gender, e.anilist_id AS "anilistId"
      FROM "character" c
      LEFT JOIN character_external e ON e.character_id = c.mal_id
-     WHERE ${CONTRADICTED} AND NOT coalesce(${SUSPECT}, false) ORDER BY c.mal_id`
+     WHERE (${CONTRADICTED} OR coalesce(${DOUBT}, false))
+       AND NOT coalesce(${SUSPECT}, false) ORDER BY c.mal_id`
   )
 
 /** Suspects whose AniList poster carries the linked id in its address. */

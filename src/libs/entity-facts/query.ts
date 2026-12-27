@@ -82,6 +82,14 @@ const NOT_HUMAN = 'FILTER NOT EXISTS { ?v wdt:P31 wd:Q5 }'
 /** Not the employer (P108): it also names schools and broadcasters. */
 const AGENCY = label('P1875', 'agency', ` ${current} ${NOT_HUMAN}`)
 
+/** Year and work of each award, packed in `?extra` as `year|work`. */
+const AWARD = `${statement('P166')} ${english('?v', '?value')}
+      OPTIONAL { ?s pqv:P585 ?when . ?when wikibase:timeValue ?at ;
+        wikibase:timePrecision ?exact . FILTER(?exact >= 9) }
+      OPTIONAL { ?s pq:P1686 ?for . ${english('?for', '?work')} }
+      BIND(CONCAT(COALESCE(STR(YEAR(?at)), ""), "|", COALESCE(?work, "")) AS ?extra)
+      BIND("award" AS ?prop)`
+
 const PEOPLE = [
   plain('P1559', 'native'),
   JA,
@@ -90,7 +98,7 @@ const PEOPLE = [
   time('P2031', 'start'),
   time('P2032', 'end'),
   label('P106', 'occupation'),
-  label('P166', 'award'),
+  AWARD,
   plain('P742', 'alias'),
   AGENCY,
 ]
@@ -158,7 +166,7 @@ export const buildFactsQuery = (
     ...BRANCHES[kind],
     ...Object.entries(IDS[kind]).map(([name, p]) => plain(p, name)),
   ].map((b) => `    {\n      ${b}\n    }`)
-  return `SELECT ?id ?item ?prop ?value ?precision WHERE {
+  return `SELECT ?id ?item ?prop ?value ?extra ?precision WHERE {
   VALUES ?id { ${values} }
   ?item wdt:${property} ?id .
   OPTIONAL {
