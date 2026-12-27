@@ -50,7 +50,7 @@ test('loads nothing that opens with another name', () => {
   expect(leadOf(text, 'Mina')).toEqual({ skipped: 'other-name' })
   expect(
     leadOf(
-      'Mina Ann Sato is a singer of many anime themes and more.',
+      'Mina Ann Sato is a singer of many anime themes, films and games.',
       'Mina Sato'
     )
   ).toHaveProperty('about')
