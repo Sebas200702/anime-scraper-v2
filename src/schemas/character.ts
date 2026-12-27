@@ -27,6 +27,8 @@ export const character = pgTable(
     dateOfBirth: timestamp('date_of_birth', { withTimezone: true }),
     bloodType: text('blood_type'),
     birthday: text('birthday'),
+    hairColor: text('hair_color'),
+    eyeColor: text('eye_color'),
     height: integer('height'),
     weight: integer('weight'),
     age: text('age'),

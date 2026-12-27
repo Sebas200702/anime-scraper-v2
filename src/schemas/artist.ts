@@ -6,6 +6,7 @@
  */
 
 import {
+  type AnyPgColumn,
   date,
   index,
   integer,
@@ -29,6 +30,15 @@ export const artist = pgTable(
     birthday: text('birthday'),
     formedDate: date('formed_date'),
     formedPrecision: text('formed_precision'),
+    nameNative: text('name_native'),
+    deathDate: text('death_date'),
+    activeFrom: integer('active_from'),
+    activeTo: integer('active_to'),
+    /** Set on a duplicate row: the artist kept in its place. */
+    mergedInto: integer('merged_into').references(
+      (): AnyPgColumn => artist.id,
+      { onDelete: 'set null' }
+    ),
   },
   (t) => [
     uniqueIndex('artist_name_unique').on(t.name),
