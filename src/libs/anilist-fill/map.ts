@@ -1,5 +1,6 @@
-/** What an AniList record may fill, after the same checks as other sources. */
 import { normalizeCharacterName } from '../../utils/characterName.js'
+/** What an AniList record may fill, after the same checks as other sources. */
+import { isSensitiveFact } from '../entity-facts/sensitive.js'
 import { readValue } from '../entity-facts/values.js'
 
 interface Day {
@@ -117,7 +118,11 @@ export const mapStaff = (got: Record_): Mapped => {
   if (from && to && to >= from) columns.active_to = to
   const occupations = (got.primaryOccupations ?? []).flatMap((o) => {
     const value = readValue(o)?.toLowerCase()
-    return value && !PRIVATE.test(value) ? [value] : []
+    return value &&
+      !PRIVATE.test(value) &&
+      !isSensitiveFact('occupation', value)
+      ? [value]
+      : []
   })
   return { columns, occupations: [...new Set(occupations)] }
 }

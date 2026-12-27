@@ -7,6 +7,7 @@ import type {
 } from '../../types/entityFacts.js'
 import type { ItemClaims } from '../../types/wikidataExtras.js'
 import { formatBirthday, readDate } from '../wikidata-facts/dates.js'
+import { isSensitiveFact } from './sensitive.js'
 import {
   ID_FORMATS,
   checkExternalId,
@@ -191,5 +192,7 @@ export const draftFromClaims = (
       if (id) draft.ids.push({ source, value: id })
     }
   if (kind !== 'artist') draft.ids.push({ source: 'wikidata', value: item })
+  if (kind === 'staff' || kind === 'artist')
+    draft.facts = draft.facts.filter((f) => !isSensitiveFact(f.kind, f.value))
   return draft
 }
