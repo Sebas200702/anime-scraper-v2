@@ -18,18 +18,18 @@ export const recording = (arid: string, title: string): MbRecording => ({
   'artist-credit': [{ artist: { id: arid } }],
 })
 
-/** A client answering the artist and recording searches. */
+/** A source holding these artists and recordings. */
 export const fakeBrainz = (artists: MbArtist[], recordings: MbRecording[]) => {
   const asked: string[] = []
   return {
     asked,
-    async get<T>(url: string): Promise<T> {
-      asked.push(url)
-      return (
-        url.includes('/ws/2/artist?')
-          ? { count: artists.length, artists }
-          : { count: recordings.length, recordings }
-      ) as T
+    async namesakes(name: string) {
+      asked.push(name)
+      return artists
+    },
+    async recordings(ids: string[]) {
+      asked.push(ids.join())
+      return recordings
     },
   }
 }

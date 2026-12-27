@@ -74,13 +74,20 @@ export const createStores = ({
     return hits
   }
 
+  let queue: Promise<unknown> = Promise.resolve()
+  /** One Deezer call at a time, a gap before each. */
+  const paced = (url: string) => {
+    const run = queue.then(() => wait(DEEZER_GAP)).then(() => deezer(url))
+    queue = run.catch(() => {})
+    return run
+  }
+
   const appleAsk = (url: string) =>
     cached(url, async () => appleHits(await apple(url)))
 
   const deezerAsk = async (url: string): Promise<StoreHit[]> => {
     for (let tries = 1; ; tries++) {
-      await wait(DEEZER_GAP)
-      const body = (await deezer(url)) as Json
+      const body = (await paced(url)) as Json
       if (!body?.error) return deezerHits(body)
       if (tries >= 5) throw new Error(`deezer error ${body.error.code}`)
       await wait(5_000 * tries)
@@ -99,10 +106,15 @@ export const createStores = ({
       }
       return out
     },
-    deezer: (artist: string, title: string) => {
-      const q = `artist:"${artist.replace(/"/g, '')}" track:"${title.replace(/"/g, '')}"`
-      const url = `https://api.deezer.com/search?${new URLSearchParams({ q, limit: '10' })}`
-      return cached(url, () => deezerAsk(url))
+    deezer: async (artist: string, title: string) => {
+      const ask = (q: string) => {
+        const url = `https://api.deezer.com/search?${new URLSearchParams({ q, limit: '25' })}`
+        return cached(url, () => deezerAsk(url))
+      }
+      const bare = (v: string) => v.replace(/"/g, '')
+      const hits = await ask(`artist:"${bare(artist)}" track:"${bare(title)}"`)
+      // The field search misses some names; the plain one finds them.
+      return hits.length ? hits : ask(`${bare(artist)} ${bare(title)}`)
     },
     apple: (artist: string, title: string, country: string) =>
       appleAsk(

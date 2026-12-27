@@ -45,7 +45,7 @@ const relationOf = (r: MbRelation): MbRelation[] => {
   return []
 }
 
-const artistOf = (a: MbArtist & { score?: number }) => {
+export const allowedArtist = (a: MbArtist & { score?: number }) => {
   const span = a['life-span']
   return defined({
     id: a.id,
@@ -60,33 +60,4 @@ const artistOf = (a: MbArtist & { score?: number }) => {
       .map((x) => defined({ name: x.name, type: x.type })),
     relations: a.relations?.flatMap(relationOf),
   })
-}
-
-const recordingOf = (r: MbRecording): MbRecording =>
-  defined({
-    id: r.id,
-    title: r.title,
-    'artist-credit': r['artist-credit']?.map((c) =>
-      defined({ artist: c.artist && { id: c.artist.id } })
-    ),
-  })
-
-interface Answer {
-  id?: string
-  count?: number
-  artists?: MbArtist[]
-  recordings?: MbRecording[]
-}
-
-/** A search or lookup answer reduced to the allowed fields. */
-export const allowedOnly = (body: unknown): unknown => {
-  const answer = body as Answer
-  if (answer.artists)
-    return { count: answer.count, artists: answer.artists.map(artistOf) }
-  if (answer.recordings)
-    return {
-      count: answer.count,
-      recordings: answer.recordings.map(recordingOf),
-    }
-  return answer.id ? artistOf(answer as MbArtist) : {}
 }

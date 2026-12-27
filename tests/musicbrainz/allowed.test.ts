@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import { allowedOnly } from '../../src/libs/musicbrainz/allowed.js'
+import { allowedArtist } from '../../src/libs/musicbrainz/allowed.js'
 
 const raw = {
   id: 'a',
@@ -50,29 +50,6 @@ const kept = {
   ],
 }
 
-test('keeps only the allowed fields of a lookup and of a search', () => {
-  expect(allowedOnly(raw)).toEqual(kept)
-  expect(allowedOnly({ created: 'x', count: 1, artists: [raw] })).toEqual({
-    count: 1,
-    artists: [kept],
-  })
-  expect(
-    allowedOnly({
-      count: 1,
-      recordings: [
-        {
-          id: 'r',
-          title: 'Song',
-          tags: [],
-          releases: [{ id: 'x' }],
-          'artist-credit': [{ name: 'n', artist: { id: 'a', name: 'n' } }],
-        },
-      ],
-    })
-  ).toEqual({
-    count: 1,
-    recordings: [
-      { id: 'r', title: 'Song', 'artist-credit': [{ artist: { id: 'a' } }] },
-    ],
-  })
+test('keeps only the allowed fields', () => {
+  expect(allowedArtist(raw as never)).toEqual(kept as never)
 })

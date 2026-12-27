@@ -2,8 +2,7 @@
 import type { Fact } from '../../types/entityFacts.js'
 import type { SparqlClient } from '../images/wikidata/client.js'
 import { type About, aboutItem } from './about.js'
-import { type MbArtist, artistUrl } from './api.js'
-import type { BrainzClient } from './client.js'
+import type { MbArtist, Source } from './api.js'
 import { settledColumns } from './formation.js'
 import { hasClue, isDistinctive } from './lone.js'
 import { type Match, identify } from './match.js'
@@ -23,7 +22,7 @@ export interface Artist {
 }
 
 export interface Deps {
-  brainz: Pick<BrainzClient, 'get'>
+  brainz: Source
   sparql: Pick<SparqlClient, 'query'>
   stores: Pick<Stores, 'linked' | 'deezer' | 'apple'>
 }
@@ -69,7 +68,7 @@ const identity = async (
   if (match.status !== 'doubtful' || match.reason !== 'name-only')
     return { match }
   const { candidates } = match
-  const lookup = (id: string) => deps.brainz.get<MbArtist>(artistUrl(id))
+  const lookup = (id: string) => deps.brainz.artist(id)
   const confirmed = (found: MbArtist, songs: string[]): Match => ({
     status: 'confirmed',
     artist: found,
@@ -126,7 +125,7 @@ export const resolveArtist = async (
   const { match, by, source, hit } = await identity(artist, deps)
   const row: Row = { id, name, songs, match, by, source, wikidataFacts: [] }
   if (match.status !== 'confirmed') return row
-  const full = await deps.brainz.get<MbArtist>(artistUrl(match.artist.id))
+  const full = await deps.brainz.artist(match.artist.id)
   const record = recordOf(name, full)
   const item = record.wikidataId
   const { drafts, noLinks } = await wikidataDrafts(

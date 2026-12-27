@@ -1,5 +1,4 @@
 /** Resolves the artists not yet written, riding out errors and outages. */
-import { MusicBrainzRefusedError } from '../../libs/musicbrainz/client.js'
 import {
   type Artist,
   type Deps,
@@ -10,7 +9,8 @@ import type { openResults } from './results.js'
 
 type Results = Awaited<ReturnType<typeof openResults<Row>>>
 
-const MAX_TRIES = 8
+const MAX_TRIES = 6
+const WORKERS = 8
 const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms))
 
 const stamp = () => new Date().toISOString().slice(0, 19)
@@ -26,15 +26,13 @@ export const drain = async (
   let done = 0
   let skipped = 0
   console.log(`${stamp()} start: ${open.length} of ${artists.length} to do`)
-  for (const artist of open) {
+  const one = async (artist: Artist) => {
     for (let tries = 1; ; tries++) {
       try {
         await save(await resolveArtist(artist, deps))
         break
       } catch (error) {
         const text = error instanceof Error ? error.message : String(error)
-        if (error instanceof MusicBrainzRefusedError && text.includes('403'))
-          throw error
         console.log(`${stamp()} artist ${artist.id} try ${tries}: ${text}`)
         // Left unwritten: the next run asks again.
         if (tries >= MAX_TRIES) {
@@ -45,7 +43,7 @@ export const drain = async (
       }
     }
     done++
-    if (done % 10 === 0 || done === open.length) {
+    if (done % 25 === 0 || done === open.length) {
       const left = ((Date.now() - started) / done) * (open.length - done)
       const confirmed = results.rows.filter((r) => r.record).length
       console.log(
@@ -53,5 +51,12 @@ export const drain = async (
       )
     }
   }
+  // A few artists at once, so one source does not wait for another.
+  const queue = [...open]
+  await Promise.all(
+    Array.from({ length: WORKERS }, async () => {
+      for (let a = queue.shift(); a; a = queue.shift()) await one(a)
+    })
+  )
   console.log(`${stamp()} finished, skipped ${skipped}`)
 }

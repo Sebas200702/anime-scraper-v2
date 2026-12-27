@@ -2,14 +2,7 @@
  * Who an artist is: the MusicBrainz artist that has our name (or alias) and is
  * credited on a recording titled like one of our songs. A name never confirms.
  */
-import {
-  type ArtistSearch,
-  type MbArtist,
-  type RecordingSearch,
-  artistSearchUrl,
-  recordingSearchUrl,
-} from './api.js'
-import type { BrainzClient } from './client.js'
+import type { MbArtist, Source } from './api.js'
 import {
   isCharacterCredit,
   isSameArtistName,
@@ -43,42 +36,33 @@ export type Match =
   | { status: 'not-found'; reason: Reason }
 
 const SPECIAL = /^\[.*\]$|^various artists$/i
-const MAX_SONGS = 12
 const MAX_CANDIDATES = 25
 
 export const identify = async (
   subject: Subject,
-  client: Pick<BrainzClient, 'get'>
+  source: Pick<Source, 'namesakes' | 'recordings'>
 ): Promise<Match> => {
   if (isCharacterCredit(subject.name))
     return { status: 'not-found', reason: 'character-credit' }
-  const url = artistSearchUrl(searchName(subject.name))
-  const songs = subject.songs.filter((s) => titleKeys(s).length > 0)
-  if (!url) return { status: 'not-found', reason: 'no-name' }
-  const found = await client.get<ArtistSearch>(url)
-  const same = found.artists.filter(
+  const name = searchName(subject.name)
+  if (!/[\p{L}\p{N}]/u.test(name))
+    return { status: 'not-found', reason: 'no-name' }
+  const same = (await source.namesakes(name)).filter(
     (a) => !SPECIAL.test(a.name) && isSameArtistName(subject.name, a)
   )
   if (same.length === 0) return { status: 'not-found', reason: 'no-name' }
-  // Namesakes past the page read could also pass: then nobody is certain.
-  const cut =
-    same.length > MAX_CANDIDATES ||
-    (found.count > found.artists.length &&
-      same.includes(found.artists.at(-1) as MbArtist))
-  if (cut)
+  if (same.length > MAX_CANDIDATES)
     return {
       status: 'doubtful',
       reason: 'too-many-namesakes',
       candidates: same.slice(0, MAX_CANDIDATES),
     }
+  const songs = subject.songs.filter((s) => titleKeys(s).length > 0)
   if (songs.length === 0)
     return { status: 'doubtful', reason: 'name-only', candidates: same }
-  const titles = [...new Set(songs.slice(0, MAX_SONGS).flatMap(titleForms))]
-  const { recordings } = await client.get<RecordingSearch>(
-    recordingSearchUrl(
-      same.map((a) => a.id),
-      titles
-    )
+  const recordings = await source.recordings(
+    same.map((a) => a.id),
+    [...new Set(songs.flatMap(titleForms))]
   )
   const passed = same.flatMap((artist) => {
     const keys = new Set(

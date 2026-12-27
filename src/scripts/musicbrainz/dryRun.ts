@@ -1,6 +1,6 @@
 /**
- * Who each artist is on MusicBrainz and what would be stored. Reads the local
- * database only; writes under `.cache/musicbrainz/<name>/`. Stop it at any
+ * Who each artist is on MusicBrainz and what would be stored, from the index
+ * `indexDumps.ts` builds. Reads the local database only; writes under `.cache/musicbrainz/<name>/`. Stop it at any
  * time: the same command goes on where it was.
  *
  * Usage: DATABASE_URL=... bun run artists:musicbrainz
@@ -13,15 +13,9 @@ import type { Row } from '../../libs/musicbrainz/resolve.js'
 import { createDeps } from './deps.js'
 import { drain } from './drain.js'
 import { openDatabase } from './load.js'
+import { DIR, option } from './options.js'
 import { tableOf, totalsOf } from './report.js'
 import { openResults } from './results.js'
-
-const DIR = '.cache/musicbrainz'
-
-const option = (flag: string): string | undefined => {
-  const at = process.argv.indexOf(flag)
-  return at > 0 ? process.argv[at + 1] : undefined
-}
 
 /** Two runs would double the request rate. */
 const lock = async (path: string) => {
@@ -51,7 +45,7 @@ const main = async () => {
       ? db.sample(size, option('--seed') ?? 'mb-1')
       : db.byId(ids))
   await db.close()
-  await drain(artists, createDeps(DIR), results, async (row) => {
+  await drain(artists, await createDeps(), results, async (row) => {
     if (row.picture)
       await appendFile(
         `${out}/deezer-pictures.jsonl`,
