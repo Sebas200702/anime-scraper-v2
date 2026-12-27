@@ -2,10 +2,11 @@ import { sql } from 'drizzle-orm'
 import { inArray } from 'drizzle-orm'
 import { db } from '../libs/db.js'
 import {
-  type AiredRange,
+  type AnimeAiring,
   dropExtraEpisodes,
-  parentSeasonListReason,
-} from '../processors/animeEpisodes.js'
+  hasConfirmedEnd,
+  kitsuListRejectionReason,
+} from '../processors/kitsuEpisodeGuards.js'
 import { anime } from '../schemas/anime.js'
 import { batchUpsert } from '../shared/batchUpsert.js'
 import type {
@@ -44,9 +45,7 @@ const resolveEpisodeIds = async (
   return ids
 }
 
-type AnimeAiring = AiredRange & { episodes: number | null }
-
-/** Rango emitido y total por `anime.mal_id` (el `anime_id` de `episode`). */
+/** Rango emitido, estado y total por `anime.mal_id` (el `anime_id` de `episode`). */
 const loadAiredRanges = async (
   animeIds: number[]
 ): Promise<Map<number, AnimeAiring>> => {
@@ -58,6 +57,7 @@ const loadAiredRanges = async (
         airedFrom: anime.airedFrom,
         airedTo: anime.airedTo,
         episodes: anime.episodes,
+        status: anime.status,
       })
       .from(anime)
       .where(inArray(anime.malId, batch))
@@ -67,9 +67,9 @@ const loadAiredRanges = async (
 }
 
 /**
- * Descarta las listas de la temporada padre (ver `parentSeasonListReason`) y los
- * episodios sobrantes del resto (ver `dropExtraEpisodes`). Las filas ya
- * guardadas no se tocan. Con la lista
+ * Descarta las listas ajenas o de la temporada padre (ver
+ * `kitsuListRejectionReason`) y los episodios sobrantes del resto (ver
+ * `dropExtraEpisodes`). Las filas ya guardadas no se tocan. Con la lista
  * rechazada la tarea termina `completed` sin escribir: ani.zip rellena.
  */
 const filterKitsuLists = async (
@@ -80,16 +80,21 @@ const filterKitsuLists = async (
   ]
   if (animeIds.length === 0) return results
   const ranges = await loadAiredRanges(animeIds)
+  const today = new Date()
   return results.flatMap((result) => {
     const animeId = result.episodes[0]?.animeId
     if (animeId === undefined) return [result]
     const airing = ranges.get(animeId)
-    const reason = parentSeasonListReason(result.episodes, airing)
+    const reason = kitsuListRejectionReason(result.episodes, airing, today)
     if (reason) {
       console.warn(`anime ${animeId}: lista Kitsu rechazada, ${reason}`)
       return []
     }
-    const kept = dropExtraEpisodes(result, airing?.episodes)
+    const kept = dropExtraEpisodes(
+      result,
+      airing?.episodes,
+      hasConfirmedEnd(airing, today)
+    )
     const dropped = result.episodes.length - kept.episodes.length
     if (dropped > 0)
       console.warn(
