@@ -5,15 +5,9 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import {
-  index,
-  integer,
-  pgTable,
-  serial,
-  text,
-  timestamp,
-  uniqueIndex,
-} from 'drizzle-orm/pg-core'
+import { sql } from 'drizzle-orm'
+import { boolean, index, integer, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { searchFoldIndex } from './search-fold-index.js'
 
 export const character = pgTable(
   'character',
@@ -27,19 +21,23 @@ export const character = pgTable(
     dateOfBirth: timestamp('date_of_birth', { withTimezone: true }),
     bloodType: text('blood_type'),
     birthday: text('birthday'),
-    hairColor: text('hair_color'),
-    eyeColor: text('eye_color'),
     height: integer('height'),
     weight: integer('weight'),
     age: text('age'),
     favorites: integer('favorites'),
+    hairColor: text('hair_color'),
+    eyeColor: text('eye_color'),
+    isSafe: boolean('is_safe').default(true).notNull(),
   },
   (t) => [
     index('character_favorites_mal_id_idx').on(
       t.favorites.desc().nullsLast(),
       t.malId
     ),
-    index('character_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops')),
+    index('character_safe_mal_id_idx')
+      .on(t.malId)
+      .where(sql`${t.isSafe} AND ${t.name} NOT LIKE 'Personaje %'`),
+    searchFoldIndex('character_name_fold_trgm_idx', t.name),
     index('character_name_kanji_trgm_idx').using(
       'gin',
       t.nameKanji.op('gin_trgm_ops')

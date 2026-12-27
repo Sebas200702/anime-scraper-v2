@@ -38,6 +38,8 @@ export const animeMedia = pgTable(
       t.mediaType,
       t.priority
     ),
+    // Exact source-URL lookup of the image search (S17).
+    index('anime_media_src_idx').on(t.src),
     // Identidad natural: una fila por (entidad, tipo, url); las variantes
     // conviven porque cambia `src`. Da un target valido a ON CONFLICT.
     uniqueIndex('anime_media_entity_type_src_unique').on(

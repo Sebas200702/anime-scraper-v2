@@ -25,6 +25,7 @@ const TARGETS: Record<string, string> = {
   'anime-external': 'animeExternal.ts',
   'anime-entity-relations': 'animeRelations.ts',
   'anime-taxonomy-relations': 'animeRelations.ts',
+  'anime-credit-relations': 'animeRelations.ts',
   'anime-taxonomy': 'animeTaxonomy.ts',
   'anime-media': 'media.ts',
   'external-link': 'externalLink.ts',
@@ -43,6 +44,7 @@ const TARGETS: Record<string, string> = {
   'manga-external': 'mangaExternal.ts',
   'manga-media': 'media.ts',
   'manga-relations': 'mangaRelations.ts',
+  'manga-credit-relations': 'mangaRelations.ts',
   character: 'character.ts',
   'character-external': 'characterExternal.ts',
   'character-relations': 'characterRelations.ts',
@@ -71,6 +73,7 @@ const IMPORT_MAP: Record<string, string> = {
   'anime-external': './animeExternal.js',
   'anime-entity-relations': './animeRelations.js',
   'anime-taxonomy-relations': './animeRelations.js',
+  'anime-credit-relations': './animeRelations.js',
   'anime-taxonomy': './animeTaxonomy.js',
   'anime-media': './media.js',
   'external-link': './externalLink.js',
@@ -89,6 +92,7 @@ const IMPORT_MAP: Record<string, string> = {
   'manga-external': './mangaExternal.js',
   'manga-media': './media.js',
   'manga-relations': './mangaRelations.js',
+  'manga-credit-relations': './mangaRelations.js',
   character: './character.js',
   'character-external': './characterExternal.js',
   'character-relations': './characterRelations.js',
@@ -147,6 +151,14 @@ const rewriteImports = (source: string): string =>
   source.replace(
     /from '(?:@db\/schemas\/|\.\/)([a-z-]+)'/g,
     (_match, name: string) => `from '${IMPORT_MAP[name] ?? `./${name}.js`}'`
+  )
+
+/** Un re-export hacia el propio destino sobra: las fuentes ya se fusionan. */
+const dropSelfExports = (source: string, target: string): string =>
+  source.replace(
+    /export\s*\{[^}]*\}\s*from\s*'([^']+)'\n?/g,
+    (match, mod: string) =>
+      mod === `./${basename(target, '.ts')}.js` ? '' : match
   )
 
 const IMPORT_RE = /import\s+(?:type\s+)?\{([\s\S]*?)\}\s+from\s+'([^']+)'/g
@@ -210,7 +222,7 @@ const main = async () => {
   for (const [name, target] of Object.entries(TARGETS)) {
     const raw = await readFile(join(ANIDEV_DIR, `${name}.ts`), 'utf-8')
     sources.push(name)
-    const body = rewriteImports(dropAppOnly(raw))
+    const body = dropSelfExports(rewriteImports(dropAppOnly(raw)), target)
       .split('\n')
       // se descartan los JSDoc de anidev: el espejo apunta al original
       .filter(

@@ -24,12 +24,13 @@ export const newsArticle = pgTable(
     title: text('title').notNull(),
     standfirst: text('standfirst').notNull(),
     body: jsonb('body').notNull(),
-    language: text('language').notNull().default('es'),
+    language: text('language').notNull().default('en'),
     composedBy: text('composed_by', {
       enum: ['model', 'template', 'person'],
     }).notNull(),
     modelName: text('model_name'),
     checkFlags: jsonb('check_flags').notNull().default([]),
+    doubts: jsonb('doubts').notNull().default([]),
     createdAt: timestamp('created_at', { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -38,6 +39,7 @@ export const newsArticle = pgTable(
       .defaultNow(),
     publishedAt: timestamp('published_at', { withTimezone: true }),
     approvedAt: timestamp('approved_at', { withTimezone: true }),
+    approvedVia: text('approved_via', { enum: ['person', 'system'] }),
     // Set null: deleting an account keeps the article and `approved_at`.
     approvedBy: text('approved_by'),
   },
@@ -68,9 +70,17 @@ export const newsArticle = pgTable(
       sql`jsonb_typeof(${t.checkFlags}) = 'array'`
     ),
     check(
+      'news_article_doubts_check',
+      sql`jsonb_typeof(${t.doubts}) = 'array'`
+    ),
+    check(
+      'news_article_approved_via_check',
+      sql`${t.approvedVia} IN ('person', 'system')`
+    ),
+    check(
       'news_article_published_check',
       sql`${t.status} <> 'published'
-        OR (${t.publishedAt} IS NOT NULL AND ${t.approvedAt} IS NOT NULL)`
+        OR (${t.publishedAt} IS NOT NULL AND ${t.approvedAt} IS NOT NULL AND ${t.approvedVia} IS NOT NULL)`
     ),
   ]
 )

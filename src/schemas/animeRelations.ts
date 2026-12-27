@@ -1,5 +1,5 @@
 /**
- * ESPEJO de `anidev-v2/src/lib/db/schemas/anime-entity-relations, anime-taxonomy-relations` — anidev-v2 es el dueño del
+ * ESPEJO de `anidev-v2/src/lib/db/schemas/anime-entity-relations, anime-taxonomy-relations, anime-credit-relations` — anidev-v2 es el dueño del
  * DDL y el scraper solo lo refleja para escribir en la misma forma.
  *
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
@@ -7,12 +7,12 @@
 
 import { anime } from './anime.js'
 import { music } from './music.js'
-import { character } from './character.js'
-import { producer } from './producer.js'
 import { staff } from './staff.js'
 import { check, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
-import { sql } from 'drizzle-orm'
 import { demographic, genre, theme } from './animeTaxonomy.js'
+import { character } from './character.js'
+import { producer } from './producer.js'
+import { sql } from 'drizzle-orm'
 
 export const animeStaff = pgTable(
   'anime_staff',
@@ -47,6 +47,53 @@ export const animeMusic = pgTable(
     index('anime_music_music_id_idx').on(t.musicId),
   ]
 )
+
+export const animeGenre = pgTable(
+  'anime_genre',
+  {
+    animeId: integer('anime_id')
+      .notNull()
+      .references(() => anime.malId, { onDelete: 'cascade' }),
+    genreId: integer('genre_id')
+      .notNull()
+      .references(() => genre.malId, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.animeId, t.genreId] }),
+    index('anime_genre_genre_id_idx').on(t.genreId),
+  ]
+)
+export const animeTheme = pgTable(
+  'anime_theme',
+  {
+    animeId: integer('anime_id')
+      .notNull()
+      .references(() => anime.malId, { onDelete: 'cascade' }),
+    themeId: integer('theme_id')
+      .notNull()
+      .references(() => theme.malId, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.animeId, t.themeId] }),
+    index('anime_theme_theme_id_idx').on(t.themeId),
+  ]
+)
+export const animeDemographic = pgTable(
+  'anime_demographic',
+  {
+    animeId: integer('anime_id')
+      .notNull()
+      .references(() => anime.malId, { onDelete: 'cascade' }),
+    demographicId: integer('demographic_id')
+      .notNull()
+      .references(() => demographic.malId, { onDelete: 'cascade' }),
+  },
+  (t) => [
+    primaryKey({ columns: [t.animeId, t.demographicId] }),
+    index('anime_demographic_demographic_id_idx').on(t.demographicId),
+  ]
+)
+
 export const animeCharacter = pgTable(
   'anime_character',
   {
@@ -106,51 +153,5 @@ export const animeProducer = pgTable(
     primaryKey({ columns: [t.animeId, t.producerId, t.role] }),
     index('anime_producer_role_idx').on(t.role, t.producerId),
     index('anime_producer_producer_id_idx').on(t.producerId, t.role),
-  ]
-)
-
-export const animeGenre = pgTable(
-  'anime_genre',
-  {
-    animeId: integer('anime_id')
-      .notNull()
-      .references(() => anime.malId, { onDelete: 'cascade' }),
-    genreId: integer('genre_id')
-      .notNull()
-      .references(() => genre.malId, { onDelete: 'cascade' }),
-  },
-  (t) => [
-    primaryKey({ columns: [t.animeId, t.genreId] }),
-    index('anime_genre_genre_id_idx').on(t.genreId),
-  ]
-)
-export const animeTheme = pgTable(
-  'anime_theme',
-  {
-    animeId: integer('anime_id')
-      .notNull()
-      .references(() => anime.malId, { onDelete: 'cascade' }),
-    themeId: integer('theme_id')
-      .notNull()
-      .references(() => theme.malId, { onDelete: 'cascade' }),
-  },
-  (t) => [
-    primaryKey({ columns: [t.animeId, t.themeId] }),
-    index('anime_theme_theme_id_idx').on(t.themeId),
-  ]
-)
-export const animeDemographic = pgTable(
-  'anime_demographic',
-  {
-    animeId: integer('anime_id')
-      .notNull()
-      .references(() => anime.malId, { onDelete: 'cascade' }),
-    demographicId: integer('demographic_id')
-      .notNull()
-      .references(() => demographic.malId, { onDelete: 'cascade' }),
-  },
-  (t) => [
-    primaryKey({ columns: [t.animeId, t.demographicId] }),
-    index('anime_demographic_demographic_id_idx').on(t.demographicId),
   ]
 )

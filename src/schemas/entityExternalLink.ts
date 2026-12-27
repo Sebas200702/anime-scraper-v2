@@ -5,13 +5,7 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import {
-  integer,
-  pgTable,
-  serial,
-  text,
-  uniqueIndex,
-} from 'drizzle-orm/pg-core'
+import { integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
 import { artist } from './artist.js'
 import { magazine } from './magazine.js'
 import { producer } from './producer.js'
