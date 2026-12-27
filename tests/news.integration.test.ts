@@ -66,8 +66,10 @@ describe.skipIf(!RUN)('news (Postgres)', () => {
     await clean()
     await db.execute(sql`INSERT INTO anime (mal_id, title, members, rating)
       VALUES (${SHOW}, 'Zzyzx Lighthouse Chronicle', 5000, null)`)
-    await db.execute(sql`INSERT INTO anime (mal_id, title, members, rating)
-      VALUES (${ADULT}, 'Qwerty Night Parlor', 5000, 'Rx - Hentai')`)
+    // The app's triggers derive `is_adult`; this database has none.
+    await db.execute(sql`INSERT INTO anime
+      (mal_id, title, members, rating, is_adult)
+      VALUES (${ADULT}, 'Qwerty Night Parlor', 5000, 'Rx - Hentai', true)`)
     await catalogIndex()
   }, WARM_MS)
   // Nothing to clean when the database was refused.

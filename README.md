@@ -551,7 +551,7 @@ como `rol|valor|sujeto`, solo de frases que dicen qué fechan; sin año queda
 misma cláusula; una entrega o un proyecto no es una temporada), agrupa los del mismo hecho
 (`news_story`) y enlaza el catálogo (`news_story_entity`). Nunca guarda el texto
 de una fuente y no escribe artículos. Las tablas son de la app (migración
-`news_*`): aquí no hay migración en `drizzle/`, a propósito. Orden de
+`news_*`); `drizzle/` solo las repite para la base local y la de CI. Orden de
 despliegue: **primero la migración de la app, después el scraper**. Sin la
 tabla `news_signal` la fuente no siembra ni falla tareas; `NEWS=off` la apaga
 entera.

@@ -57,8 +57,12 @@ describe('queued art services', () => {
         foreign
       ),
     ]
-    for (const call of calls)
-      await expect(call).rejects.toBeInstanceOf(SkippedTaskError)
+    // Every rejection gets its handler at once: they settle in any order.
+    await Promise.all(
+      calls.map((call) =>
+        expect(call).rejects.toBeInstanceOf(SkippedTaskError)
+      )
+    )
     process.env.TMDB_API_KEY = previous ?? ''
     expect(urls).toEqual([])
   })
