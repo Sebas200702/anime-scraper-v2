@@ -43,7 +43,7 @@ export const writeBiographies = async (out: string, rows: Row[]) => {
     for (const [item, article] of batch) {
       const row = single.get(item)
       if (!row || !article) continue
-      const lead = leadOf(article.intro)
+      const lead = leadOf(article.intro, article.title)
       if (!('about' in lead)) {
         skipped[lead.skipped] = (skipped[lead.skipped] ?? 0) + 1
         continue

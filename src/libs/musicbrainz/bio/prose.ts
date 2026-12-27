@@ -35,8 +35,8 @@ const MONTHS =
   'January|February|March|April|May|June|July|August|September|October|November|December'
 /** A name after "born", or words that announce another name. */
 const OTHER_NAME = [
-  new RegExp(`\\bborn (?:as )?(?!(?:${MONTHS}|In|On)\\b)\\p{Lu}`, 'u'),
-  /\b(?:born as|real name|birth name|legal name|maiden name|née|né)(?!\p{L})/iu,
+  new RegExp(`\\bborn(?: as|:)? (?!(?:${MONTHS}|In|On)\\b)\\p{Lu}`, 'u'),
+  /\b(?:(?:stage|pen) name (?:of|for)|born as|real name|birth name|legal name|maiden name|née|né)(?!\p{L})/iu,
   /本名/,
 ]
 
@@ -74,11 +74,28 @@ export type Lead =
   | { about: string }
   | { skipped: 'short' | 'sensitive' | 'other-name' }
 
-export const leadOf = (intro: string): Lead => {
+const fold = (text: string) =>
+  text
+    .normalize('NFKD')
+    .replace(/[^\p{L}\p{N}]+/gu, '')
+    .toLowerCase()
+
+/**
+ * Whether the paragraph opens with the name the article is titled after. One
+ * that opens with another name opens with the birth name.
+ */
+const opensWith = (text: string, title: string): boolean => {
+  const head = fold(text.split(/[(（]| (?:is|was|are|were) /)[0] ?? '')
+  const words = title.replace(/ \([^)]*\)$/, '').split(' ')
+  return [words[0], words.at(-1)].every((w) => head.includes(fold(w ?? '')))
+}
+
+export const leadOf = (intro: string, title: string): Lead => {
   const first = intro.split('\n').find((p) => p.trim()) ?? ''
   const about = withoutBirthName(first.trim())
   if (about.length < MIN_CHARS) return { skipped: 'short' }
-  if (namesAnother(about)) return { skipped: 'other-name' }
+  if (namesAnother(about) || !opensWith(about, title))
+    return { skipped: 'other-name' }
   if (isSensitive(about)) return { skipped: 'sensitive' }
   return { about }
 }
