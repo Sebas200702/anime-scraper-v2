@@ -227,7 +227,8 @@ export const taskRepository = {
   async rearmDueTasks(source?: string): Promise<number> {
     const result = await db.execute(sql`
       UPDATE ingest.task
-      SET status = 'pending', scheduled_at = now(), updated_at = now()
+      SET status = 'pending', scheduled_at = now(), attempts = 0,
+          updated_at = now()
       WHERE status = 'completed' AND refresh_after IS NOT NULL
         AND refresh_after <= now() ${sourceFilter(source)}
     `)

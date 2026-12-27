@@ -231,3 +231,22 @@ describe.skipIf(!RUN)('cola ingest.* (Postgres local)', () => {
     expect(stats.pending).toBe(2)
   })
 })
+
+describe.skipIf(!RUN)('cola: el re-armado por política (Postgres)', () => {
+  afterAll(reset)
+
+  test('una tarea recurrente no acumula intentos hasta morir', async () => {
+    await reset()
+    await seed(1)
+    for (let run = 0; run < 4; run++) {
+      const [task] = await taskRepository.claimTasks(1, SOURCE)
+      await taskRepository.completeTasksWithRefresh([
+        { id: task!.id, refreshSeconds: -60 },
+      ])
+      expect(await taskRepository.rearmDueTasks(SOURCE)).toBe(1)
+    }
+    const [task] = await taskRepository.claimTasks(1, SOURCE)
+    const result = await taskRepository.failTasks([task!.id], 'boom')
+    expect(result).toEqual({ retried: 1, deadLettered: 0 })
+  })
+})
