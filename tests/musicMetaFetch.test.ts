@@ -13,7 +13,7 @@ afterEach(() => {
 const run = async (body: unknown, appleUrl?: string, status = 200) => {
   const urls: string[] = []
   const slots: unknown[] = []
-  globalThis.fetch = (async (input: RequestInfo | URL) => {
+  globalThis.fetch = (async (input: Parameters<typeof fetch>[0]) => {
     urls.push(String(input))
     return new Response(JSON.stringify(body), {
       status,

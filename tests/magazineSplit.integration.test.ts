@@ -144,6 +144,7 @@ describe.skipIf(!RUN)('studio and magazine split', () => {
               columns: { country: 'JP' },
               facts: [{ kind: 'alias', value: 'W2', source: 'wikidata' }],
               ids: [{ source: 'wikidata', value: 'Q990102' }],
+              links: [],
             },
           },
         ],

@@ -165,7 +165,7 @@ describe('runFacts', () => {
   })
 
   test('character: blood type, height in cm, month-day only reported', async () => {
-    const r = await run('character', [entity(5), entity(6)], (query) =>
+    const r = await run('character', [entity(5), entity(6)], (query): Record<string, string>[] =>
       query.includes('P4085')
         ? [
             {
