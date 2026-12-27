@@ -19,7 +19,7 @@ Data writes target the LOCAL database only. Production is a manual step of the m
 
 - **T1** [S2-S4] Wikidata facts for staff, characters and companies, into existing columns; local dry run — delegated — in progress
 - **T2** [S2, S5] Persist AniList staff facts — delegated, same writer — in progress
-- **T3** [S2, S9] Character facts from `about` — blocked by T1 (same repositories)
+- **T3** [S2, S9] Character facts from `about` — done, ceb8ddf; loaded in the local database (L5)
 - **T4** [S7] App: magazine table, migration, move of the magazine rows, readers updated — blocked by a map of the readers; high risk items 1 and 3
 - **T5** [S6] App DDL for staff, artist and studio fields, then schema mirror — after T4
 - **T6** [S3, S6] Wikidata extra fields and links for staff, studios and magazines — blocked by T4, T5
@@ -32,3 +32,4 @@ Data writes target the LOCAL database only. Production is a manual step of the m
 - **L2** (2026-12-26, user): "Buenos has los dos cambios en paralelo el modulo de ia y la informacion faltante"
 - **L3** (2026-12-26, measured on the local copy of production): characters 293,145 (gender 95,240, date_of_birth 1,830, blood 7,309, height 0, age 19,683). Staff 72,519 (gender, date_of_birth, favorites 0; birthday 21,172). Producers 3,024 (established 1,896). Wikidata matches 13,692 staff (new: gender 12,997, birth date 858 over `birthday`, birthplace 10,622, blood type 4,369, height 1,603) and 10,296 characters (new: gender 2,920, height 751, birth date 235, blood type 191); 430 companies (new: inception 27); 360 magazines. The query service was limited to about 1 request per minute because of an outage.
 - **L4** (2026-12-26): music fields (album, duration, date on 20% of songs) have no task yet; the existing music providers must be measured first.
+- **L5** (2026-12-26): local runs, no existing value changed in either (compared with `.cache/backup-2026-12-26` and `.cache/backup-2026-12-26-about`). Wikidata: staff gender 12,854 and birth date 9,647 (both from 0 before this feature), birthday 21,767; characters gender 98,112, height 732, blood type 7,488; producers established 1,916. Biographies: height 10,715, weight 1,685, age 21,941, blood type 8,264. Agreement with stored values: height 92.9%, blood type 98.9%, age 89.6%. Character 284339 ("Height: 160m", age 14) cleared by hand: a new run fills it again until metres are treated as doubtful for a human age. Follow-ups: 2,687 birthdays without a year need a column (T5); about 2,050 older ages are stored in AniList formats such as "17-", which the page should print cleanly (T8). Waiting for the user: the 1,830 false birth dates.
