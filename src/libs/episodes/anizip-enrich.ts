@@ -4,6 +4,10 @@ import { anime } from '../../schemas/anime.js'
 import { episode } from '../../schemas/episode.js'
 import { episodeMedia } from '../../schemas/media.js'
 import { isRealImageUrl } from '../../shared/imagePlaceholders.js'
+import {
+  type MappingCheck,
+  checkAnizipMapping,
+} from '../artworkGate/mappingCheck.js'
 
 export const DEFAULT_ANIZIP_BASE_URL = 'https://api.ani.zip'
 const DEFAULT_TIMEOUT_MS = 8_000
@@ -58,6 +62,7 @@ export interface EnrichAniZipOptions {
   readonly forceOverwrite?: boolean
   readonly dryRun?: boolean
   readonly timeoutMs?: number
+  readonly mappingCheck?: MappingCheck
 }
 
 export interface EnrichAniZipResult {
@@ -68,6 +73,8 @@ export interface EnrichAniZipResult {
   readonly insertedEpisodes: number
   readonly insertedThumbnails: number
   readonly error?: string
+  /** The mapping points to another title: nothing was stored. */
+  readonly foreignMapping?: true
 }
 
 const asRecord = (value: unknown): Record<string, unknown> | null =>
@@ -338,6 +345,19 @@ export const enrichAnimeEpisodesFromAniZip = async <
       updatedEpisodes: 0,
       insertedEpisodes: 0,
       insertedThumbnails: 0,
+    }
+  }
+
+  const mappingCheck = options?.mappingCheck ?? checkAnizipMapping
+  if ((await mappingCheck(malId, payload)) === 'foreign') {
+    return {
+      ok: true,
+      malId,
+      totalParsed: parsedEpisodes.length,
+      updatedEpisodes: 0,
+      insertedEpisodes: 0,
+      insertedThumbnails: 0,
+      foreignMapping: true,
     }
   }
 
