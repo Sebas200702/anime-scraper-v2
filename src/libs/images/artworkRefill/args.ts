@@ -11,6 +11,8 @@ export interface RefillArgs {
   /** In the order given. Empty: no filter. */
   malIds: number[]
   limit: number | undefined
+  /** Stop taking new targets after this long. */
+  minutes: number | undefined
   concurrency: number
   out: string | null
   /** Dry runs only: ids found by a dry seed, `[{malId, tvdbId?, tmdbId?}]`. */
@@ -35,6 +37,7 @@ export const parseRefillArgs = (
     skipTvdb: false,
     malIds: [],
     limit: undefined,
+    minutes: undefined,
     concurrency: 0,
     out: null,
     overlay: [],
@@ -64,6 +67,7 @@ export const parseRefillArgs = (
     if (arg === '--mal-id') args.malIds = ids(value, arg)
     else if (arg === '--ids-file') args.malIds = ids(read(value), arg)
     else if (arg === '--limit') args.limit = positive(value, arg)
+    else if (arg === '--minutes') args.minutes = positive(value, arg)
     else if (arg === '--concurrency') args.concurrency = positive(value, arg)
     else if (arg === '--out') args.out = value
     else if (arg === '--overlay')

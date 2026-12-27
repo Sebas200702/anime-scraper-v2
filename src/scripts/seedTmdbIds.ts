@@ -23,8 +23,16 @@ import {
   tvdbExtendedUrl,
 } from '../libs/artworkGate/remoteTmdb.js'
 import { db } from '../libs/db.js'
+import {
+  createJsonStore,
+  createProcessedSet,
+} from '../libs/images/anizip/state.js'
 import { parseRefillArgs } from '../libs/images/artworkRefill/args.js'
 import { fetchBackoff, retry429 } from '../libs/images/artworkRefill/backoff.js'
+import {
+  confirmSeed,
+  readRemovedIds,
+} from '../libs/images/artworkRefill/confirmSeed.js'
 import { externalIds, onlyIds } from '../libs/images/artworkRefill/idsSql.js'
 import { pickTmdbId } from '../libs/images/artworkRefill/strictTmdb.js'
 import { authenticate } from '../libs/tvdb.js'
@@ -76,8 +84,17 @@ const main = async () => {
     const order = new Map(args.malIds.map((id, i) => [id, i]))
     rows.sort((a, b) => (order.get(a.mal_id) ?? 0) - (order.get(b.mal_id) ?? 0))
   }
-  const targets = rows.slice(0, args.limit)
+  // Lo ya buscado sin resultado no se repite al reanudar.
+  const searched = await createProcessedSet(
+    createJsonStore('.cache/images/seed-tmdb')
+  )
+  const targets = rows
+    .filter((row) => !searched.has(String(row.mal_id)))
+    .slice(0, args.limit)
+  const deadline = Date.now() + (args.minutes ?? Infinity) * 60_000
   console.log(`buscando id de TMDB para ${targets.length} animes…`)
+  const removed = await readRemovedIds()
+  await artworkGate.prime(targets.map((row) => row.mal_id))
 
   const all: Pair[] = []
   const done = new Set<number>()
@@ -90,8 +107,10 @@ const main = async () => {
   const flush = async () => {
     const batch = pending
     pending = []
-    if (!args.dry) await save(batch)
-    else if (args.out)
+    if (!args.dry) {
+      await save(batch)
+      await searched.save()
+    } else if (args.out)
       await writeFile(
         args.out,
         JSON.stringify(all.map((p) => ({ malId: p.animeId, tmdbId: p.tmdbId })))
@@ -106,7 +125,11 @@ const main = async () => {
     const token = await authenticate()
     await artworkGate.prime(withTvdb.map((row) => row.mal_id))
     const batchSize = args.concurrency || 2
-    for (let i = 0; i < withTvdb.length; i += batchSize) {
+    for (
+      let i = 0;
+      i < withTvdb.length && Date.now() < deadline;
+      i += batchSize
+    ) {
       await Promise.all(
         withTvdb.slice(i, i + batchSize).map(async (row) => {
           try {
@@ -120,7 +143,7 @@ const main = async () => {
               }
             }
             const tmdbId = tmdbRemoteId(json.data?.remoteIds ?? [])
-            if (!tmdbId) return
+            if (!tmdbId || removed.has(`${row.mal_id}:tmdb:${tmdbId}`)) return
             const [pair] = await confirmRemoteTmdbIds(artworkGate, [
               { animeId: row.mal_id, tmdbId, type: row.type },
             ])
@@ -131,7 +154,7 @@ const main = async () => {
           }
         })
       )
-      if (pending.length >= 200) await flush()
+      if (pending.length >= 50) await flush()
     }
     console.log(
       `✓ ${all.length} ids de TMDB sacados de los remote_ids de TVDB · ${unconfirmed} sin confirmar (no guardados)`
@@ -142,10 +165,11 @@ const main = async () => {
   const rest = targets.filter((row) => !done.has(row.mal_id))
   let found = 0
   let ambiguous = 0
+  let rejected = 0
   let errors = 0
   let cursor = 0
   const worker = async () => {
-    while (cursor < rest.length) {
+    while (cursor < rest.length && Date.now() < deadline) {
       const i = cursor++
       const row = rest[i]
       if (!row) continue
@@ -154,15 +178,22 @@ const main = async () => {
           searchTmdbSeries(row.title_english || row.title, row.year)
         )
         const picked = pickTmdbId(candidates, row)
-        if (picked.id) {
+        const hit = picked.id && {
+          malId: row.mal_id,
+          provider: 'tmdb' as const,
+          id: picked.id,
+        }
+        if (hit && !(await confirmSeed(artworkGate, removed, hit))) rejected++
+        else if (picked.id) {
           add({ animeId: row.mal_id, tmdbId: picked.id })
           found++
         }
         if (picked.ambiguous) ambiguous++
+        if (!args.dry) searched.add(String(row.mal_id))
       } catch {
         errors++
       }
-      if (pending.length >= 200) await flush()
+      if (pending.length >= 50 || (i + 1) % 200 === 0) await flush()
       if ((i + 1) % 500 === 0) {
         console.log(
           `  … ${i + 1}/${rest.length} · ${found} con id · ${ambiguous} ambiguos · ${errors} errores`
@@ -174,8 +205,9 @@ const main = async () => {
   await Promise.all(Array.from({ length: args.concurrency || 4 }, worker))
   await flush()
 
+  console.log(`quedan ${rest.length - Math.min(cursor, rest.length)}`)
   console.log(
-    `✓ ${found} ids por búsqueda · ${ambiguous} ambiguos · ${errors} errores · ` +
+    `✓ ${found} ids por búsqueda · ${ambiguous} ambiguos · ${rejected} rechazados · ${errors} errores · ` +
       `${all.length} en total${args.dry ? ' (DRY RUN, sin escribir)' : ''}`
   )
   process.exit(0)

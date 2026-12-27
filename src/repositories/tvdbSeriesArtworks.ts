@@ -1,5 +1,12 @@
+import {
+  type TypesOf,
+  dbTypesOf,
+} from '../libs/images/artworkRefill/mediaTypes.js'
 import type { ArtworksProcessorResult, NewMedia } from '../types/index.js'
 import { mediaRepository } from './media.js'
+
+/** `borrowed`: franchise series art, only for the types a movie lacks. */
+type Result = ArtworksProcessorResult & { borrowed?: boolean }
 
 export const tvdbSeriesArtworksRepository = {
   async upsertTvdbSeriesArtworksBatch(
@@ -17,12 +24,29 @@ export const tvdbSeriesArtworksRepository = {
     }
   },
   async saveTvdbSeriesArtworks(
-    tvdbSeriesArtworkResults: ArtworksProcessorResult[]
-  ): Promise<number> {
-    const artworks: NewMedia[] = []
-    for (const result of tvdbSeriesArtworkResults) {
-      if (result?.artworks) artworks.push(...result.artworks)
+    tvdbSeriesArtworkResults: Result[],
+    deps: {
+      typesOf: TypesOf
+      save: (items: NewMedia[]) => Promise<unknown>
+    } = {
+      typesOf: dbTypesOf,
+      save: (items) => this.upsertTvdbSeriesArtworksBatch(items),
     }
-    return await this.upsertTvdbSeriesArtworksBatch(artworks)
+  ): Promise<number> {
+    const results = tvdbSeriesArtworkResults.filter((r) => r?.artworks)
+    const has = await deps.typesOf([
+      ...new Set(
+        results
+          .filter((r) => r.borrowed)
+          .flatMap((r) => r.artworks.map((a) => a.entityId))
+      ),
+    ])
+    const artworks = results.flatMap((r) =>
+      r.borrowed
+        ? r.artworks.filter((a) => !has.get(a.entityId)?.has(a.mediaType))
+        : r.artworks
+    )
+    const saved = await deps.save(artworks)
+    return typeof saved === 'number' ? saved : artworks.length
   },
 }

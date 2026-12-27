@@ -25,9 +25,18 @@
  */
 import { writeFile } from 'node:fs/promises'
 import { sql } from 'drizzle-orm'
+import { artworkGate } from '../libs/artworkGate/index.js'
 import { db } from '../libs/db.js'
+import {
+  createJsonStore,
+  createProcessedSet,
+} from '../libs/images/anizip/state.js'
 import { parseRefillArgs } from '../libs/images/artworkRefill/args.js'
 import { fetchBackoff } from '../libs/images/artworkRefill/backoff.js'
+import {
+  confirmSeed,
+  readRemovedIds,
+} from '../libs/images/artworkRefill/confirmSeed.js'
 import { onlyIds } from '../libs/images/artworkRefill/idsSql.js'
 import { authenticate } from '../libs/tvdb.js'
 import { animeMappingRepository } from '../repositories/animeMapping.js'
@@ -68,11 +77,21 @@ const main = async () => {
     const order = new Map(args.malIds.map((id, i) => [id, i]))
     rows.sort((a, b) => (order.get(a.mal_id) ?? 0) - (order.get(b.mal_id) ?? 0))
   }
-  const targets = rows.slice(0, args.limit)
+  // Lo ya buscado sin resultado no se repite al reanudar.
+  const searched = await createProcessedSet(
+    createJsonStore('.cache/images/seed-tvdb')
+  )
+  const targets = rows
+    .filter((row) => !searched.has(String(row.mal_id)))
+    .slice(0, args.limit)
+  const deadline = Date.now() + (args.minutes ?? Infinity) * 60_000
+  const removed = await readRemovedIds()
+  await artworkGate.prime(targets.map((row) => row.mal_id))
 
   console.log(`buscando id de TVDB para ${targets.length} animes…`)
 
-  let found = 0
+  let total = 0
+  let rejected = 0
   let ambiguous = 0
   let errors = 0
   const all: { malId: number; tvdbId: number }[] = []
@@ -83,32 +102,45 @@ const main = async () => {
     pending = []
     if (args.dry) {
       if (args.out) await writeFile(args.out, JSON.stringify(all))
-    } else await animeMappingRepository.seedTvdbIdsBatch(batch)
+    } else {
+      await animeMappingRepository.seedTvdbIdsBatch(batch)
+      await searched.save()
+    }
   }
 
   let cursor = 0
   const worker = async () => {
-    while (cursor < targets.length) {
+    while (cursor < targets.length && Date.now() < deadline) {
       const index = cursor++
       const row = targets[index]
       if (!row) continue
       const query = row.title_english || row.title
       try {
         const picked = pickTvdbId(await search(token, query), row)
-        if (picked.tvdbId) {
-          const hit = { malId: row.mal_id, tvdbId: picked.tvdbId }
-          all.push(hit)
-          pending.push(hit)
-          found++
+        const hit = picked.tvdbId && {
+          malId: row.mal_id,
+          provider: 'tvdb' as const,
+          id: picked.tvdbId,
         }
+        if (
+          picked.tvdbId &&
+          hit &&
+          (await confirmSeed(artworkGate, removed, hit))
+        ) {
+          const entry = { malId: row.mal_id, tvdbId: picked.tvdbId }
+          all.push(entry)
+          pending.push(entry)
+          total++
+        } else if (hit) rejected++
         if (picked.ambiguous) ambiguous++
+        if (!args.dry) searched.add(String(row.mal_id))
       } catch {
         errors++
       }
-      if (pending.length >= 200) await flush()
+      if (pending.length >= 50 || (index + 1) % 200 === 0) await flush()
       if ((index + 1) % 1000 === 0) {
         console.log(
-          `  … ${index + 1}/${targets.length} · ${found} con id · ${ambiguous} ambiguos · ${errors} errores`
+          `  … ${index + 1}/${targets.length} · ${total} con id · ${ambiguous} ambiguos · ${errors} errores`
         )
       }
     }
@@ -117,9 +149,10 @@ const main = async () => {
   await Promise.all(Array.from({ length: args.concurrency || 2 }, worker))
   await flush()
 
+  console.log(`quedan ${targets.length - Math.min(cursor, targets.length)}`)
   console.log(
-    `✓ ${found} ids ${args.dry ? 'hallados (DRY RUN, sin escribir)' : 'asignados'} · ` +
-      `${ambiguous} ambiguos descartados · ${errors} errores`
+    `✓ ${total} ids ${args.dry ? 'hallados (DRY RUN, sin escribir)' : 'asignados'} · ` +
+      `${ambiguous} ambiguos descartados · ${rejected} rechazados · ${errors} errores`
   )
   process.exit(0)
 }

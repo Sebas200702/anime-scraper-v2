@@ -4,6 +4,7 @@
  * movies apart, so the kind the anime type implies is read first and the
  * other one counts only when the same check confirms it.
  */
+import { isBorrowed } from '../images/artworkRefill/borrowed.js'
 import { judge } from '../images/foreignArtwork/identity.js'
 import type {
   Owner,
@@ -68,7 +69,17 @@ export const createArtworkGate = (deps: GateDeps): ArtworkGate => {
       if (!owner) continue
       const judged = judge(context.anime, owner, context.related)
       if (judged.verdict === 'match' || judged.verdict === 'franchise')
-        return { ok: true, kind, owner, verdict: judged.verdict }
+        return {
+          ok: true,
+          kind,
+          owner,
+          verdict: judged.verdict,
+          borrowed: isBorrowed({
+            animeType: context.anime.type,
+            kind,
+            verdict: judged.verdict,
+          }),
+        }
       if (!rejected.owner)
         rejected = {
           ok: false,
@@ -101,15 +112,19 @@ export const createArtworkGate = (deps: GateDeps): ArtworkGate => {
     return result
   }
 
+  const confirm: ArtworkGate['confirm'] = async (malId, provider, id) => {
+    const result = await resolve(malId, provider, id)
+    if (result.ok) return result
+    throw new SkippedTaskError(
+      `identity:${provider}:${result.kind}:${id}:${result.reason}`
+    )
+  }
+
   return {
     prime,
     resolve,
-    async require(malId, provider, id) {
-      const result = await resolve(malId, provider, id)
-      if (result.ok) return result.kind
-      throw new SkippedTaskError(
-        `identity:${provider}:${result.kind}:${id}:${result.reason}`
-      )
-    },
+    confirm,
+    require: async (malId, provider, id) =>
+      (await confirm(malId, provider, id)).kind,
   }
 }

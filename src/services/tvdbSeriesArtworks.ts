@@ -47,10 +47,11 @@ export const fetchTvdbSeriesArtworks = async (
   }
   if (!anime_id) throw new SkippedTaskError('missing:anime_id')
 
-  const kind = await gate.require(anime_id, 'tvdb', tvdb_id)
-  return fetchTvdbExtended(
+  const { kind, borrowed } = await gate.confirm(anime_id, 'tvdb', tvdb_id)
+  const raw = await fetchTvdbExtended(
     tvdb_id,
     kind === 'movie' ? 'movie' : 'series',
     agent
   )
+  return { ...raw, borrowed }
 }

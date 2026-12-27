@@ -471,14 +471,17 @@ for phase in --own-only ''; do
   done
 done
 bun $R audit && bun $R coverage
-bun $R sql                      # refill.sql and refill-undo.sql
+bun $R sql <cleanup dir>        # refill.sql and refill-undo.sql
 ```
 
 - `--dry` writes nothing to the database. Seeds then take `--out ids.json`, the
   art scripts `--overlay ids.json` and `--out offered.json`.
 - A movie confirmed only as part of a franchise series gets the types it has
-  none of, and never that series' posters. This applies to these scripts, not
-  to the queue tasks.
+  none of, and never that series' posters. The queue tasks follow the same rule.
+- Seeds store only ids the identity gate confirms and never one the cleanup
+  removed. They remember what they searched in `.cache/images/seed-tvdb` and
+  `seed-tmdb`; `--minutes N` stops them early, and the same command resumes.
+- `<cleanup dir>` holds the `report.json` of the `cleanup.sql` that runs first.
 
 ## 13. Artistas e imágenes repetidas
 

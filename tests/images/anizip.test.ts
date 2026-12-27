@@ -23,6 +23,7 @@ const payload: AnizipPayload = JSON.parse(
 const acceptAll = {
   prime: async () => {},
   resolve: async () => ({ ok: true }) as never,
+  confirm: async () => ({ ok: true }) as never,
   require: async () => 'series' as const,
 }
 const scratch = () => createJsonStore(mkdtempSync(join(tmpdir(), 'az-')))
