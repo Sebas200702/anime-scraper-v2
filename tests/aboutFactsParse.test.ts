@@ -147,15 +147,29 @@ describe('parseAbout skips', () => {
 
 describe('parseAbout birthdays', () => {
   test.each([
-    ['Birthday: July 7', 'without_year'],
-    ['Birthday: 10/21', 'without_year'],
-    ['Birthday: March 14, Pisces', 'without_year'],
-    ['Birthday: August 10 (Leo)', 'without_year'],
-    ['Birthday: April 1, 1965', 'with_year'],
-    ['Date of Birth: 1455', 'with_year'],
-    ['Birthday: 04/05/2498', 'with_year'],
+    ['Birthday: July 7', '--07-07'],
+    ['Birthday: 10/21', '--10-21'],
+    ['Birthday: 21/10', '--10-21'],
+    ['Birthday: 5/5', '--05-05'],
+    ['Birthday: February 29', '--02-29'],
+    ['Birthday: March 14, Pisces', '--03-14'],
+    ['Birthday: August 10 (Leo)', '--08-10'],
+    ['Birthday: April 1, 1965', '1965-04-01'],
+    ['Birthday: April 1965', '1965-04'],
+    ['Date of Birth: 1455', '1455'],
+    ['Birthday: 04/25/2498', '2498-04-25'],
   ])('%s', (about, expected) => {
     expect(value(about, 'birthday')).toEqual(ok(expected))
+  })
+
+  test.each([
+    ['Birthday: 04/05', 'ambiguous_date'],
+    ['Birthday: April', 'unrecognised'],
+    ['Birthday: February 30', 'unrecognised'],
+    ['Birthday: February 29, 1999', 'unrecognised'],
+    ['Birthday: Spring 11', 'unrecognised'],
+  ])('skips %s', (about, reason) => {
+    expect(value(about, 'birthday')).toEqual(skip(reason))
   })
 })
 

@@ -5,7 +5,15 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { index, integer, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import {
+  index,
+  integer,
+  pgTable,
+  serial,
+  text,
+  timestamp,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 
 export const staff = pgTable(
   'staff',
@@ -16,6 +24,9 @@ export const staff = pgTable(
     familyName: text('family_name'),
     birthday: text('birthday'),
     about: text('about'),
+    birthplace: text('birthplace'),
+    bloodType: text('blood_type'),
+    height: integer('height'),
     anilistId: integer('anilist_id'),
     gender: text('gender'),
     dateOfBirth: timestamp('date_of_birth', { withTimezone: true }),

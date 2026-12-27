@@ -6,9 +6,13 @@ import type {
   AboutRow,
   Parsed,
 } from '../../types/aboutFacts.js'
+import { birthdayFor, shapeOf } from './birthday.js'
 import { parseAbout } from './parse.js'
 
-export const COLUMNS: AboutColumn[] = ['age', 'height', 'weight', 'blood_type']
+type Fact = Exclude<AboutColumn, 'birthday'>
+
+const FACTS: Fact[] = ['age', 'height', 'weight', 'blood_type']
+export const COLUMNS: AboutColumn[] = [...FACTS, 'birthday']
 
 const EXAMPLES = 10
 
@@ -62,14 +66,45 @@ const compare = (
     Math.round((agreement.agreed / agreement.compared) * 1000) / 10
 }
 
+const tallyBirthday = (
+  row: AboutRow,
+  parsed: Parsed | undefined,
+  savedYear: number | undefined,
+  report: AboutReport,
+  pending: Pending
+) => {
+  let result = birthdayFor(row, parsed, savedYear)
+  if (!result) return
+  if ('value' in result && row.current.birthday)
+    result = { skip: 'already_set' }
+  const key = 'value' in result ? shapeOf(result.value) : result.skip
+  report.birthday[key] = (report.birthday[key] ?? 0) + 1
+  if (!('value' in result)) return
+  const count = fieldReport(report, 'birthday')
+  pending.birthday ??= []
+  pending.birthday.push({ id: row.id, value: result.value })
+  if (count.filled % 97 === 0)
+    report.samples.push({
+      id: row.id,
+      name: row.name,
+      field: 'birthday',
+      line: parsed?.line ?? `saved year ${savedYear}`,
+      value: result.value,
+    })
+  count.found++
+  count.filled++
+}
+
 export const tallyRow = (
   row: AboutRow,
   report: AboutReport,
-  pending: Pending
+  pending: Pending,
+  savedYear?: number
 ): void => {
   report.scanned++
   const facts = parseAbout(row.about)
-  for (const field of [...COLUMNS, 'birthday'] as const) {
+  tallyBirthday(row, facts.birthday, savedYear, report, pending)
+  for (const field of FACTS) {
     const parsed = facts[field]
     if (!parsed) continue
     if (
@@ -78,11 +113,6 @@ export const tallyRow = (
       report.rejected.length < EXAMPLES * 3
     )
       report.rejected.push({ id: row.id, field, line: parsed.line })
-    if (field === 'birthday') {
-      const key = 'value' in parsed ? String(parsed.value) : parsed.skip
-      report.birthday[key] = (report.birthday[key] ?? 0) + 1
-      continue
-    }
     const count = fieldReport(report, field)
     count.found++
     const bump = (reason: string) => {

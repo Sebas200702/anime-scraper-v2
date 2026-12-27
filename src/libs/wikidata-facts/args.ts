@@ -3,13 +3,13 @@ import type { FactKind } from '../../types/wikidataFacts.js'
 export interface FactsArgs {
   dry: boolean
   limit?: number
-  only: FactKind[]
+  only: (FactKind | 'artist')[]
   fresh: boolean
   allowRemote: boolean
   gapMs: number
 }
 
-const KINDS: FactKind[] = ['staff', 'character', 'producer']
+const KINDS: FactsArgs['only'] = ['staff', 'character', 'producer', 'artist']
 
 const positive = (flag: string, value: string | undefined): number => {
   const n = Number(value)
@@ -36,10 +36,10 @@ export const parseArgs = (argv: readonly string[]): FactsArgs => {
       const parts = (argv[++i] ?? '').split(',').filter(Boolean)
       if (
         parts.length === 0 ||
-        parts.some((p) => !KINDS.includes(p as FactKind))
+        parts.some((p) => !KINDS.includes(p as FactsArgs['only'][number]))
       )
         throw new Error(`Invalid --only: ${parts.join(',') || '(empty)'}`)
-      args.only = parts as FactKind[]
+      args.only = parts as FactsArgs['only']
     } else throw new Error(`Unknown argument: ${arg}`)
   }
   return args

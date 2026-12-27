@@ -11,6 +11,8 @@ export interface AboutDeps {
   /** Characters with a biography to read, from the lowest id. */
   limit?: number
   pageSize?: number
+  /** Birth years saved from cleared dates, by character id. */
+  years?: Map<number, number>
 }
 
 /**
@@ -31,7 +33,8 @@ export const runAboutFacts = async (deps: AboutDeps): Promise<AboutReport> => {
     const pending: Pending = {}
     // `filled` counts queued values until the page is written.
     const before = COLUMNS.map((f) => report.fields[f]?.filled ?? 0)
-    for (const row of rows) tallyRow(row, report, pending)
+    for (const row of rows)
+      tallyRow(row, report, pending, deps.years?.get(row.id))
     if (!deps.dry) {
       for (const [i, field] of COLUMNS.entries()) {
         const values = pending[field as AboutColumn]

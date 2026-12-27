@@ -12,8 +12,10 @@ const row = (id: number, about: string, current = {}): AboutRow => ({
     height: null,
     weight: null,
     blood_type: null,
+    birthday: null,
     ...current,
   },
+  dateOfBirth: null,
 })
 
 const storeOf = (rows: AboutRow[]) => {
@@ -42,6 +44,7 @@ describe('runAboutFacts', () => {
     expect(fills).toEqual([
       ['age', [{ id: 1, value: '17' }]],
       ['height', [{ id: 1, value: 165 }]],
+      ['birthday', [{ id: 1, value: '--07-07' }]],
     ])
     expect(report.scanned).toBe(3)
     expect(report.fields.age).toEqual({
@@ -51,7 +54,7 @@ describe('runAboutFacts', () => {
       ambiguous: 1,
       reasons: { already_set: 1, several_values: 1 },
     })
-    expect(report.birthday).toEqual({ without_year: 1 })
+    expect(report.birthday).toEqual({ day_without_year: 1 })
     expect(report.agreement.age).toMatchObject({ compared: 1, agreed: 1 })
     expect(report.agreement.blood_type).toMatchObject({
       compared: 1,
@@ -89,4 +92,57 @@ test('arguments', () => {
   })
   expect(() => parseAboutArgs(['--limit', 'x'])).toThrow('--limit')
   expect(() => parseAboutArgs(['--nope'])).toThrow('Unknown argument')
+})
+
+describe('birthday', () => {
+  const years = new Map([
+    [1, 1990],
+    [2, 1980],
+    [3, 2044],
+    [4, 1991],
+    [5, 17],
+    [6, 1999],
+    [7, 1994],
+    [171, 1986],
+  ])
+  const cases: AboutRow[] = [
+    row(1, 'Birthday: July 7'),
+    row(2, 'Birthday: April 1, 1965'),
+    row(3, ''),
+    row(4, 'Birthday: April'),
+    row(5, ''),
+    row(6, 'Birthday: February 29'),
+    { ...row(7, ''), dateOfBirth: '1994-08-14' },
+    row(8, 'Birthday: May 3', { birthday: '--05-03' }),
+    { ...row(9, 'Birthday: May 3'), dateOfBirth: '1990-06-01' },
+    row(10, 'Birthday: unknown'),
+    row(171, 'Birthday: May 3'),
+  ]
+
+  test('joins the biography day with the saved year; doubtful ones stay', async () => {
+    const { store, fills } = storeOf(cases)
+    const report = await runAboutFacts({ store, dry: false, years })
+    expect(fills).toEqual([
+      [
+        'birthday',
+        [
+          { id: 1, value: '1990-07-07' },
+          { id: 3, value: '2044' },
+        ],
+      ],
+    ])
+    expect(report.birthday).toEqual({
+      full_date: 1,
+      year_only: 1,
+      year_conflict: 1,
+      unrecognised: 1,
+      doubtful_year: 1,
+      not_leap_year: 1,
+      has_date: 1,
+      already_set: 1,
+      date_conflict: 1,
+      unknown: 1,
+      known_doubtful: 1,
+    })
+  })
 })

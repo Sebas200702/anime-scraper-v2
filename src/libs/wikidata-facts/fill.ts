@@ -3,9 +3,11 @@ import type { FactField, FactKind, FillRow } from '../../types/wikidataFacts.js'
 import { chunk } from '../../utils/chunk.js'
 
 export interface FillTarget {
-  table: 'staff' | 'character' | 'producer'
+  table: 'staff' | 'character' | 'producer' | 'artist'
+  /** Primary key column; `mal_id` unless said. */
+  key?: 'id'
   column: string
-  cast: 'text' | 'int' | 'timestamptz'
+  cast: 'text' | 'int' | 'timestamptz' | 'date'
   /** Extra condition on the row (`t`). */
   guard?: string
 }
@@ -50,11 +52,12 @@ export const buildFillQuery = (target: FillTarget, rows: FillRow[]): SQL => {
     sql`, `
   )
   const guard = target.guard ? sql` AND ${sql.raw(target.guard)}` : sql``
+  const key = sql.raw(target.key ?? 'mal_id')
   return sql`UPDATE ${sql.raw(target.table)} t SET ${column} = v.value
     FROM (VALUES ${values}) AS v(id, value)
-    WHERE t.mal_id = v.id
+    WHERE t.${key} = v.id
       AND (t.${column} IS NULL OR t.${column}::text = '')${guard}
-    RETURNING t.mal_id`
+    RETURNING t.${key}`
 }
 
 interface Executor {

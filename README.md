@@ -547,7 +547,22 @@ labelled lines of `character.about` (`Age:`, `Height:`, `Weight:`,
 `Blood type:`) and fills only empty columns. No network. Several different,
 approximate, qualified or spoiler-only values are skipped and counted, and so is a
 height of 100 to 250 whole metres (`160m` is most likely 160 cm).
-Birthdays are only counted; `date_of_birth` is never written.
+`date_of_birth` is never written.
+
+It also fills `character.birthday` (`YYYY-MM-DD`, `YYYY-MM`, `YYYY` or
+`--MM-DD`). `--years FILE` reads a `mal_id,year,...` CSV of saved birth years
+and joins them with the day of the biography. Ambiguous (`04/05`), impossible
+or contradictory dates are skipped and counted.
+
+## Artist, staff and studio facts from Wikidata
+
+`bun run enrich:wikidata-facts --only artist,staff,producer [--dry]` also
+fills artist kind, country, birthday and formation date, staff birthplace,
+blood type and height, studio website and country, and their
+`*_external_link` rows. Exact ids only, empty columns only, resumable. No
+images. Producer ids shared with a magazine are left alone, and a profile URL
+that several people claim is not stored. Needs the app's migration `0053`;
+`--dry` works without it.
 
 ## Song metadata from Apple
 

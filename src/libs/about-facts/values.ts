@@ -62,12 +62,40 @@ const ZODIAC =
   /,? (?:aries|taurus|gemini|cancer|leo|virgo|libra|scorpio|sagittarius|capricorn|aquarius|pisces)$/i
 const NUMERIC = /^(\d{1,2})[/.](\d{1,2})(?:[/.](\d{4}))?$/
 
-/** Says only whether the birthday names a year; nothing is written. */
+const pad = (n: number, size = 2) => String(n).padStart(size, '0')
+
+/** A day that exists; without a year, 29 February does. */
+export const isDay = (month: number, day: number, year = 2000): boolean => {
+  const date = new Date(Date.UTC(2000, month - 1, day))
+  date.setUTCFullYear(year, month - 1, day)
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+}
+
+/** `10/21` or `21/10`; `04/05` could be either, so it is neither. */
+const readNumeric = (match: RegExpExecArray) => {
+  const [a, b] = [Number(match[1]), Number(match[2])]
+  if (a <= 12 && b <= 12 && a !== b) return null
+  const year = match[3] ? Number(match[3]) : undefined
+  return a <= 12 ? { month: a, day: b, year } : { month: b, day: a, year }
+}
+
+/** `YYYY-MM-DD`, `YYYY-MM`, `YYYY` or `--MM-DD`. */
 export const readBirthday = (text: string): Outcome => {
   if (UNKNOWN.test(text)) return { skip: 'unknown' }
   const clean = text.replace(ZODIAC, '')
   const numeric = NUMERIC.exec(clean)
-  const parts = numeric ? { year: numeric[3] } : parseBirthText(clean)
+  const parts = numeric ? readNumeric(numeric) : parseBirthText(clean)
+  if (numeric && !parts) return { skip: 'ambiguous_date' }
   if (!parts) return { skip: 'unrecognised' }
-  return { value: parts.year ? 'with_year' : 'without_year' }
+  const { year, month, day } = parts
+  const monthDay = month && day ? `${pad(month)}-${pad(day)}` : null
+  if (day !== undefined && !(month && isDay(month, day, year)))
+    return { skip: 'unrecognised' }
+  if (year === undefined)
+    return monthDay ? { value: `--${monthDay}` } : { skip: 'unrecognised' }
+  if (monthDay) return { value: `${pad(year, 4)}-${monthDay}` }
+  if (month === undefined) return { value: pad(year, 4) }
+  return month >= 1 && month <= 12
+    ? { value: `${pad(year, 4)}-${pad(month)}` }
+    : { skip: 'unrecognised' }
 }

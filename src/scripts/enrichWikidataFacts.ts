@@ -1,10 +1,12 @@
 /**
  * Wikidata facts into empty columns, matched by exact id: staff (gender,
  * date_of_birth, birthday), character (gender, date_of_birth, blood_type,
- * height) and anime companies (established).
+ * height) and anime companies (established). Second layer: artists (kind,
+ * country, birthday, formed date, links), staff (birthplace, blood type,
+ * height, links) and studios (website, country, links).
  *
  * Usage: bun src/scripts/enrichWikidataFacts.ts [--dry] [--limit N]
- *        [--only staff,character,producer] [--fresh] [--gap-ms N]
+ *        [--only staff,character,producer,artist] [--fresh] [--gap-ms N]
  *        [--allow-remote]
  */
 import { CONFIG } from '../config/config.js'
@@ -19,6 +21,8 @@ import {
   cacheDirFor,
   parseArgs,
 } from '../libs/wikidata-facts/args.js'
+import { runExtras } from '../libs/wikidata-facts/extras/run.js'
+import { createExtrasStore } from '../libs/wikidata-facts/extras/store.js'
 import { exitCodeFor, runFacts } from '../libs/wikidata-facts/run.js'
 import { createFactsStore } from '../libs/wikidata-facts/store.js'
 
@@ -39,18 +43,26 @@ const main = async () => {
       requireBindings: true,
     })
     const started = Date.now()
-    const report = await runFacts(args.only, {
+    const shared = {
       client,
-      store: createFactsStore(db),
       processed: await createProcessedSet(cache),
       dry: args.dry,
       limit: args.limit,
       fresh: args.fresh,
       log: console.log,
-    })
-    process.exitCode = exitCodeFor(report)
+    }
+    const report = await runFacts(
+      args.only.filter((k) => k !== 'artist'),
+      { ...shared, store: createFactsStore(db) }
+    )
+    const extras = await runExtras(
+      args.only.filter((k) => k !== 'character'),
+      { ...shared, store: createExtrasStore(db) }
+    )
+    const failed = Object.values(extras).some((k) => k.failedChunks > 0)
+    process.exitCode = failed ? 1 : exitCodeFor(report)
     console.log(args.dry ? 'DRY RUN (nothing written to the DB)' : 'RUN')
-    console.log(JSON.stringify(report, null, 2))
+    console.log(JSON.stringify({ report, extras }, null, 2))
     console.log(
       `queries: ${JSON.stringify(client.stats)}, seconds: ${Math.round((Date.now() - started) / 1000)}`
     )

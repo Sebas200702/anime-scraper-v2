@@ -5,13 +5,22 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import {
+  index,
+  integer,
+  pgTable,
+  serial,
+  text,
+  uniqueIndex,
+} from 'drizzle-orm/pg-core'
 
 export const producer = pgTable('producer', {
   malId: integer('mal_id').primaryKey(),
   established: text('established'),
   about: text('about'),
   count: integer('count'),
+  website: text('website'),
+  country: text('country'),
 })
 export const producerTitle = pgTable(
   'producer_title',

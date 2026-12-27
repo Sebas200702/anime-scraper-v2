@@ -1,10 +1,14 @@
 /** Types of the facts read from `character.about` (`libs/about-facts`). */
 
 /** Columns this enrichment may fill. */
-export type AboutColumn = 'age' | 'height' | 'weight' | 'blood_type'
+export type AboutColumn =
+  | 'age'
+  | 'height'
+  | 'weight'
+  | 'blood_type'
+  | 'birthday'
 
-/** `birthday` is only counted: it is never written. */
-export type AboutField = AboutColumn | 'birthday'
+export type AboutField = AboutColumn
 
 export type SkipReason =
   | 'several_values'
@@ -14,6 +18,7 @@ export type SkipReason =
   | 'unknown'
   | 'no_unit'
   | 'doubtful_unit'
+  | 'ambiguous_date'
   | 'not_abo'
   | 'unrecognised'
   | 'implausible'
@@ -34,6 +39,8 @@ export interface AboutRow {
   about: string
   /** Stored values; null / empty = fillable. */
   current: Record<AboutColumn, string | null>
+  /** `YYYY-MM-DD` of `date_of_birth`, which is never written. */
+  dateOfBirth: string | null
 }
 
 export interface AboutFill {
@@ -76,7 +83,7 @@ export interface AboutSample {
 export interface AboutReport {
   scanned: number
   fields: Partial<Record<AboutColumn, AboutFieldReport>>
-  /** Birthday lines: with_year, without_year or a skip reason. */
+  /** Birthdays by shape filled, or why none was. */
   birthday: Record<string, number>
   agreement: Partial<Record<AboutColumn, Agreement>>
   /** Examples refused by the plausibility limits. */
