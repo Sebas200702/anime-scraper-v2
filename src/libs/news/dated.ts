@@ -5,6 +5,7 @@
 import type { NewsEvent } from '../../types/news.js'
 import { mentionsIn } from './dates.js'
 import { BOOK, roleOf } from './roles.js'
+import { STARTS, aboutAnime } from './subject.js'
 import { designator, norm } from './titles.js'
 import { quotedIn } from './work.js'
 
@@ -24,7 +25,12 @@ export interface About {
 const aboutWork = (sentence: string, about: About) => {
   const named = ` ${norm(sentence)} `.includes(` ${norm(about.work)} `)
   if (/\bfirst (season|installment)\b/i.test(sentence)) return false
-  const season = designator(sentence)
+  // "on January 7." ends in a number that is no season.
+  const undated = mentionsIn(sentence, null).reduceRight(
+    (text, m) => text.slice(0, m.start) + text.slice(m.end),
+    sentence
+  )
+  const season = designator(undated)
   if (season && season !== about.season) return false
   if (named) return true
   const others = quotedIn(sentence).some((q) => norm(q) !== norm(about.work))
@@ -60,6 +66,12 @@ export const datedFacts = (
         continue
       const role = roleOf(sentence, mention)
       if (!role) continue
+      // A headline without the work's words is about it all the same.
+      if (
+        STARTS.includes(role) &&
+        !aboutAnime(sentence, mention, about.work, index === 0)
+      )
+        continue
       const fact = `${role}|${mention.date}|${subjectOf(sentence, about, role)}`
       found.set(`${role}|${mention.date}`, fact)
     }

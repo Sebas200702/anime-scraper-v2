@@ -3,12 +3,14 @@
  */
 import * as cheerio from 'cheerio'
 import type { NewsFacts } from '../../types/news.js'
+import { aliasesIn } from './aliases.js'
 import { credits } from './credits.js'
 import { datedFacts } from './dated.js'
 import { announcerIn, castInHeadline, newTitleIn } from './details.js'
 import { eventsOf } from './event.js'
 import { boundedHtml } from './markup.js'
 import { sentencesOf } from './sentences.js'
+import { songsIn } from './songs.js'
 import { textLines } from './text.js'
 import { normalizeUrl } from './url.js'
 import { quotedIn } from './work.js'
@@ -67,9 +69,16 @@ const eventFacts = (input: Input, sentences: string[]): NewsFacts => {
   const said = announcerIn(sentences)
   const about = { events, work, season }
   const dated = datedFacts(input.title, sentences, about, input.publishedAt)
+  const aliases = aliasesIn(sentences, work, input.title)
+  const music = events.includes('music')
+    ? songsIn(input.title, sentences)
+    : undefined
   return {
     events,
     eventWork: work,
+    ...(aliases.length ? { eventAliases: aliases } : {}),
+    ...(music?.songs.length ? { songs: music.songs } : {}),
+    ...(music?.isUnnamed ? { unnamedSongs: true } : {}),
     ...(season ? { eventSeason: season } : {}),
     ...(name ? { eventName: name } : {}),
     ...(said ? { announcedBy: said } : {}),

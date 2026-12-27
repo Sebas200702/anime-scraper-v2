@@ -24,7 +24,7 @@ const CUES: [NewsDateRole, RegExp][] = [
   ['stream', /\b(stream\w*|exclusively on)\b/gi],
   [
     'premiere',
-    /\b(premi[eè]res?|debuts?|starts?|begins?|launch(es)?|opens?|estren\w+|llegará|scheduled|slated|arrives?|(anime|season|installment|series|temporada) (in|for|en))\b/gi,
+    /\b(premi[eè]res?|debuts?|starts?|begins?|air(ing|s)?|opens?|estren\w+|llegará|scheduled|slated|arrives?|(anime|season|installment|series|temporada) (in|for|en)|announced for|confirmed for)\b/gi,
   ],
 ]
 

@@ -13,7 +13,7 @@ const AFTER_WORK = new RegExp(
     "film(?:'s)?|spin-?off|season \\d+|\\d+(?:st|nd|rd|th) season|" +
     '(?:final|second|third|fourth) season|temporada \\d+|gets?|reveals?|' +
     'teaser|trailer|' +
-    'unveils?|announces?|casts|streams|ends|concludes|wraps|delays|' +
+    'magazine|ceases|unveils?|announces?|casts|streams|ends|concludes|wraps|delays|' +
     'confirms?|confirma|anuncia|estrena|shares|releases|posts|' +
     'to (?:stream|end|expand))(?![\\w-])',
   'i'

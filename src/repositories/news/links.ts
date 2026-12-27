@@ -1,5 +1,6 @@
 /** Enlaces de un item: ids de la fuente primero, si no la regla de título. */
 import { sql } from 'drizzle-orm'
+import { eventsOf } from '../../libs/news/event.js'
 import { type Link, matchTitle } from '../../libs/news/match.js'
 import { namesEntry } from '../../libs/news/season.js'
 import type { CatalogIndex } from '../../libs/news/titles.js'
@@ -23,6 +24,11 @@ const entryOf = async (tx: Tx, ref: MalRef) => {
       }
     : null
 }
+
+const ANIME_EVENTS = ['new-anime', 'new-season', 'film']
+
+const isAnimeNews = (title: string) =>
+  eventsOf(title).events.some((e) => ANIME_EVENTS.includes(e))
 
 export const linksFor = async (
   tx: Tx,
@@ -52,7 +58,11 @@ export const linksFor = async (
   )
   const anime = found.find((r) => r.type === 'anime')
   // When the headline is about another season, the manga does not take its place.
-  const main = otherSeason ? anime : (named ?? anime ?? found[0])
+  // The main entry has the medium of the event; the source work comes second.
+  const main =
+    otherSeason || isAnimeNews(item.title)
+      ? anime
+      : (named ?? anime ?? found[0])
   return {
     links: found.map((ref) => ({
       ...ref,

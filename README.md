@@ -546,7 +546,9 @@ Lee feeds, guarda por item el enlace, el titular, la fecha, el tipo de historia
 y hechos sueltos (`news_signal.facts`: el hecho del titular en `events`,
 `eventWork`, `eventSeason`, `eventName`, `announcedBy`, y las fechas en `dated`
 como `rol|valor|sujeto`, solo de frases que dicen qué fechan; sin año queda
-`--04`), agrupa los del mismo hecho
+`--04`; también `songs` como `artista|canción|tipo`, `unnamedSongs` y
+`eventAliases`. Una fecha de estreno exige que el verbo sea del anime en la
+misma cláusula; una entrega o un proyecto no es una temporada), agrupa los del mismo hecho
 (`news_story`) y enlaza el catálogo (`news_story_entity`). Nunca guarda el texto
 de una fuente y no escribe artículos. Las tablas son de la app (migración
 `news_*`): aquí no hay migración en `drizzle/`, a propósito. Orden de

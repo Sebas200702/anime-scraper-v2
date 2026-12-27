@@ -9,8 +9,10 @@ import { workOf } from './work.js'
 const EDITORIAL =
   /\b(review|reseña|rankings?|recap|where to|what chapter|how to|explained|top \d+|best|to watch|\d+ more|anticipated|vote|says|explains|defends|defienden|celebrates?|finale|highlights|poll)\b/i
 
+/** An installment, a project, a part or a cour is no season. */
+const PARTS = /\b(installment|tv anime|project|part|cour)\b/i
 const SEASON =
-  '(?:final season|(?:\\d+(?:st|nd|rd|th)|second|third|fourth|fifth) (?:season|installment|tv anime)|season \\d+|temporada(?: \\d+| final)?|new season|nueva temporada|sequel)'
+  '(?:final season|(?:\\d+(?:st|nd|rd|th)|second|third|fourth|fifth) season|season \\d+|temporada(?: \\d+| final)?|new season|nueva temporada|sequel)'
 const NEW_SEASON = new RegExp(
   `${SEASON}['’"”]?.{0,30}?\\b(announced|in production|confirmed|green-?lit)\\b|` +
     `\\b(gets?|announces?|confirms?|confirma|anuncia|reveals?)\\b.{0,30}?${SEASON}`,
@@ -27,7 +29,7 @@ const RULES: [NewsEvent, RegExp][] = [
   ],
   [
     'new-anime',
-    /\bgets?\b.{0,20}\b(anime|adaptation)\b|\b(anime|adaptation)\b.{0,30}\b(announced|confirmed|in production|green-?lit)\b|\bconfirma (su )?anime\b|\btendrá anime\b/i,
+    /\b(second|third|fourth|2nd|3rd|4th) (installment|tv anime)\b|\bgets?\b.{0,20}\b(anime|adaptation)\b|\b(anime|adaptation)\b.{0,30}\b(announced|confirmed|in production|green-?lit)\b|\bconfirma (su )?anime\b|\btendrá anime\b/i,
   ],
   [
     'film',
@@ -37,7 +39,10 @@ const RULES: [NewsEvent, RegExp][] = [
     'new-manga',
     /\b(launch(es)?|begins?|starts?)\b.{0,60}\b(manga|novel)\b|\bgets?\b.{0,20}\b(manga|spin-?off)\b/i,
   ],
-  ['ending', /\b(ends|concludes|to end|wraps up|ending in)\b/i],
+  [
+    'ending',
+    /\b(ends|concludes|to end|wraps up|ending in|ceases publication)\b/i,
+  ],
   [
     'delay',
     /\b(delay(s|ed)?|postponed|pushed back|retrasad[oa]|aplazad[oa])\b/i,
@@ -49,7 +54,7 @@ const RULES: [NewsEvent, RegExp][] = [
   ['stream', /\bto stream\b|\bstreams? (on|from)\b/i],
   [
     'trailer',
-    /\b(trailer|tráiler|promo(tional)? (video|clip)|promo|pv|teaser(?! (visual|art|image|poster))|avance)\b|\bvideo previews\b/i,
+    /\b(trailer|tráiler|promo(tional)? (video|clip)|promo|pv|teaser(?! (visual|art|image|poster))|avance)\b|\bvideo previews\b|\bposts? \d+(st|nd|rd|th) video\b/i,
   ],
   [
     'music',
@@ -80,6 +85,12 @@ export const eventsOf = (title: string): HeadlineEvent => {
   let events = RULES.filter(([, rule]) => rule.test(rest)).map(([e]) => e)
   if (events[0] === 'new-season')
     events = events.filter((e) => e !== 'new-anime')
-  const season = designator(title) ?? undefined
+  // "Part 2" or a second installment names no season by itself.
+  const season = PARTS.test(rest)
+    ? /\bseason (\d+)\b|\b(\d+)(?:st|nd|rd|th) season\b/i
+        .exec(title)
+        ?.slice(1)
+        .find(Boolean)
+    : (designator(title) ?? undefined)
   return { events, work, season }
 }

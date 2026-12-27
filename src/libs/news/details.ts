@@ -28,7 +28,14 @@ const TITLED =
 
 /** The new name of the work; without it, "reveals the title" is no fact. */
 export const newTitleIn = (sentences: string[], work: string) => {
+  // "Foo Bar F (Season 4)": the new name before its season.
+  const before = new RegExp(
+    `\\b(${work.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')} [\\p{Lu}\\d][\\p{L}\\d'!.]{0,20}) \\((?:Season \\d+|\\d+(?:st|nd|rd|th) Season)\\)`,
+    'u'
+  )
   for (const sentence of sentences) {
+    const suffixed = before.exec(sentence)?.[1]
+    if (suffixed) return suffixed
     const name = TITLED.exec(sentence)?.[1]?.replace(/\.$/, '')
     if (name && name !== work && name.split(' ').length <= 14) return name
   }

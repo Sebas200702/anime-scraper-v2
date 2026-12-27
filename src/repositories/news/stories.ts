@@ -11,28 +11,29 @@ import { newsStory, newsStoryEntity } from '../../schemas/newsStory.js'
 import type { NewsStoryType } from '../../types/news.js'
 import type { Tx } from './tx.js'
 
-type StoredSignal = Signal & { storyId: number; work?: string | null }
+type StoredSignal = Signal & {
+  storyId: number
+  work?: string | null
+  aliases?: string[] | null
+}
 
 /** The name and the entries carrying it: "Blue Box" is "Ao no Hako". */
 export const worksOf = (
   work: string | null | undefined,
-  index: CatalogIndex
-) =>
-  work
-    ? [
-        norm(work),
-        ...(index.get(norm(work)) ?? []).map(
-          ({ row }) => `${row.type}:${row.id}`
-        ),
-      ]
-    : []
+  index: CatalogIndex,
+  aliases: string[] = []
+): string[] =>
+  (work ? [work, ...aliases] : []).flatMap((name) => [
+    norm(name),
+    ...(index.get(norm(name)) ?? []).map(({ row }) => `${row.type}:${row.id}`),
+  ])
 
 const recentStories = async (tx: Tx, at: Date) => {
   const days = sql.raw(`interval '${GROUP_WINDOW_DAYS} days'`)
   const result = await tx.execute(sql`
     SELECT g.story_id AS "storyId", g.source_id AS "sourceId", g.title, s.type,
       g.facts->'events' AS events, g.facts->>'eventWork' AS work,
-      g.facts->>'eventSeason' AS season,
+      g.facts->>'eventSeason' AS season, g.facts->'eventAliases' AS aliases,
       coalesce((SELECT array_agg(l.entity_type || ':' || l.entity_id)
         FROM news_story_entity l WHERE l.story_id = s.id), '{}') AS entities
     FROM news_signal g JOIN news_story s ON s.id = g.story_id
@@ -78,7 +79,11 @@ export const storyFor = async (
       ...signals.map((s) =>
         sameStory(signal, {
           ...s,
-          works: worksOf((s as StoredSignal).work, index),
+          works: worksOf(
+            (s as StoredSignal).work,
+            index,
+            (s as StoredSignal).aliases ?? []
+          ),
         })
       )
     )

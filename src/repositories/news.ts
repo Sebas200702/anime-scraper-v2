@@ -65,7 +65,11 @@ const insert = async (
       entities: links.map((l) => `${l.type}:${l.id}`),
       events: events as NewsEvent[] | undefined,
       season: eventSeason as string | undefined,
-      works: worksOf(eventWork as string | undefined, index),
+      works: worksOf(
+        eventWork as string | undefined,
+        index,
+        item.facts.eventAliases as string[] | undefined
+      ),
     },
     item.publishedAt ?? new Date(),
     index

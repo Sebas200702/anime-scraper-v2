@@ -4,7 +4,15 @@ import { extractFacts } from '../src/libs/news/facts.js'
 import { sameStory } from '../src/libs/news/group.js'
 import { namesEntry } from '../src/libs/news/season.js'
 import { designator } from '../src/libs/news/titles.js'
-import type { NewsEvent, NewsStoryType } from '../src/types/news.js'
+import { linksFor } from '../src/repositories/news/links.js'
+import { worksOf } from '../src/repositories/news/stories.js'
+import type { Tx } from '../src/repositories/news/tx.js'
+import type {
+  MalRef,
+  NewsEvent,
+  NewsItem,
+  NewsStoryType,
+} from '../src/types/news.js'
 
 const day = new Date('2026-12-26T10:00:00Z')
 const read = (title: string, html = '') =>
@@ -96,9 +104,9 @@ describe('news: the event', () => {
     ],
     [
       "'Gattai-shin Series' Announces Second Installment for 2027",
-      ['new-season', 'premiere'],
+      ['new-anime', 'premiere'],
       'Gattai-shin Series',
-      '2',
+      undefined,
     ],
     [
       "Spin-off Manga 'Chou Kaguya Meshi!' Gets Anime Adaptation",
@@ -248,5 +256,187 @@ describe('news: one event, one story', () => {
     expect(sameStory(ann, trailer)).toBe(0)
     const fourth = signal('mal', 'Blue Box Season 4 Announced', 'blue box')
     expect(sameStory(ann, fourth)).toBe(0)
+  })
+})
+
+describe('news: a start date needs a link to the anime itself', () => {
+  const starts = /^(premiere|broadcast|film|stream)\|/
+  test.each([
+    'An exhibition for the anime opens on May 3, 2027.',
+    'A pop-up shop for the series opens on April 10, 2027.',
+    'The official website for the anime will launch on April 1, 2027.',
+    'The official website of the anime opens on April 1, 2027.',
+    'Auditions for the anime start on April 5, 2027.',
+    'The opening theme song debuts on April 6, 2027.',
+    "The anime's theme song will stream on April 6, 2027.",
+    'The anime game launches and starts service on May 9, 2027.',
+    "The anime's debut has been delayed from April 2027.",
+    'The new single for the anime will premiere on June 2, 2027.',
+    'A collaboration cafe with the series begins on June 2, 2027.',
+    'A stage play of the anime opens on June 4, 2027.',
+    'The studio will open a new office in April 2027.',
+    'Its opening night screening is set for April 2027.',
+    'The smartphone title based on the anime debuts in summer 2027.',
+    'The voice actors of the anime start a radio show on April 2, 2027.',
+    'The anime cast will appear as the convention opens on July 2, 2027.',
+    'The series is popular, and a museum opens on July 3, 2027.',
+    'A livestream about the anime will air on March 3, 2027.',
+    'The anime merchandise line debuts on March 4, 2027.',
+  ])('no start date: %s', (sentence) => {
+    const found = dated('Foo Anime Reveals Trailer', `<p>${sentence}</p>`)
+    expect(found.filter((f) => starts.test(f))).toEqual([])
+  })
+
+  test.each<[string, string]>([
+    ['The anime will premiere on April 10, 2027.', 'premiere|2027-04-10|Foo'],
+    [
+      'The official website announced on Friday that the anime will debut in April 2027.',
+      'premiere|2027-04|Foo',
+    ],
+    ['Foo will premiere on Tokyo MX on January 7.', 'premiere|--01-07|Foo'],
+    [
+      'Crunchyroll will stream the series from April 2027.',
+      'stream|2027-04|Foo',
+    ],
+    [
+      'The film opens in Japanese theaters on April 16, 2027.',
+      'film|2027-04-16|Foo',
+    ],
+    [
+      'On April 10, 2027, the series will start airing.',
+      'premiere|2027-04-10|Foo',
+    ],
+    [
+      'The premiere of the anime is set for April 2027.',
+      'premiere|2027-04|Foo',
+    ],
+    [
+      "The television anime of Jane Roe's Foo manga will receive a second season in 2027.",
+      'premiere|2027|Foo season 2',
+    ],
+  ])('%s', (sentence, fact) => {
+    const title = fact.endsWith('season 2')
+      ? 'Foo Anime Gets 2nd Season'
+      : 'Foo Anime Reveals Trailer'
+    expect(dated(title, `<p>${sentence}</p>`)).toEqual([fact])
+  })
+})
+
+describe('news: second batch', () => {
+  test('an installment, project, part or cour is no season', () => {
+    for (const title of [
+      "'Foo Series' Announces Second Installment for 2027",
+      'Foo Series Gets 2nd TV Anime in 2027',
+    ]) {
+      const facts = read(title)
+      expect(facts.events).toEqual(['new-anime', 'premiere'])
+      expect(facts.eventSeason).toBeUndefined()
+    }
+    expect(read('Foo Anime Reveals Part 2 Trailer').eventSeason).toBeUndefined()
+  })
+
+  test('a new title written before its season', () => {
+    const facts = read(
+      'Foo Bar Season 4 Teaser Trailer and Title Revealed',
+      '<p>Foo Bar F (Season 4) revealed a teaser trailer.</p>'
+    )
+    expect(facts.eventName).toBe('Foo Bar F')
+  })
+
+  test('a numbered video and a closing magazine are events', () => {
+    expect(read("Foo's Bar Anime Posts 3rd Video").events).toEqual(['trailer'])
+    expect(read('Foo Kids! Magazine Ceases Publication')).toMatchObject({
+      events: ['ending'],
+      eventWork: 'Foo Kids!',
+    })
+  })
+
+  test('the song and the artist, from headline or body', () => {
+    expect(
+      read("Foo Anime's New Video Unveils Mono no Bar's Ending Song").songs
+    ).toEqual(['Mono no Bar||ending'])
+    expect(
+      read(
+        'Foo Anime Video Previews Theme Songs',
+        '<p>Sou performs "Dear You" opening song, SILENT SIREN perform "Aim" ending song.</p>'
+      ).songs
+    ).toEqual(['Sou|Dear You|opening', 'SILENT SIREN|Aim|ending'])
+  })
+
+  test('says when the source names no song and no artist', () => {
+    const facts = read('Foo Anime Video Previews Theme Song')
+    expect(facts.unnamedSongs).toBe(true)
+    expect(
+      read('Foo Anime Video Previews Theme Song', '<p>Sung by Ai.</p>')
+        .unnamedSongs
+    ).toBeUndefined()
+  })
+
+  test('other names of the work join one story', () => {
+    const story = (sourceId: string, title: string, html: string) => {
+      const facts = read(title, html)
+      const work = String(facts.eventWork)
+      const aliases = (facts.eventAliases ?? []) as string[]
+      return {
+        sourceId,
+        title,
+        type: 'other' as NewsStoryType,
+        entities: [] as string[],
+        events: facts.events as NewsEvent[],
+        season: facts.eventSeason as string | undefined,
+        works: [work, ...aliases].map((w) => worksOf(w, new Map())[0]!),
+      }
+    }
+    const mal = story(
+      'mal',
+      "'Gattai-shin Series' Announces Second Installment for 2027",
+      '<p>The second installment of Gattai-shin Series ( The God of Combined Series ) is set.</p>'
+    )
+    const ann = story(
+      'ann',
+      "Good Smile Company's The God of Combined Series Gets 2nd TV Anime in 2027",
+      ''
+    )
+    expect(sameStory(mal, ann)).toBeGreaterThan(0)
+    const corner = story(
+      'corner',
+      'Cosmic Princess Kaguya Spin-Off Manga Gets Anime Adaptation',
+      '<p>Cosmic Princess Kaguya spin-off manga Cho Kaguya Meshi is getting an anime.</p>'
+    )
+    const other = story(
+      'mal',
+      "Spin-off Manga 'Chou Kaguya Meshi!' Gets Anime Adaptation",
+      '<p>The staff of Kaguya-hime! ( Cosmic Princess Kaguya! ) return.</p>'
+    )
+    expect(sameStory(corner, other)).toBeGreaterThan(0)
+    const film = story('ann', 'Cosmic Princess Kaguya! Spinoff Gets Anime', '')
+    expect(sameStory(film, other)).toBeGreaterThan(0)
+  })
+})
+
+describe('news: the main link has the medium of the event', () => {
+  const tx = {
+    execute: async () => ({
+      rows: [{ is_adult: false, title: 'Bar no Foo', title_english: 'Foo' }],
+    }),
+  } as unknown as Tx
+  const main = async (title: string, refs: MalRef[]) => {
+    const item = { title, refs } as NewsItem
+    const { links } = await linksFor(tx, item, new Map())
+    return links.find((l) => l.isMain)?.type
+  }
+  const manga: MalRef = { type: 'manga', id: 1 }
+  const anime: MalRef = { type: 'anime', id: 2 }
+
+  test('a new anime of a webtoon links the anime first', async () => {
+    const title = "Webtoon 'Foo' Gets TV Anime in Spring 2027"
+    expect(await main(title, [manga, anime])).toBe('anime')
+    expect(await main(title, [manga])).toBeUndefined()
+  })
+
+  test('manga news keeps the manga', async () => {
+    expect(await main("Manga 'Foo' Ends in Next Chapter", [manga])).toBe(
+      'manga'
+    )
   })
 })
