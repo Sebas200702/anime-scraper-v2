@@ -1,0 +1,50 @@
+# Entity media: images for artists, characters, staff, voice actors and studios
+
+Objective: give the entities with no image or a single one more correct images. Scraper branch `feat/entity-media`, based on `fix/foreign-artwork` (worktree `anime-scraper-v2-entity-media`). App changes (artist images) go on their own app branch. Delivery: `ask-on-risk`. Tests: `bun test`; gate `bun run build`.
+Data writes target the LOCAL database only. Production is a manual step of the maintainer.
+
+## Specs
+
+- **S1 — Purpose.** User: "Vamos a crear y obtener media de las entidades que tiene muy poco o ninguna me refiero a artistas , personajes , staff , voice actors y demas estos solo tienen una sola imagen o niguna podriamos nutrirlos mejor".
+- **S2 — The image must be of that entity.** Match by external id, or by name only inside the same work (cast, credits, songs) with a unique match. Never a global search by name alone. Doubtful matches are reported, not stored. (Rule carried over from `odd/tasks/image-coverage.md` S2, and from the foreign artwork incident.)
+- **S3 — Additive.** Never overwrite, delete or demote a stored image. Write through `saveMedia` and its placeholder detector, with `source` and `priority`. Every run has `--dry` and `--limit`, a cache and a rate limit, and can be resumed.
+- **S4 — No duplicates.** The same picture from two providers or in two sizes does not count as a second image.
+- **S5 — Artists have no image table.** `artist` only reaches images through `artist.mal_id` -> `staff_media`. It needs its own table in the app (DDL plus readers), then the schema mirror here.
+- **S6 — Source terms.** Read a provider's terms before bulk use. No new mass collection from AniList (`entity-enrichment` S5).
+- **S7 — Order.** Artists first. User: "los artistas tambien amplialos, ahi dice solo staff, no es conveniente, hay que ampliarlo ya que es el hueco principal". They need images of their own from several sources; the linked staff image is only the fallback. Then main characters, voice actors and studios with many anime.
+
+Assumption: "crear" means building the records and collecting existing images, not generating pictures of people or characters with AI.
+
+## Tasks
+
+- **T1** [S2, S4, S6, S7] Measure each candidate source on samples: coverage, extra images, match correctness, terms — delegated, read-only — in progress
+- **T2** [S5] App: artist image table, migration, readers, `/media` route — blocked by T1; high risk item 3
+- **T3** [S2-S4] Scraper: source scripts chosen from T1 — blocked by T1
+- **T4** [S3, S7] Local run, visual check of a random sample, coverage before and after — blocked by T2, T3
+- **T5** Production SQL with undo, for the maintainer — blocked by T4
+
+## Baseline (local database, 2026-12-26)
+
+| Entity | Total | No image | One | More |
+|---|---|---|---|---|
+| Main characters | 35,252 | 1,754 | 3,456 | 30,042 |
+| Other characters | 257,893 | 33,984 | 110,429 | 113,480 |
+| Voice actors | 25,136 | 3,311 | 6,394 | 15,431 |
+| Anime crew (not voice) | 12,924 | 5,664 | 2,325 | 4,935 |
+| Other staff (manga and uncredited) | 34,459 | 31,389 | 1,625 | 1,445 |
+| Artists | 15,066 | 13,286 | 118 | 1,662 |
+| Studios and producers | 3,024 | 1,219 | 1,802 | 3 |
+
+537 artists with five or more songs and 287 producers with five or more anime have no image. Counts are distinct URLs, so S4 may lower "More".
+
+## Log
+
+- **L1** (2026-12-26, user): "Vamos a crear y obtener media de las entidades que tiene muy poco o ninguna me refiero a artistas , personajes , staff , voice actors y demas estos solo tienen una sola imagen o niguna podriamos nutrirlos mejor"
+- **L2** (2026-12-26): `image-coverage` already ran AniList, Kitsu and the MAL galleries in full, so the gaps left are mostly entities those sources do not cover. `entity-enrichment` (another session) owns text facts and listed artist images in its S6 and S8; coordinate the artist table with it before T2.
+- **L3** (2026-12-26, user): "comunicate con el otro agente para cordinarse". Agreed with the `entity-enrichment` session: images belong here, including artist images; facts, bio, links and the magazine split belong there. `artist_media` and a shared `artist_external_ids` go in this feature's app migration; whoever merges second regenerates its migration number (0053 and 0054 are taken on unmerged branches). Artist pages will show the matched staff image as the fallback, `artist_media` first. No edits to the app's artist, staff, character or producer schema files while its writer runs.
+- **L4** (2026-12-26): hold image writes for the 1,281 producer ids shared with magazines and for magazine-only ids until the split is done. AnimeThemes: robots.txt blocks agents, terms unread. Reported by the other session, to be checked in T1: Deezer's terms forbid building a separate database; Apple ties artwork to promoting its store. MusicBrainz needs a contact address the user has not chosen.
+- **L5** (2026-12-26, user): "porque anilist no si ya la usabamos y animethemss tambien la seguimos usando en las musicas, usando su api, y sientoq que para imagenes y metadatos se podrian ampliar las fuentes , cordinence entre ustedes dos para ampliar las fuentes y solucionar anime themes y anilist"
+- **L6** (2026-12-26): sources read. AnimeThemes: corrects L4; robots.txt allows `*` and blocks only named AI crawlers; the API is open to third parties at 90 requests/min; commercial or competitive use needs their approval. Back in T1. AniList (`AniList/docs`, terms-of-use.md): "Hoarding or mass collection" is "strictly prohibited", and so is use in competing list or tracker services; limit now 30 requests/min. 19,031 characters without an image have an AniList id, and the full run of 2026-12-11 already met 18,501 placeholders, so a new run would add little. No new AniList work until the user decides.
+- **L7** (2026-12-26, user): "y los artistas tambien amplialos, ahi dice solo staff, no es conveniente, hay que ampliarlo ya que es el hueco principal". S7 rewritten, T1 widened to AnimeThemes, ids from song links, Wikidata by those ids, TMDB singers, TheAudioDB, fanart.tv and others.
+- **L8** (2026-12-26): agreed with `entity-enrichment`: one AnimeThemes run from here, raw JSON kept for its text facts; the full run waits for the user's answer on the "competitive or commercial" clause. It also reports that `character_nickname` holds voice actors' aliases (a person id used as a character id); check images for the same mix-up.
+- **L9** (2026-12-26, user), asked whether to write to AniList and AnimeThemes for permission: "ya les escribi no hay problema". Both sources are open for this feature. How we use them: published limits (AniList 30/min, AnimeThemes 90/min), one address with no proxy pool, our own User-Agent, only entities with a gap. This replaces the hold in L6 and L8.
