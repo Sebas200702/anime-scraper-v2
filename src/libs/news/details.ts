@@ -1,4 +1,5 @@
 /** Event details read from the body: short names, never sentences. */
+import type { Claim } from './claims.js'
 import { isEarlier } from './previous.js'
 
 /** Publishers and companies that do announce. An outlet never announces. */
@@ -38,6 +39,7 @@ export const newTitleIn = (sentences: string[], work: string) => {
     'u'
   )
   for (const sentence of sentences) {
+    if (isEarlier(sentence)) continue
     const suffixed = before.exec(sentence)?.[1]
     if (suffixed) return suffixed
     // "Bar (Bar Side)" is Bar; a date or a place is a clause, not a title.
@@ -46,7 +48,7 @@ export const newTitleIn = (sentences: string[], work: string) => {
       .replace(/\.$/, '')
     if (
       name &&
-      /\bon the\b|\b(january|february|march|april|may|june|july|august|september|october|november|december) \d/i.test(
+      /\bon the\b|\b(issue|magazine|on \w+day)\b|\b(january|february|march|april|may|june|july|august|september|october|november|december) \d/i.test(
         name
       )
     )
@@ -57,10 +59,15 @@ export const newTitleIn = (sentences: string[], work: string) => {
 }
 
 /** "Anime Casts Jane Roe, John Doe": the headline's names. */
-export const castInHeadline = (title: string): string[] => {
+export const castInHeadline = (title: string): Claim[] => {
   const list =
     /\bCasts ((?:\p{Lu}[\p{L}'’.-]* ?){1,4}(?:, (?:\p{Lu}[\p{L}'’.-]* ?){1,4})*)$/u.exec(
       title
     )?.[1]
-  return list ? list.split(', ').map((n) => n.trim()) : []
+  return (list?.split(', ') ?? []).map((name) => ({
+    kind: 'cast',
+    value: name.trim(),
+    from: title,
+    at: 0,
+  }))
 }

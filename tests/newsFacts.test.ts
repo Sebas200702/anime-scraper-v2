@@ -13,11 +13,13 @@ import type {
   NewsItem,
   NewsStoryType,
 } from '../src/types/news.js'
+import { readOf } from './newsFixtures.js'
 
 const day = new Date('2026-12-26T10:00:00Z')
 const read = (title: string, html = '') =>
   extractFacts({ title, html, publishedAt: day, language: 'en' })
-const dated = (title: string, html: string) => read(title, html).dated ?? []
+const dated = (title: string, html: string) =>
+  readOf(read(title, html), 'dated')
 
 describe('news: dates with their meaning', () => {
   test('a volume is never a premiere', () => {
@@ -361,15 +363,6 @@ describe('news: second batch', () => {
         '<p>Sou performs "Dear You" opening song, SILENT SIREN perform "Aim" ending song.</p>'
       ).songs
     ).toEqual(['Sou|Dear You|opening', 'SILENT SIREN|Aim|ending'])
-  })
-
-  test('says when the source names no song and no artist', () => {
-    const facts = read('Foo Anime Video Previews Theme Song')
-    expect(facts.unnamedSongs).toBe(true)
-    expect(
-      read('Foo Anime Video Previews Theme Song', '<p>Sung by Ai.</p>')
-        .unnamedSongs
-    ).toBeUndefined()
   })
 
   test('other names of the work join one story', () => {

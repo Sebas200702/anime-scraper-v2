@@ -544,10 +544,10 @@ antes de promover, unificá esos duplicados en la base local.
 
 Lee feeds, guarda por item el enlace, el titular, la fecha, el tipo de historia
 y hechos sueltos (`news_signal.facts`: el hecho del titular en `events`,
-`eventWork`, `eventSeason`, `eventName`, `announcedBy`, y las fechas en `dated`
+`eventWork`, `eventSeason`, `eventPart`, `eventRelation`, `eventMedium`,
+`eventName`, `announcedBy`, y las fechas en `dated`
 como `rol|valor|sujeto`, solo de frases que dicen qué fechan; sin año queda
-`--04`; también `songs` como `artista|canción|tipo`, `unnamedSongs` y
-`eventAliases`. Una fecha de estreno exige que el verbo sea del anime en la
+`--04`; también `songs` como `artista|canción|tipo` y `eventAliases`. Una fecha de estreno exige que el verbo sea del anime en la
 misma cláusula; una entrega o un proyecto no es una temporada), agrupa los del mismo hecho
 (`news_story`) y enlaza el catálogo (`news_story_entity`). Nunca guarda el texto
 de una fuente y no escribe artículos. Las tablas son de la app (migración
@@ -555,6 +555,14 @@ de una fuente y no escribe artículos. Las tablas son de la app (migración
 despliegue: **primero la migración de la app, después el scraper**. Sin la
 tabla `news_signal` la fuente no siembra ni falla tareas; `NEWS=off` la apaga
 entera.
+
+**Novedad de cada hecho.** `labelled: true` marca los hechos leídos así: bajo su
+clave (`cast`, `staff`, `studio`, `songs`, `streaming`, `dated`, `trailerUrl`)
+queda solo lo que el artículo anuncia; lo ya sabido va a `background` y lo que no
+está claro a `unknown`, como `tipo|valor`. Lo deciden la frase o la línea que
+introduce la lista (`novelty.ts`) y el titular (`label.ts`), nunca un modelo. Al
+releer una noticia vale entera la última página leída: no se mezclan etiquetas.
+`tests/newsClaims.json` es el conjunto etiquetado, con frases inventadas.
 
 Corre en `incremental:hot` (cada feed, cada 2 h); `bun run dev news` hace una
 pasada suelta.

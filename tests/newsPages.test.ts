@@ -6,7 +6,7 @@ import { newsFeed, newsFeeds } from '../src/libs/news/feeds.js'
 import { isPublicAddress } from '../src/libs/news/publicHost.js'
 import { fetchNewsFeed } from '../src/services/news.js'
 import type { ScrapingTask } from '../src/types/index.js'
-import { item, rss } from './newsFixtures.js'
+import { item, readOf, rss } from './newsFixtures.js'
 
 const day = new Date('2026-12-27T10:00:00Z')
 const read = (title: string, html: string, language = 'en') =>
@@ -128,9 +128,9 @@ describe('news: facts of a page', () => {
        <p>Other text.</p>
        <p>©Kuma・「踊る家族」製作委員会</p>`
     )
-    expect(facts.studio).toBe('PartsCraft')
-    expect(facts.staff).toEqual(['Director: Jun Sato'])
-    expect(facts.cast).toEqual(['Theo: Rin Ueda', 'Hayden: Ken Abe'])
+    expect(readOf(facts, 'studio')).toEqual(['PartsCraft'])
+    expect(readOf(facts, 'staff')).toEqual(['Director: Jun Sato'])
+    expect(readOf(facts, 'cast')).toEqual(['Theo: Rin Ueda', 'Hayden: Ken Abe'])
     expect(facts.nativeTitle).toBe('踊る家族')
   })
 
@@ -141,9 +141,10 @@ describe('news: facts of a page', () => {
        <p>The first season cast includes:</p><p>Rin Ueda as Theo</p>
        <p>Netflix streamed the first season worldwide.</p>`
     )
-    expect(facts.studio).toBeUndefined()
+    expect(readOf(facts, 'studio')).toEqual([])
     expect(facts.cast).toBeUndefined()
-    expect(facts.streaming).toBeUndefined()
+    expect(facts.background).toEqual(['cast|Theo: Rin Ueda'])
+    expect(readOf(facts, 'streaming')).toEqual([])
   })
 
   test('streaming service with region', () => {
@@ -151,7 +152,7 @@ describe('news: facts of a page', () => {
       "'Foo' Anime Reveals Trailer",
       '<p>Netflix will stream the anime worldwide.</p>'
     )
-    expect(facts.streaming).toEqual(['Netflix|worldwide'])
+    expect(readOf(facts, 'streaming')).toEqual(['Netflix|worldwide'])
   })
 
   test('theme song with title and artist', () => {
@@ -167,14 +168,16 @@ describe('news: facts of a page', () => {
       "'Foo' Anime Reveals Trailer",
       '<p>The anime will air on January 7, 2027 at 11:30 p.m. JST.</p>'
     )
-    expect(facts.dated).toEqual(['broadcast|2027-01-07|Foo|11:30 p.m. JST'])
+    expect(readOf(facts, 'dated')).toEqual([
+      'broadcast|2027-01-07|Foo|11:30 p.m. JST',
+    ])
   })
 
   test('two different videos are no official video', () => {
     const video = (id: string) =>
       `<iframe src="https://www.youtube.com/embed/${id}"></iframe>`
     const facts = read('Foo Anime', video('aaaaaaaaaaa') + video('bbbbbbbbbbb'))
-    expect(facts.trailerUrl).toBeUndefined()
+    expect(readOf(facts, 'trailerUrl')).toEqual([])
   })
 
   test('a licence by a publisher and studio business are events', () => {
@@ -195,7 +198,7 @@ describe('news: facts of a page', () => {
 /** Forms that read wrong in the replay, with invented names. */
 describe('news: what a page must not say', () => {
   const dated = (html: string, title = "'Foo' Anime Reveals Trailer") =>
-    read(title, html).dated
+    readOf(read(title, html), 'dated')
 
   test('a list of stations does not hide the premiere; one start date', () => {
     expect(
@@ -230,7 +233,7 @@ describe('news: what a page must not say', () => {
         '<p>Pop licensed the manga and will release the first volume on March 9.</p>',
         'Jun Ko Launches New Foo Manga'
       )
-    ).toBeUndefined()
+    ).toEqual([])
   })
 
   test('where an old season streamed is no plan', () => {
@@ -239,7 +242,7 @@ describe('news: what a page must not say', () => {
       `<p>The anime first debuted on the ABEMA streaming service.</p>
        <p>The anime streamed on Crunchyroll.</p>`
     )
-    expect(facts.streaming).toBeUndefined()
+    expect(readOf(facts, 'streaming')).toEqual([])
   })
 
   test('a theme song "by" its artist', () => {
@@ -264,6 +267,6 @@ describe('news: what a page must not say', () => {
       "'Foo' Anime Reveals Trailer",
       '<p>Jun Sato is directing the anime at Aa Infos/Bb Studio.</p>'
     )
-    expect(facts.studio).toBe('Aa Infos/Bb Studio')
+    expect(readOf(facts, 'studio')).toEqual(['Aa Infos/Bb Studio'])
   })
 })

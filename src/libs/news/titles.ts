@@ -52,7 +52,8 @@ const DESIGNATORS: RegExp[] = [
   /\b(second|third|fourth|fifth|sixth) (?:season|installment)\b/,
   /\b(?:season|temporada|part|cour) (\d+)\b/,
   /\b(?:temporada|parte) (final|\d+)\b/,
-  /\s(ii|iii|iv|[2-9])$/,
+  // "Premieres April 3" ends in a day.
+  /(?<!january|february|march|april|may|june|july|august|september|october|november|december)\s(ii|iii|iv|[2-9])$/,
 ]
 
 /** "2nd Season" → "2", "Final Season" → "final", nada → null. */

@@ -32,7 +32,7 @@ const OF = new RegExp(
 const OWN = new RegExp(`^(?:${PART} )*${REF}'s (?:premiere|debut|broadcast)\\b`)
 /** "Netflix will stream the series". */
 const PLATFORM = new RegExp(
-  '^(?:netflix|crunchyroll|hidive|hulu|disney|prime video|abema) (?:will )?' +
+  '^(?:it|netflix|crunchyroll|hidive|hulu|disney|prime video|abema) (?:will )?' +
     `(?:also )?(?:begin |start )?(?:to )?stream(?:s|ing)? (?:${PART} )*${REF}\\b`
 )
 /** "the anime will receive a second season in". */
@@ -50,6 +50,9 @@ const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 /** "X announced that …": who said it is not the subject. */
 const SAID =
   /^.*?\b(?:announced|revealed|confirmed|reported|said|says)\b[^,]{0,30}?\bthat /i
+/** "…, its official website announced Friday". */
+const SAID_AFTER =
+  /, (?:its|the|an?) [^,]{0,60}\b(?:announced|revealed|confirmed|said)\b[^,]*$/i
 const DATE_LEAD = /^(?:(?:on|in|starting|from|beginning) )?DATE,? /i
 
 const prepared = (sentence: string, mention: Mention, work: string) => {
@@ -65,6 +68,7 @@ const prepared = (sentence: string, mention: Mention, work: string) => {
       .find((part) => part.includes('DATE')) ?? ''
   return clause
     .replace(SAID, '')
+    .replace(SAID_AFTER, '')
     .trim()
     .replace(DATE_LEAD, '')
     .replace(/’/g, "'")

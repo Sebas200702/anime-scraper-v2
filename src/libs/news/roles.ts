@@ -48,11 +48,19 @@ const nearest = (sentence: string, mention: Mention) => {
   return best?.role
 }
 
+const MOVED =
+  /\b(?:delay\w*|postponed|pushed back|moved|retrasad[oa]|aplazad[oa])\b[^.;]{0,60}\b(?:to|until|a|hasta)(?: (?:early|late|mid))? ?$/i
+
+/** "delayed from April to October": the new start, told by the delay. */
+export const isMovedTo = (sentence: string, { start }: Mention): boolean =>
+  MOVED.test(sentence.slice(Math.max(0, start - 90), start))
+
 export const roleOf = (
   sentence: string,
   mention: Mention
 ): NewsDateRole | undefined => {
   if (NOISE.test(sentence)) return undefined
+  if (isMovedTo(sentence, mention)) return 'premiere'
   const lead = sentence.slice(Math.max(0, mention.start - 40), mention.start)
   // "announced on Sunday, December 23": the date of the announcement.
   const isPlain = !/^(in|for|en) /i.test(sentence.slice(mention.start))

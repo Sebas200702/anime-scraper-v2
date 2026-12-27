@@ -3,9 +3,10 @@
  * about that work and that season.
  */
 import type { NewsEvent } from '../../types/news.js'
+import type { Claim } from './claims.js'
 import { mentionsIn } from './dates.js'
 import { lateNight } from './lateNight.js'
-import { BOOK, roleOf } from './roles.js'
+import { BOOK, isMovedTo, roleOf } from './roles.js'
 import { STARTS, aboutAnime } from './subject.js'
 import { designator, norm } from './titles.js'
 import { quotedIn } from './work.js'
@@ -67,9 +68,11 @@ export const datedFacts = (
   sentences: string[],
   about: About,
   publishedAt: Date | null
-): string[] => {
+): Claim[] => {
   const since = publishedAt?.getTime() ? publishedAt.getTime() - WEEK : null
-  const found = new Map<string, string>()
+  const found: Claim[] = []
+  /** One value per date, with its hour when any sentence gives one. */
+  const values = new Map<string, string>()
   const isBookNews = about.events.some((e) => BOOK_EVENTS.includes(e))
   for (const [index, sentence] of [headline, ...sentences].entries()) {
     if (index > 0 && !aboutWork(sentence, about)) continue
@@ -85,44 +88,23 @@ export const datedFacts = (
         continue
       if (
         STARTS.includes(role) &&
+        !(about.events[0] === 'delay' && isMovedTo(sentence, mention)) &&
         !aboutAnime(sentence, mention, about.work, index === 0)
       )
         continue
       const { date, time: early } = lateNight(sentence, mention, publishedAt)
       const fact = `${role}|${date}|${subjectOf(sentence, about, role)}`
-      const key = `${role}|${date}`
       const time = role === 'release' ? undefined : (early ?? timeIn(sentence))
-      // A later sentence without the hour does not take it away.
-      if (time) found.set(key, `${fact}|${time}`)
-      else if (!found.has(key)) found.set(key, fact)
+      const old = values.get(fact)
+      if (!old || (old === fact && time))
+        values.set(fact, time ? `${fact}|${time}` : fact)
+      found.push({
+        kind: 'dated',
+        value: fact,
+        from: sentence,
+        at: mention.start,
+      })
     }
   }
-  return firstStart(coarsest([...found.values()])).slice(0, 8)
+  return found.map((claim) => ({ ...claim, value: values.get(claim.value)! }))
 }
-
-/** Other channels air it later: a series starts once, on its first day. */
-const firstStart = (facts: string[]) => {
-  const dayOf = (fact: string) => {
-    const [role, date = '', subject] = fact.split('|')
-    const isStart = role === 'premiere' || role === 'broadcast'
-    const isDay = /^(\d{4}|-)-\d\d-\d\d$/.test(date)
-    return isStart && isDay ? { date, subject } : undefined
-  }
-  return facts.filter((fact) => {
-    const own = dayOf(fact)
-    return !facts.some((other) => {
-      const its = dayOf(other)
-      return own && its && own.subject === its.subject && its.date < own.date
-    })
-  })
-}
-
-/** "April 2027" is redundant next to a day of that month with the same role. */
-const coarsest = (facts: string[]) =>
-  facts.filter((fact) => {
-    const [role, date] = fact.split('|')
-    return !facts.some((other) => {
-      const [r, d] = other.split('|')
-      return r === role && d!.length > date!.length && d!.startsWith(`${date}-`)
-    })
-  })

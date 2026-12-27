@@ -91,10 +91,14 @@ describe.skipIf(!RUN)('news (Postgres)', () => {
   })
 
   test('repetir actualiza sin perder lo que dio la página', async () => {
-    await save('mal', item('b', { enriched: true, facts: { cast: ['a: B'] } }))
-    await save('mal', item('b', { title: 'Nuevo', facts: { cast: [] } }))
+    const page = { labelled: true, cast: ['a: B'] }
+    await save('mal', item('b', { enriched: true, facts: page }))
+    // Sin página, el feed no mezcla sus etiquetas con las que ya había.
+    const feed = { labelled: true, unknown: ['cast|a: B'] }
+    await save('mal', item('b', { title: 'Nuevo', facts: feed }))
     const [, b] = await signals()
-    expect(b).toMatchObject({ title: 'Nuevo', facts: { cast: ['a: B'] } })
+    expect(b).toMatchObject({ title: 'Nuevo' })
+    expect(b!.facts).toEqual(page)
     expect(await signals()).toHaveLength(2)
   })
 

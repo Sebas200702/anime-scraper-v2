@@ -55,8 +55,11 @@ describe('news: hechos', () => {
       eventWork: 'Foo',
       eventSeason: '2',
       cast: ['Alice: Jane Roe'],
-      staff: ['Director: John Doe'],
-      trailerUrl: 'https://www.youtube.com/watch?v=abcdefghijk',
+      labelled: true,
+      unknown: [
+        'staff|Director: John Doe',
+        'trailerUrl|https://www.youtube.com/watch?v=abcdefghijk',
+      ],
       officialSite: 'https://show.test/',
     })
   })

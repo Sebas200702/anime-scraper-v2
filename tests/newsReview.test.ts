@@ -11,7 +11,7 @@ import { textLines } from '../src/libs/news/text.js'
 import { buildIndex } from '../src/libs/news/titles.js'
 import { fetchNewsFeed } from '../src/services/news.js'
 import type { ScrapingTask } from '../src/types/index.js'
-import { item, row, rss } from './newsFixtures.js'
+import { item, readOf, row, rss } from './newsFixtures.js'
 
 const ann = newsFeed('ann')!
 const day = new Date('2026-12-26T10:00:00Z')
@@ -184,8 +184,8 @@ describe('news: entradas hostiles', () => {
       publishedAt: day,
       language: 'en',
     })
-    expect(facts.cast).toEqual(['Alice: Jane Roe'])
-    expect(facts.staff).toEqual(['Director: John Doe'])
+    expect(readOf(facts, 'cast')).toEqual(['Alice: Jane Roe'])
+    expect(readOf(facts, 'staff')).toEqual(['Director: John Doe'])
   })
 })
 

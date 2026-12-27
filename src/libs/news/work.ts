@@ -4,6 +4,17 @@ import { businessOf, licenseOf } from './publishers.js'
 const QUOTED = /(?:^|\s)['‘"“](.{2,120}?)['’"”](?=\s|$|[,.:;!?])/g
 const SEASON_ONLY = /^(the )?(final|\d+(st|nd|rd|th)|second|third) season$/i
 
+/** 'Ending Song "Tidemark"' quotes a song, not the work. */
+const SONG_BEFORE =
+  /\b(?:songs?|themes?|opening|ending|single|tema|canción)(?: (?:song|theme))?,? $/i
+
+const workQuoted = (title: string) =>
+  [...title.matchAll(QUOTED)].find(
+    (m) =>
+      !SEASON_ONLY.test(m[1]!) &&
+      !SONG_BEFORE.test(title.slice(0, m.index + m[0].indexOf(m[1]!) - 1))
+  )?.[1]
+
 export const quotedIn = (text: string): string[] =>
   [...text.matchAll(QUOTED)]
     .map((m) => m[1]!)
@@ -12,9 +23,10 @@ export const quotedIn = (text: string): string[] =>
 /** "X Gets …", "X Season 2 …", "X Anime's …": `X` ends where this starts. */
 const AFTER_WORK = new RegExp(
   "\\s(?:(?:(?:tv|web) )?anime(?:'s)?|manga|light novel|webtoon|" +
-    "film(?:'s)?|spin-?off|season \\d+|\\d+(?:st|nd|rd|th) season|" +
+    "(?:film|movie)(?:'s)?|spin-?off|season \\d+|\\d+(?:st|nd|rd|th) season|" +
     '(?:final|second|third|fourth) season|temporada \\d+|gets?|reveals?|' +
-    'teaser|trailer|' +
+    'teaser|trailer|adds?|sets?|opens|premieres|debuts|heads to|tendrá|' +
+    'delayed|postponed|pushed back|(?:opening|ending) (?:theme|song)|' +
     'magazine|ceases|unveils?|announces?|casts|streams|ends|concludes|wraps|delays|' +
     'confirms?|confirma|anuncia|estrena|shares|releases|posts|' +
     'to (?:stream|end|expand))(?![\\w-])',
@@ -26,7 +38,7 @@ const LAUNCH = [
   /\b(?:launch(?:es)?|begins?|starts?)(?: new| a new)? (.+?)(?: manga| novel)$/i,
 ]
 const STREAMS =
-  /^(?:hidive|netflix|crunchyroll|hulu|disney\+?) to stream (.+?)(?: anime)?$/i
+  /^(?:hidive|netflix|crunchyroll|hulu|disney\+?) to stream (.+?)(?: anime)?(?: (?:worldwide|globally|outside .+|in .+))?$/i
 const PERSON = [
   /\b(?:creator|director|actor|actress|author|composer|artist|seiyuu) (.+?) (?:dies|passes|passed)\b/i,
   /^(.+?) (?:dies|passes away|passed away)\b/i,
@@ -41,7 +53,7 @@ const clean = (name: string | undefined): string | undefined => {
 }
 
 export const workOf = (title: string): string | undefined => {
-  const quoted = quotedIn(title)[0]
+  const quoted = workQuoted(title)
   if (quoted) return clean(quoted)
   const own = licenseOf(title)?.work ?? businessOf(title)
   if (own) return clean(own)

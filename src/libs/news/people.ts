@@ -1,5 +1,5 @@
-/** Studio and director: names only, from sentences about this production. */
-import { isEarlier } from './previous.js'
+/** Studio and director: names only, from sentences about a production. */
+import type { Claim } from './claims.js'
 
 const WORD = "\\p{Lu}[\\p{L}\\d&.'’-]*"
 const PERSON = `\\p{Lu}[\\p{L}'’.-]*(?: \\p{Lu}[\\p{L}'’.-]*){1,3}`
@@ -16,11 +16,7 @@ const STUDIO = [
     'u'
   ),
   new RegExp(
-    `^(?:[Ss]tudio )?(${NAME}) is (?:animating|producing) the (?:new )?${SHOW}`,
-    'u'
-  ),
-  new RegExp(
-    `^(?:Animation(?: [Pp]roduction| [Ss]tudio)?|Studio|Estudio): (${NAME})$`,
+    `^(?:[Ss]tudio )?(${NAME}) (?:is (?:animating|producing)|animates|produces|will (?:animate|produce)) the (?:new )?${SHOW}`,
     'u'
   ),
   new RegExp(`en el estudio (${NAME})`, 'u'),
@@ -31,17 +27,20 @@ const clean = (name: string | undefined) => {
   return out && out.length <= 40 ? out : undefined
 }
 
-export const productionIn = (lines: string[]) => {
-  let studio: string | undefined
-  let director: string | undefined
-  for (const line of lines) {
-    if (isEarlier(line)) continue
+export const productionIn = (sentences: string[]): Claim[] =>
+  sentences.flatMap((from) => {
     // "(Previous Works) is directing": the credits in brackets are not names.
-    const plain = line.replace(/ \([^()]{0,200}\)/g, '')
+    const plain = from.replace(/ \([^()]{0,200}\)/g, '')
     const directed = DIRECTING.exec(plain)
-    director ??= clean(directed?.[1])
-    studio ??= clean(directed?.[2])
-    for (const form of STUDIO) studio ??= clean(form.exec(plain)?.[1])
-  }
-  return { studio, director }
-}
+    const director = clean(directed?.[1])
+    const studio =
+      clean(directed?.[2]) ??
+      STUDIO.map((form) => clean(form.exec(plain)?.[1])).find(Boolean)
+    const at = Math.max(0, from.indexOf(studio ?? director ?? ''))
+    return [
+      ...(director
+        ? [{ kind: 'staff' as const, value: `Director: ${director}`, from, at }]
+        : []),
+      ...(studio ? [{ kind: 'studio' as const, value: studio, from, at }] : []),
+    ]
+  })

@@ -6,7 +6,7 @@ export const cleanText = (value: string): string =>
 
 export const textLines = (html: string): string[] => {
   const broken = boundedHtml(html).replace(
-    /<(br|\/p|\/li|\/h\d|\/div|\/tr)\b[^<>]*>/gi,
+    /<(br|\/?(?:p|li|h\d|div|tr|td|dt|dd|ul|ol|figure|figcaption|blockquote))\b[^<>]*>/gi,
     '$&\n'
   )
   return loadHtml(broken)

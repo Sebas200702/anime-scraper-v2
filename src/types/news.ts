@@ -33,6 +33,12 @@ export type NewsDateRole =
   | 'release'
   | 'announcement'
 
+/**
+ * Is a fact the news, known before, or not clear? Only news stays under its own
+ * key; the others go to `background` and `unknown` as `kind|value`.
+ */
+export type NewsNovelty = 'new' | 'background' | 'unknown'
+
 /** Contrato de `news_signal.facts` (`newsFactsSchema` en la app). */
 export type NewsFacts = Record<
   string,

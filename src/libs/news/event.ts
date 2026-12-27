@@ -8,7 +8,7 @@ import { designator } from './titles.js'
 import { workOf } from './work.js'
 
 const EDITORIAL =
-  /\b(review|reseña|rankings?|recap|where to|what chapter|how to|explained|top \d+|best|to watch|\d+ more|anticipated|vote|says|explains|defends|defienden|celebrates?|finale|highlights|poll)\b/i
+  /\b(review|reseña|rankings?|recap|where to|what chapter|how to|explained|top \d+|best|to watch|\d+ more(?! (?:\w+ )?(?:cast|voice|actors|members|staff))|anticipated|vote|says|explains|defends|defienden|celebrates?|finale|highlights|poll)\b/i
 
 /** An installment, a project, a part or a cour is no season. */
 const PARTS = /\b(installment|tv anime|project|part|cour)\b/i
@@ -38,7 +38,7 @@ const RULES: [NewsEvent, RegExp][] = [
   ],
   [
     'new-manga',
-    /\b(launch(es)?|begins?|starts?)\b.{0,60}\b(manga|novel)\b|\bgets?\b.{0,20}\b(manga|spin-?off)\b/i,
+    /\b(launch(es)?|begins?|starts?)\b.{0,60}\b(manga|novel)\b|\b(gets?|tendrá)\b.{0,20}\b(manga|spin-?off)\b/i,
   ],
   [
     'ending',
@@ -50,7 +50,7 @@ const RULES: [NewsEvent, RegExp][] = [
   ],
   [
     'premiere',
-    /\b(premieres?|debuts?|estrena|estreno)\b|\b(winter|spring|summer|fall) 20\d\d\b|\b(for|in) 20\d\d\b/i,
+    /\b(premieres?|debuts?|estrena|estreno)\b|\b(film|movie|película)\b.{0,5}\b(opens|sets|se estrena)\b|\b(winter|spring|summer|fall) 20\d\d\b|\b(for|in) 20\d\d\b/i,
   ],
   ['stream', /\bto stream\b|\bstreams? (on|from)\b/i],
   [
@@ -86,7 +86,8 @@ export const eventsOf = (title: string): HeadlineEvent => {
   )
   if (!work || EDITORIAL.test(rest)) return { events: [] }
   let events = RULES.filter(([, rule]) => rule.test(rest)).map(([e]) => e)
-  if (events[0] === 'new-season')
+  // "Gets Anime Film" is one thing.
+  if (events[0] === 'new-season' || /\banime (film|movie)\b/i.test(rest))
     events = events.filter((e) => e !== 'new-anime')
   // "Part 2" or a second installment names no season by itself.
   const season = PARTS.test(rest)

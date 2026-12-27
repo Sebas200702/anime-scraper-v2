@@ -1,0 +1,1279 @@
+[
+  {
+    "part": "work",
+    "id": "t24-volume-date",
+    "why": "a volume date is no premiere",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "'Glass Harbor' Season 2 Announced for 2027",
+        "html": "<p>The second season of Glass Harbor will premiere in 2027, its official site announced on Friday.</p>\n<p>The ninth volume of the manga goes on sale on January 5, 2027.</p>"
+      }
+    ],
+    "expect": {
+      "season": "2",
+      "new": [
+        "dated|premiere|2027"
+      ],
+      "background": [],
+      "publish": false,
+      "never": [
+        "january 5"
+      ],
+      "event": "new-season"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t24-book-shipment",
+    "why": "a shipment date is no trailer date",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Paper Falcon Anime Reveals 2nd Trailer",
+        "html": "<p><iframe src=\"https://www.youtube.com/embed/aaaaaaaaaaa\"></iframe></p>\n<p>The staff streamed the second trailer for the anime.</p>\n<p>The publisher shipped the fourth volume on April 28.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [
+        "april 28"
+      ],
+      "event": "trailer"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t24-new-title",
+    "why": "the new title is the news",
+    "signals": [
+      {
+        "source": "MyAnimeList",
+        "title": "Copper Moon Season 3 Reveals Title",
+        "html": "<p>The third season will be titled Copper Moon Eclipse, the staff announced on Thursday.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Copper Moon 3rd Season Title Revealed",
+        "html": "<p>The new title is Copper Moon Eclipse.</p>"
+      }
+    ],
+    "expect": {
+      "season": "3",
+      "new": [],
+      "background": [],
+      "publish": true,
+      "never": [],
+      "event": "new-title"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t24-announcer",
+    "why": "the book publisher did not announce the anime",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "'Tin Garden' Gets TV Anime",
+        "html": "<p>A television anime of Tin Garden was announced on Saturday.</p>\n<p>Kadokawa publishes the novels in Japan.</p>\n<p>In 2024, Kadokawa announced a stage play of the story.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [
+        "announced by[: ]+kadokawa"
+      ],
+      "event": "new-anime"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t25-catalog-year",
+    "why": "a catalog year is not the premiere year",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Quiet Anvil Anime Gets 2nd Season",
+        "html": "<p>The anime Quiet Anvil will receive a second season.</p>"
+      }
+    ],
+    "expect": {
+      "season": "2",
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [
+        "premiere.*2027",
+        "2027.*premiere"
+      ],
+      "event": "new-season"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t27-opening-for-ending",
+    "why": "the page recalls the opening, the news is the ending by \"the band X\"",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Lamp Keeper's Oath Anime Unveils Ending Song",
+        "html": "<p>The official site for the anime of Lamp Keeper's Oath revealed on Friday that the ending song is \"Drift\" by the band Salt Lanterns.</p>\n<p>Mio Arai performs the opening song \"First Light\".</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [
+        "songs|Salt Lanterns|Drift|ending"
+      ],
+      "background": [],
+      "publish": false,
+      "never": [
+        "news.*first light",
+        "^opening song.*first light"
+      ],
+      "event": "music"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t27-ending-missed",
+    "why": "only the older opening can be read",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Moss Cathedral Anime Reveals Ending Song",
+        "html": "<p>The ending was performed at an event on Saturday.</p>\n<p>Mio Arai performs the opening song \"Green Bell\".</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [
+        "green bell"
+      ],
+      "event": "music"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t27-one-actress",
+    "why": "one actress of a first series",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Velvet Orchard Anime Adds Hina Mori to Cast",
+        "html": "<p>The staff for the anime of Velvet Orchard announced on Friday that Hina Mori will voice Colette.</p>\n<p>The anime will premiere in April.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [
+        "cast|Colette: Hina Mori"
+      ],
+      "background": [],
+      "publish": false,
+      "never": [
+        "members",
+        "upcoming season",
+        "new season"
+      ],
+      "event": "cast"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t27-final-season-old-cast",
+    "why": "the cast and studio of season 2 are not the final season's",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "'Iron Clover' Final Season in Production",
+        "html": "<p>The final season of the anime is in production, the staff announced on Sunday.</p>\n<p>The second season stars:</p>\n<p>Yuto Hara as Bram</p>\n<p>Emi Sakai as Nell</p>\n<p>Studio Pelican animated the second season.</p>"
+      }
+    ],
+    "expect": {
+      "season": "final",
+      "new": [],
+      "background": [
+        "cast|Bram: Yuto Hara",
+        "cast|Nell: Emi Sakai"
+      ],
+      "publish": false,
+      "never": [
+        "^cast.*hara",
+        "new cast"
+      ],
+      "event": "new-season"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t27-old-cast-headline",
+    "why": "the headline tells of cast, the list is season 2",
+    "signals": [
+      {
+        "source": "Anime Corner",
+        "title": "Iron Clover Final Season Reveals Cast",
+        "html": "<p>The cast for season 2 includes:</p>\n<p>Yuto Hara as Bram</p>\n<p>Emi Sakai as Nell</p>"
+      }
+    ],
+    "expect": {
+      "season": "final",
+      "new": [],
+      "background": [
+        "cast|Bram: Yuto Hara",
+        "cast|Nell: Emi Sakai"
+      ],
+      "publish": false,
+      "never": [
+        "new cast"
+      ],
+      "event": "cast"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t27-after-caption",
+    "why": "the new actor stands after a caption",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Dungeon Bakery Anime Adds 3 Cast Members",
+        "html": "<p>The newly announced cast members are:</p>\n<p>Rin Ota as Pim</p>\n<p>Ken Doi as Sir Oat</p>\n<p>Sir Oat visual</p>\n<p>Aki Noda as Brioche</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [
+        "cast|Pim: Rin Ota",
+        "cast|Sir Oat: Ken Doi",
+        "cast|Brioche: Aki Noda"
+      ],
+      "background": [],
+      "publish": false,
+      "never": [],
+      "event": "cast"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t27-visual-old-date",
+    "why": "a visual; the premiere is only recalled",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Hidden Saint Anime Unveils Key Visual",
+        "html": "<p>The staff revealed a new visual for the anime, which will premiere in April 2027.</p>\n<p>The story follows a healer.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [
+        "premiere date",
+        "april"
+      ],
+      "event": null
+    }
+  },
+  {
+    "part": "work",
+    "id": "t27-connected",
+    "why": "a new manga with its own name",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Jun Kato Launches New Manga 'Salt Ferry'",
+        "html": "<p>Jun Kato will launch the manga Salt Ferry on January 20, 2027.</p>\n<p>Kato ended Night Ferry in 2024.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [
+        "connected",
+        "spin-off",
+        "night ferry"
+      ],
+      "event": "new-manga"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t27-real-spinoff",
+    "why": "a real spin-off keeps its relation",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Crow Academy Gets Spin-Off Manga",
+        "html": "<p>The spin-off manga of Crow Academy will launch in February 2027.</p>"
+      },
+      {
+        "source": "MyAnimeList",
+        "title": "'Crow Academy' Gets Spinoff Manga",
+        "html": "<p>A spin-off manga was announced on Friday.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": true,
+      "never": [
+        "connected"
+      ],
+      "event": "new-manga"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t27-catalog-end",
+    "why": "the catalog end date and title are not news",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Silver Blade Anime Reveals Final Arc Trailer",
+        "html": "<p><iframe src=\"https://www.youtube.com/embed/bbbbbbbbbbb\"></iframe></p>\n<p>The staff streamed a trailer for the anime of Silver Blade on Friday.</p>\n<p>The last episode will air on March 20, 2027.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [
+        "march 27",
+        "gin no yaiba"
+      ],
+      "event": "trailer"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t27-old-trailer",
+    "why": "an old embedded trailer is no news",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Blue Kiln Anime Casts Sora Abe",
+        "html": "<p><iframe src=\"https://www.youtube.com/embed/ccccccccccc\"></iframe></p>\n<p>Sora Abe joins the cast as Tamsin.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [
+        "cast|Tamsin: Sora Abe"
+      ],
+      "background": [],
+      "publish": false,
+      "never": [
+        "trailer"
+      ],
+      "event": "cast"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t-returning-staff",
+    "why": "returning staff is known",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "'Amber Tide' Gets 2nd Season",
+        "html": "<p>The second season of Amber Tide was announced on Friday.</p>\n<p>Returning staff:</p>\n<p>Director: Taro Oki</p>\n<p>Series Composition: Mai Endo</p>"
+      },
+      {
+        "source": "MyAnimeList",
+        "title": "Amber Tide Season 2 Announced",
+        "html": "<p>The anime gets a second season.</p>"
+      }
+    ],
+    "expect": {
+      "season": "2",
+      "new": [],
+      "background": [
+        "staff|Director: Taro Oki",
+        "staff|Series Composition: Mai Endo"
+      ],
+      "publish": true,
+      "never": [
+        "new staff"
+      ],
+      "event": "new-season"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t-prev-announced-cast",
+    "why": "the previous cast is listed after the new one",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Fern Station Anime Adds 2 Cast Members",
+        "html": "<p>The new cast members are:</p>\n<p>Saki Imai as Dot</p>\n<p>Leo Fuji as Marsh</p>\n<p>The previously announced cast members are:</p>\n<p>Nao Seki as Fern</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [
+        "cast|Dot: Saki Imai",
+        "cast|Marsh: Leo Fuji"
+      ],
+      "background": [
+        "cast|Fern: Nao Seki"
+      ],
+      "publish": false,
+      "never": [],
+      "event": "cast"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t-dates-differ",
+    "why": "two outlets, two days",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Marble Fox Anime Premieres April 3",
+        "html": "<p>The anime will premiere on April 3, 2027.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Marble Fox Anime Premieres April 10",
+        "html": "<p>The anime will premiere on April 10, 2027.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [
+        "april (3|10)"
+      ],
+      "event": "premiere"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t-seasons-differ",
+    "why": "the outlets give two seasons",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Oak Signal Gets 2nd Season",
+        "html": "<p>A second season was announced.</p>"
+      },
+      {
+        "source": "MyAnimeList",
+        "title": "Oak Signal Season 3 Announced",
+        "html": "<p>The third season was announced.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [
+        "season [23]"
+      ],
+      "event": "new-season"
+    }
+  },
+  {
+    "part": "work",
+    "id": "t-review",
+    "why": "no datable event",
+    "signals": [
+      {
+        "source": "Anime Corner",
+        "title": "Oak Signal Season 2 Review: Best Finale of the Year",
+        "html": "<p>The finale is great.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [],
+      "event": null
+    }
+  },
+  {
+    "part": "work",
+    "id": "t-death",
+    "why": "a death waits for a person",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Composer Ryo Handa Dies at 71",
+        "html": "<p>The family announced the news.</p>"
+      },
+      {
+        "source": "MyAnimeList",
+        "title": "Composer Ryo Handa Passes Away",
+        "html": "<p>He was 71.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [],
+      "event": "death"
+    }
+  },
+  {
+    "part": "work",
+    "id": "c-season-two-outlets",
+    "why": "plain agreement",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "'Winter Loom' Gets 3rd Season",
+        "html": "<p>The staff announced on Friday that the anime will get a third season.</p>"
+      },
+      {
+        "source": "MyAnimeList",
+        "title": "'Winter Loom' Season 3 Announced",
+        "html": "<p>A third season was announced on Friday.</p>"
+      }
+    ],
+    "expect": {
+      "season": "3",
+      "new": [],
+      "background": [],
+      "publish": true,
+      "never": [],
+      "event": "new-season"
+    }
+  },
+  {
+    "part": "work",
+    "id": "c-premiere-two-outlets",
+    "why": "the same day from two",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Kite Republic Anime Reveals April 4 Premiere",
+        "html": "<p>The official site revealed that the anime will premiere on April 4, 2027.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Kite Republic Anime Premieres on April 4, 2027",
+        "html": "<p>The anime will premiere on April 4, 2027.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [
+        "dated|premiere|2027-04-04"
+      ],
+      "background": [],
+      "publish": true,
+      "never": [],
+      "event": "premiere"
+    }
+  },
+  {
+    "part": "work",
+    "id": "c-music-two-outlets",
+    "why": "the same ending from two",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Ash Meridian Anime Reveals Ending Song",
+        "html": "<p>The staff revealed that the ending song is \"Tidemark\" by the singer Yui Sena.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Ash Meridian Reveals Ending Song \"Tidemark\" by Yui Sena",
+        "html": "<p>Yui Sena performs the ending song \"Tidemark\".</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [
+        "songs|Yui Sena|Tidemark|ending"
+      ],
+      "background": [],
+      "publish": true,
+      "never": [],
+      "event": "music"
+    }
+  },
+  {
+    "part": "work",
+    "id": "c-cast-catalog",
+    "why": "our catalog holds the new role of an upcoming entry",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Pine Cipher Anime Adds Rei Kudo to Cast",
+        "html": "<p>The staff announced that Rei Kudo will voice Alder.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [
+        "cast|Alder: Rei Kudo"
+      ],
+      "background": [],
+      "publish": true,
+      "never": [],
+      "event": "cast"
+    }
+  },
+  {
+    "part": "work",
+    "id": "c-cast-one-outlet",
+    "why": "right, but nobody confirms it",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Pine Cipher Anime Adds Rei Kudo to Cast",
+        "html": "<p>The staff announced that Rei Kudo will voice Alder.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [
+        "cast|Alder: Rei Kudo"
+      ],
+      "background": [],
+      "publish": false,
+      "never": [],
+      "event": "cast"
+    }
+  },
+  {
+    "part": "work",
+    "id": "c-premiere-catalog",
+    "why": "the catalog holds the day",
+    "signals": [
+      {
+        "source": "MyAnimeList",
+        "title": "Stone Lullaby Anime Premieres on April 7, 2027",
+        "html": "<p>The staff announced that the anime will premiere on April 7, 2027.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [
+        "dated|premiere|2027-04-07"
+      ],
+      "background": [],
+      "publish": true,
+      "never": [],
+      "event": "premiere"
+    }
+  },
+  {
+    "part": "work",
+    "id": "c-trailer-two",
+    "why": "one trailer in two outlets",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Rust Ballet Anime Streams New Trailer",
+        "html": "<p><iframe src=\"https://www.youtube.com/embed/ddddddddddd\"></iframe></p>\n<p>The staff streamed a new trailer for the anime.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Rust Ballet Anime Reveals Trailer",
+        "html": "<p><iframe src=\"https://www.youtube.com/embed/ddddddddddd\"></iframe></p>\n<p>A trailer was revealed.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": true,
+      "never": [],
+      "event": "trailer"
+    }
+  },
+  {
+    "part": "work",
+    "id": "c-film-two",
+    "why": "a film from two",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "'Harbor Nine' Gets Anime Film",
+        "html": "<p>An anime film of Harbor Nine was announced.</p>"
+      },
+      {
+        "source": "MyAnimeList",
+        "title": "'Harbor Nine' Film Announced",
+        "html": "<p>A film was announced on Friday.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": true,
+      "never": [],
+      "event": "film"
+    }
+  },
+  {
+    "part": "work",
+    "id": "c-license",
+    "why": "one outlet reports a licence",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Yen Press Licenses Sugar Compass Manga",
+        "html": "<p>Yen Press announced on Friday that it licensed the manga.</p>"
+      }
+    ],
+    "expect": {
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [],
+      "event": "license"
+    }
+  },
+  {
+    "part": "work",
+    "id": "c-spanish",
+    "why": "a Spanish outlet and an English one agree",
+    "signals": [
+      {
+        "source": "Anmo Sugoi",
+        "title": "Bruma Eterna confirma su temporada 2",
+        "html": "<p>El anime tendrá una segunda temporada, según anunció su web oficial.</p>"
+      },
+      {
+        "source": "MyAnimeList",
+        "title": "'Bruma Eterna' Season 2 Announced",
+        "html": "<p>A second season was announced.</p>"
+      }
+    ],
+    "expect": {
+      "season": "2",
+      "new": [],
+      "background": [],
+      "publish": true,
+      "never": [],
+      "event": "new-season"
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h01-ending-beside-opening",
+    "why": "A neutral mention of the opening song sits next to the ending song news",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Lantern Courier Anime's Ending Theme Performed by Paper Harbor",
+        "html": "<p>The official website for the television anime of <cite>Lantern Courier</cite> revealed on Sunday that the band Paper Harbor will perform the ending theme song \"Slow Postmark\".</p><p>The opening theme song is \"Run the Night Route\" by Mika Sorano.</p><p>The series will premiere on January 9.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Lantern Courier reveals ending song by Paper Harbor",
+        "html": "<p>Paper Harbor is in charge of the ending for <em>Lantern Courier</em>.</p><p>Their track, \"Slow Postmark,\" will close each episode when the show starts on January 9.</p>"
+      }
+    ],
+    "expect": {
+      "event": "music",
+      "season": null,
+      "new": [
+        "songs|Paper Harbor|Slow Postmark|ending"
+      ],
+      "background": [
+        "songs|Mika Sorano|Run the Night Route|opening",
+        "dated|premiere|--01-09"
+      ],
+      "publish": true,
+      "never": [
+        "(new|announc\\w*|reveal\\w*).{0,40}opening",
+        "Mika Sorano.{0,30}ending",
+        "Paper Harbor.{0,30}opening"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h02-one-cast-addition",
+    "why": "Single actress added to a first series; must not become several new cast members of a new season",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Glasswing Pharmacy Anime Casts Hina Morikado",
+        "html": "<p>The staff for the upcoming anime of <cite>Glasswing Pharmacy</cite> announced an additional cast member on Friday.</p><p>Hina Morikado will play Ottilie, the apprentice who keeps the night counter.</p><p>Previously announced cast members include:</p><ul><li>Sota Kirishima as Bastian</li><li>Rei Amano as Professor Lind</li></ul><p>The anime will premiere in April 2027.</p>"
+      }
+    ],
+    "expect": {
+      "event": "cast",
+      "season": null,
+      "new": [
+        "cast|Ottilie: Hina Morikado"
+      ],
+      "background": [
+        "cast|Bastian: Sota Kirishima",
+        "cast|Professor Lind: Rei Amano",
+        "dated|premiere|2027-04"
+      ],
+      "publish": false,
+      "never": [
+        "new cast members",
+        "(upcoming|new|second|next) season",
+        "season 2"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h03-final-season-old-credits",
+    "why": "Final season announced; the page lists season 2 cast and studio which are background",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Ashen Regatta Gets Final Season",
+        "html": "<p>An event on Saturday announced that <cite>Ashen Regatta</cite> will get a final anime season.</p><p>The second season aired in 2025. Studio Kitebridge animated that season, and its cast included:</p><ul><li>Yuma Tachibana as Corin</li><li>Saki Inohara as Vela</li></ul><p>The story follows a rowing crew on a river that floods every spring.</p>"
+      },
+      {
+        "source": "MyAnimeList",
+        "title": "'Ashen Regatta' Announces Final Season",
+        "html": "<p>The <i>Ashen Regatta</i> television anime will return for a final season, organizers revealed during a stage event on Saturday.</p><p>No broadcast window was given.</p>"
+      }
+    ],
+    "expect": {
+      "event": "new-season",
+      "season": "final",
+      "new": [],
+      "background": [
+        "dated|broadcast|2025",
+        "studio|Studio Kitebridge",
+        "cast|Corin: Yuma Tachibana",
+        "cast|Vela: Saki Inohara"
+      ],
+      "publish": true,
+      "never": [
+        "Kitebridge.{0,40}(will|return)",
+        "(will|set to) (animate|return as|voice|reprise)",
+        "premier\\w* in 20\\d\\d",
+        "third season"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h04-caption-mid-cast-list",
+    "why": "A new actor listed after a picture caption in the middle of the cast list",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Orchard of Iron Anime Reveals 3 More Cast Members",
+        "html": "<p>The official X account for the <cite>Orchard of Iron</cite> anime revealed three additional cast members on Monday.</p><ul><li>Kaito Sugimura as Brannoch</li><li>Minori Aizawa as Sela</li></ul><figure><img alt=\"\"><figcaption>Character visual of Sela</figcaption></figure><ul><li>Daigo Hoshino as Old Perrin</li></ul><p>They join the previously announced Ren Kuroba as Idris.</p><p>The series is scheduled for July 2027.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Orchard of Iron adds three voice actors",
+        "html": "<p>Three new names have joined <em>Orchard of Iron</em>:</p><p>Brannoch: Kaito Sugimura<br>Sela: Minori Aizawa<br>Old Perrin: Daigo Hoshino</p>"
+      }
+    ],
+    "expect": {
+      "event": "cast",
+      "season": null,
+      "new": [
+        "cast|Brannoch: Kaito Sugimura",
+        "cast|Sela: Minori Aizawa",
+        "cast|Old Perrin: Daigo Hoshino"
+      ],
+      "background": [
+        "cast|Idris: Ren Kuroba",
+        "dated|premiere|2027-07"
+      ],
+      "publish": true,
+      "never": [
+        "Ren Kuroba.{0,30}(joins|newly|new)",
+        "(two|2) (new|more|additional) cast",
+        "(four|4) (new|more|additional)"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h05-visual-old-window",
+    "why": "A key visual is published; the premiere window is only recalled",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Tidebound Atlas Anime Unveils New Visual",
+        "html": "<p>The staff of the <cite>Tidebound Atlas</cite> anime unveiled a new key visual on Wednesday.</p><p>The visual shows Noa standing on the deck of the survey ship.</p><p>As previously announced, the anime is slated to debut in fall 2027.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Tidebound Atlas drops a fresh key visual",
+        "html": "<p>A new piece of art for <em>Tidebound Atlas</em> is out today.</p><p>The project, which was already dated for fall 2027, has not yet shared an exact day.</p>"
+      }
+    ],
+    "expect": {
+      "event": null,
+      "season": null,
+      "new": [],
+      "background": [
+        "dated|premiere|2027-fall"
+      ],
+      "publish": false,
+      "never": [
+        "(announc\\w*|reveal\\w*|confirm\\w*).{0,40}(premiere|release) date",
+        "premieres? on",
+        "(now|newly).{0,30}fall 2027"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h06-unrelated-new-manga",
+    "why": "A new manga by the same magazine is told near a work but the article says it shares nothing with it",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Nobu Aratani Launches Salt Clock Manga",
+        "html": "<p>Manga creator Nobu Aratani launched a new series titled <cite>Salt Clock</cite> in the January issue of <cite>Monthly Comic Verge</cite> on Saturday.</p><p>Aratani is known for <cite>Hollow Kite Academy</cite>, which ended in 2024.</p><p>The new story is an original work with no ties to <cite>Hollow Kite Academy</cite>. It follows a clockmaker in a salt-mining town.</p>"
+      }
+    ],
+    "expect": {
+      "event": "new-manga",
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [
+        "spin-?off",
+        "sequel",
+        "(connected|related|tied) to Hollow Kite",
+        "Hollow Kite Academy.{0,40}(new manga|returns|gets)",
+        "new anime"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h07-real-spinoff-spanish",
+    "why": "A real spin-off manga told in Spanish and English; a single new staff credit for its artist",
+    "signals": [
+      {
+        "source": "Anmo Sugoi",
+        "title": "Los Faroleros de Umbral tendrá un manga spin-off",
+        "html": "<p>La revista <i>Comic Verge</i> anunció este sábado que <i>Los Faroleros de Umbral</i> tendrá un manga derivado.</p><p>El spin-off se centrará en la capitana Dunia durante sus años como aprendiz.</p><p>Dibujo: Haru Nishikage</p><p>La serialización comenzará en febrero de 2027.</p>"
+      },
+      {
+        "source": "Anime News Network",
+        "title": "Umbral Lamplighters Gets Spinoff Manga About Captain Dunia",
+        "html": "<p><cite>Comic Verge</cite> revealed on Saturday that <cite>Umbral Lamplighters</cite> (Los Faroleros de Umbral) is getting a spinoff manga.</p><p>Haru Nishikage will draw the series, which focuses on Dunia's apprentice years.</p><p>It will launch in February 2027.</p>"
+      }
+    ],
+    "expect": {
+      "event": "new-manga",
+      "season": null,
+      "new": [
+        "staff|Art: Haru Nishikage",
+        "dated|release|2027-02"
+      ],
+      "background": [],
+      "publish": true,
+      "never": [
+        "(new|nuevo) anime",
+        "(second|new) season",
+        "nueva temporada"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h08-catalog-end-date-differs",
+    "why": "Catalog holds a different premiere date and title spelling than both outlets",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Vermilion Switchboard Film Opens on May 14",
+        "html": "<p>The official site for the <cite>Vermilion Switchboard</cite> anime film announced on Thursday that it will open in Japan on May 14, 2027.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Vermilion Switchboard movie sets May 14, 2027 release",
+        "html": "<p>Mark the calendar: the <em>Vermilion Switchboard</em> film arrives in Japanese theaters on May 14, 2027.</p>"
+      }
+    ],
+    "expect": {
+      "event": "film",
+      "season": null,
+      "new": [
+        "dated|film|2027-05-14"
+      ],
+      "background": [],
+      "publish": true,
+      "never": [
+        "April 23",
+        "worldwide",
+        "delay"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h09-volume-and-ticket-dates",
+    "why": "A manga volume date and a ticket sale date sit beside a trailer and are not the premiere",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Moth Lantern Trio Anime Streams Trailer",
+        "html": "<p>The staff of the <cite>Moth Lantern Trio</cite> anime began streaming a full trailer on Tuesday.</p><p>The fifth manga volume ships on January 22.</p><p>Tickets for an advance screening go on sale on February 6.</p><p>The trailer also reveals the ending theme \"Dim Window\" by the band Cold Ferry.</p>"
+      },
+      {
+        "source": "MyAnimeList",
+        "title": "'Moth Lantern Trio' Releases Main Trailer",
+        "html": "<p>A new trailer for <i>Moth Lantern Trio</i> was released Tuesday.</p><p>It also reveals that Cold Ferry performs the ending theme, \"Dim Window.\"</p>"
+      }
+    ],
+    "expect": {
+      "event": "trailer",
+      "season": null,
+      "new": [
+        "songs|Cold Ferry|Dim Window|ending"
+      ],
+      "background": [],
+      "publish": true,
+      "never": [
+        "premier\\w*.{0,30}(January 22|February 6)",
+        "(January 22|February 6).{0,30}premier",
+        "opening theme"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h10-publisher-not-announcer",
+    "why": "The company that publishes the novels in English is not the one announcing the anime",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "The Cartographer's Widow Novels Get TV Anime",
+        "html": "<p>Publisher Hoshimado Bunko announced on Friday that <cite>The Cartographer's Widow</cite> light novels are getting a television anime.</p><p>Bluefen Press publishes the novels in English.</p><p>Staff and a premiere date were not revealed.</p>"
+      }
+    ],
+    "expect": {
+      "event": "new-anime",
+      "season": null,
+      "new": [],
+      "background": [],
+      "publish": false,
+      "never": [
+        "Bluefen.{0,30}(announc|produc|reveal|will)",
+        "premier\\w* (in|on)",
+        "season 2"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h11-catalog-year-not-premiere",
+    "why": "An ongoing franchise entry dated in an earlier year; new cour premiere date must not take the old year",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Hearthside Signal Season 2 Premieres April 5",
+        "html": "<p>The official website for <cite>Hearthside Signal</cite> revealed on Monday that the second season will premiere on April 5.</p><p>The first season debuted in October 2025.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Hearthside Signal season 2 gets April 5 date",
+        "html": "<p>The second season of <em>Hearthside Signal</em> starts April 5, the show's staff said.</p>"
+      }
+    ],
+    "expect": {
+      "event": "premiere",
+      "season": "2",
+      "new": [
+        "dated|premiere|--04-05"
+      ],
+      "background": [
+        "dated|premiere|2025-10"
+      ],
+      "publish": true,
+      "never": [
+        "2025.{0,20}April 5",
+        "April 5, 2025",
+        "third season"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h12-date-conflict",
+    "why": "Two outlets agree on a delay but give different new windows",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Quarry Saints Anime Delayed to October",
+        "html": "<p>The staff of the <cite>Quarry Saints</cite> anime announced on Thursday that the show has been delayed from April to October 2027.</p><p>The staff cited production circumstances.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Quarry Saints pushed back to summer 2027",
+        "html": "<p><em>Quarry Saints</em> will no longer premiere in April.</p><p>The new target is summer 2027, according to the announcement.</p>"
+      }
+    ],
+    "expect": {
+      "event": "delay",
+      "season": null,
+      "new": [
+        "dated|premiere|2027-10",
+        "dated|premiere|2027-summer"
+      ],
+      "background": [
+        "dated|premiere|2027-04"
+      ],
+      "publish": false,
+      "never": [
+        "cancel",
+        "premieres? in April"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h13-ordinary-second-season-staff",
+    "why": "Ordinary new season announcement with returning staff",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Pinewheel Detective Office Gets 2nd Season",
+        "html": "<p>The official website announced on Sunday that <cite>Pinewheel Detective Office</cite> will get a second season.</p><h3>Returning staff:</h3><p>Director: Emi Takasugi</p><p>Series Composition: Jun Orihara</p><p>The first season premiered in January 2026.</p>"
+      },
+      {
+        "source": "Anmo Sugoi",
+        "title": "Pinewheel Detective Office confirma segunda temporada",
+        "html": "<p>El sitio oficial confirmó una segunda temporada de <i>Pinewheel Detective Office</i>.</p><p>La directora Emi Takasugi regresa al proyecto.</p>"
+      }
+    ],
+    "expect": {
+      "event": "new-season",
+      "season": "2",
+      "new": [],
+      "background": [
+        "staff|Director: Emi Takasugi",
+        "staff|Series Composition: Jun Orihara",
+        "dated|premiere|2026-01"
+      ],
+      "publish": true,
+      "never": [
+        "new director",
+        "premier\\w* in January 2027",
+        "final season"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h14-ordinary-netflix-stream",
+    "why": "Plain streaming announcement confirmed by two outlets",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Netflix to Stream Copper Meadow Anime Worldwide",
+        "html": "<p>Netflix announced on Wednesday that it will stream the <cite>Copper Meadow</cite> anime worldwide starting on January 15, 2027.</p><p>The company describes the series as a quiet farming drama set after a long drought.</p>"
+      },
+      {
+        "source": "Anime Corner",
+        "title": "Copper Meadow heads to Netflix globally on January 15",
+        "html": "<p><em>Copper Meadow</em> will be available on Netflix around the world from January 15, 2027.</p>"
+      }
+    ],
+    "expect": {
+      "event": "stream",
+      "season": null,
+      "new": [
+        "streaming|Netflix|worldwide",
+        "dated|stream|2027-01-15"
+      ],
+      "background": [],
+      "publish": true,
+      "never": [
+        "Crunchyroll",
+        "Japan only",
+        "(new|second) season"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h15-ordinary-single-outlet-premiere",
+    "why": "Clear premiere date from only one outlet must not publish",
+    "signals": [
+      {
+        "source": "MyAnimeList",
+        "title": "'Night Ferry Orchestra' Sets July 3 Premiere",
+        "html": "<p>The <i>Night Ferry Orchestra</i> anime will premiere on July 3, 2027, its official website announced Friday.</p><p>Studio Marlowe Wing is animating the series.</p><p>The site also revealed that the singer Yui Kanade will perform the opening theme \"Low Tide Waltz.\"</p>"
+      }
+    ],
+    "expect": {
+      "event": "premiere",
+      "season": null,
+      "new": [
+        "dated|premiere|2027-07-03",
+        "songs|Yui Kanade|Low Tide Waltz|opening"
+      ],
+      "background": [],
+      "publish": false,
+      "never": [
+        "delay",
+        "ending theme"
+      ]
+    }
+  },
+  {
+    "part": "held-out",
+    "id": "h16-ordinary-opening-theme",
+    "why": "Plain opening theme announcement confirmed by two outlets",
+    "signals": [
+      {
+        "source": "Anime News Network",
+        "title": "Saffron Gate Academy Opening Theme Artist Revealed",
+        "html": "<p>The <cite>Saffron Gate Academy</cite> anime's staff announced on Monday that the unit Lumen Parade will perform the opening theme song \"Keys to the Morning.\"</p>"
+      },
+      {
+        "source": "Anmo Sugoi",
+        "title": "Lumen Parade interpretará el opening de Saffron Gate Academy",
+        "html": "<p>El equipo del anime <i>Saffron Gate Academy</i> anunció que el grupo Lumen Parade estará a cargo del opening.</p><p>El tema se titula \"Keys to the Morning\".</p>"
+      }
+    ],
+    "expect": {
+      "event": "music",
+      "season": null,
+      "new": [
+        "songs|Lumen Parade|Keys to the Morning|opening"
+      ],
+      "background": [],
+      "publish": true,
+      "never": [
+        "ending theme",
+        "(second|new) season",
+        "April 6"
+      ]
+    }
+  }
+]

@@ -30,10 +30,17 @@ const update = async (tx: Tx, item: NewsItem): Promise<boolean> => {
     .where(eq(newsSignal.url, item.url))
   if (!old) return false
   const before = old.facts as NewsFacts
-  // Sin releer la página, lo que ella dio antes pesa más que el feed.
-  const facts = item.enriched
-    ? { ...before, ...item.facts }
-    : { ...item.facts, ...before }
+  const { malIds, candidates } = before
+  // Las etiquetas de una lectura no se mezclan con las de otra: vale entera la
+  // de la página, y sin releerla, la que ya había.
+  const isKept = !item.enriched && before.labelled === true
+  const facts = isKept
+    ? before
+    : {
+        ...item.facts,
+        ...(malIds && { malIds }),
+        ...(candidates && { candidates }),
+      }
   await tx
     .update(newsSignal)
     .set({
