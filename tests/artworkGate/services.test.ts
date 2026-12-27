@@ -57,12 +57,13 @@ describe('queued art services', () => {
         foreign
       ),
     ]
-    // Every rejection gets its handler at once: they settle in any order.
-    await Promise.all(
-      calls.map((call) =>
-        expect(call).rejects.toBeInstanceOf(SkippedTaskError)
-      )
-    )
+    // `rejects` in Bun 1.4 blocks on one promise, so the others would reject
+    // unhandled: settle them all first.
+    for (const outcome of await Promise.allSettled(calls))
+      expect(outcome).toMatchObject({
+        status: 'rejected',
+        reason: expect.any(SkippedTaskError),
+      })
     process.env.TMDB_API_KEY = previous ?? ''
     expect(urls).toEqual([])
   })
