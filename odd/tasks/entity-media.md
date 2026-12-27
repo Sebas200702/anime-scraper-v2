@@ -13,7 +13,7 @@ Data writes target the LOCAL database only. Production is a manual step of the m
 - **S6 — Source terms.** Read a provider's terms before bulk use. No new mass collection from AniList (`entity-enrichment` S5).
 - **S7 — Order.** Artists first. User: "los artistas tambien amplialos, ahi dice solo staff, no es conveniente, hay que ampliarlo ya que es el hueco principal". They need images of their own from several sources; the linked staff image is only the fallback. Then main characters, voice actors and studios with many anime.
 
-- **S8 — Every entity page has a Media section.** User: "la idea de esta espacion es que en todas las entidades haya un apartado de media  asi como en manga y anime". Characters, staff (voice actors included), artists, studios, magazines and songs get the `media` tab that anime and manga have, built with the same gallery and viewer. Assumption: as in anime, an entity with no image shows no tab.
+- **S8 — Every entity page has a Media section.** User: "la idea de esta espacion es que en todas las entidades haya un apartado de media  asi como en manga y anime". Characters, staff (voice actors included), artists, studios and magazines get the `media` tab that anime and manga have, built with the same gallery and viewer. Assumption: as in anime, an entity with no image shows no tab.
 
 Assumption: "crear" means building the records and collecting existing images, not generating pictures of people or characters with AI.
 
@@ -24,7 +24,7 @@ Assumption: "crear" means building the records and collecting existing images, n
 - **T3** [S2-S4] Scraper: source scripts chosen from T1 — blocked by T1
 - **T4** [S3, S7] Local run, visual check of a random sample, coverage before and after — blocked by T2, T3
 - **T6** [S8] App: `media` tab for characters and staff, with the images already stored — delegated, app branch `feat/entity-media` (worktree `~/Projects/anidev-v2-wt/entity-media`, based on `feat/entity-enrichment`) — in progress
-- **T7** [S5, S8] App: `media` tab for artists, studios, magazines and songs — after T2 and T6; magazines after the producer split
+- **T7** [S5, S8] App: `media` tab for artists, studios and magazines — after T2 and T6; magazines after the producer split
 - **T5** Production SQL with undo, for the maintainer — blocked by T4
 
 ## Baseline (local database, 2026-12-26)
@@ -53,3 +53,5 @@ Assumption: "crear" means building the records and collecting existing images, n
 - **L8** (2026-12-26): agreed with `entity-enrichment`: one AnimeThemes run from here, raw JSON kept for its text facts; the full run waits for the user's answer on the "competitive or commercial" clause. It also reports that `character_nickname` holds voice actors' aliases (a person id used as a character id); check images for the same mix-up.
 - **L9** (2026-12-26, user), asked whether to write to AniList and AnimeThemes for permission: "ya les escribi no hay problema". Both sources are open for this feature. How we use them: published limits (AniList 30/min, AnimeThemes 90/min), one address with no proxy pool, our own User-Agent, only entities with a gap. This replaces the hold in L6 and L8.
 - **L10** (2026-12-26, user): "la idea de esta espacion es que en todas las entidades haya un apartado de media  asi como en manga y anime". New S8, T6 and T7. Permission from AniList and AnimeThemes: the user told the `entity-enrichment` session "ya dijieron que si".
+- **L11** (2026-12-26, user): "no existe pagina de detalles de canciones". `/music/:id/:slug` is the player page and has no tabs, so songs are out of S8 and T7.
+- **L12** (2026-12-26): T6 seen in the browser (localhost:4345): tab, viewer, single image and overview preview work for characters and staff. Defect: the same picture shows once per provider (Spike Spiegel: AniList, MAL and Kitsu; Kana Hanazawa: two). 122,752 characters and 20,710 staff have images from two or more providers, so S4 needs image hashes: new T8.
