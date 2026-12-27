@@ -3,9 +3,9 @@ import type { Claim } from './claims.js'
 import { isEarlier } from './previous.js'
 
 /** Publishers and companies that do announce. An outlet never announces. */
-const COMPANY =
+export const COMPANY =
   /(?:Company|Studios?|Entertainment|Corporation|Productions?|Pictures|Inc\.|Aniplex|Kadokawa|Shueisha|Kodansha|Shogakukan|Square Enix|TOHO|Toei Animation|MAPPA|Bandai Namco(?: Filmworks)?)$/
-const OUTLET =
+export const OUTLET =
   /news network|myanimelist|anime corner|anime hunch|anmo ?sugoi|ramen/i
 const NAME = "\\p{Lu}[\\p{L}\\d&.'-]*(?: \\p{Lu}[\\p{L}\\d&.'-]*){0,4}"
 const SAID = new RegExp(
@@ -15,11 +15,25 @@ const SAID = new RegExp(
 const SITE =
   /\bofficial (web ?site|X account|Twitter account|YouTube channel)\b[^.]{0,120}?\b(?:announced|revealed|confirmed|presented|streamed)\b/i
 
+const ACCOUNT = new RegExp(
+  `\\bofficial (?:X|Twitter) account (?:for|of) (?:the )?(?:manga |light novel |novel )?author (${NAME}) (?:announced|revealed|confirmed)\\b`,
+  'u'
+)
+const KNOWN_COMPANY = new RegExp(
+  `\\b(?:[Pp]roduction|[Pp]ublishing) company (${NAME}) (?:announced|revealed|confirmed)\\b`,
+  'u'
+)
+
 export const announcerIn = (sentences: string[]): string | undefined => {
   for (const sentence of sentences) {
     // Who announced an earlier season, or something long ago, is context.
     if (isEarlier(sentence) || /\b(last year|in 20\d\d)\b/i.test(sentence))
       continue
+    const person = ACCOUNT.exec(sentence)?.[1]
+    if (person && person.length <= 28)
+      return `the official X account of ${person}`
+    const company = KNOWN_COMPANY.exec(sentence)?.[1]
+    if (company && company.length <= 60) return company
     if (SITE.test(sentence)) return `the official ${SITE.exec(sentence)![1]}`
     const name = SAID.exec(sentence)?.[1]
     if (name && name.length <= 60 && COMPANY.test(name) && !OUTLET.test(name))

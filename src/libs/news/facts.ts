@@ -2,12 +2,14 @@
  * Hechos de un item: valores cortos, nunca frases ni texto de la fuente.
  */
 import type { NewsFacts } from '../../types/news.js'
+import { aboutIn } from './about.js'
 import { aliasesIn } from './aliases.js'
 import type { Claim } from './claims.js'
 import { creditsIn } from './credits.js'
 import { datedFacts } from './dated.js'
 import { announcerIn, castInHeadline, newTitleIn } from './details.js'
 import { eventsOf } from './event.js'
+import { inlineCreditsIn, pairedCastIn } from './inlineCredits.js'
 import { labelled } from './label.js'
 import { boundedHtml } from './markup.js'
 import { nativeTitleIn } from './nativeTitle.js'
@@ -61,10 +63,19 @@ const eventFacts = (
 ): NewsFacts => {
   const { events, work = '', season } = eventsOf(title)
   const isRead = work !== '' && events.length > 0
-  const about = { events, work, season }
+  const [news] = events
+  const isLaunch = news === 'new-manga'
+  const name =
+    news === 'new-title' || isLaunch
+      ? (newTitleIn(sentences, work) ??
+        (isLaunch ? launchedName(title, work) : undefined))
+      : undefined
+  const about = { events, work, season, ...(isLaunch && { name }) }
   const story = { headline: title, sentences, events, season, publishedAt }
   const claims = [
     ...creditsIn(lines),
+    ...inlineCreditsIn(lines),
+    ...pairedCastIn(sentences),
     ...voicesIn([title, ...sentences]),
     ...castInHeadline(title),
     ...productionIn(sentences),
@@ -79,27 +90,26 @@ const eventFacts = (
   ]
   const facts = labelled(story, claims)
   if (!isRead) return facts
-  const [news] = events
-  const isLaunch = news === 'new-manga'
-  const name =
-    news === 'new-title' || isLaunch
-      ? (newTitleIn(sentences, work) ??
-        (isLaunch ? launchedName(title, work) : undefined))
-      : undefined
   const said = announcerIn(sentences.slice(0, LEAD))
   const aliases = aliasesIn(sentences, work, title)
   const licensor = licenseOf(title)?.licensor
   const native = nativeTitleIn(lines, work)
+  const relation = relationOf(title, work, news!)
+  const own = aboutIn(
+    { ...about, headline: title, medium: relation.eventMedium, publishedAt },
+    sentences
+  )
   return {
     events,
     eventWork: work,
     ...(licensor ? { licensor } : {}),
-    ...relationOf(title, work, news!),
+    ...relation,
     ...(native ? { nativeTitle: native } : {}),
     ...(aliases.length ? { eventAliases: aliases } : {}),
     ...(season ? { eventSeason: season } : {}),
     ...(name ? { eventName: name } : {}),
     ...(said ? { announcedBy: said } : {}),
+    ...(own.length ? { about: own } : {}),
     ...facts,
   }
 }
