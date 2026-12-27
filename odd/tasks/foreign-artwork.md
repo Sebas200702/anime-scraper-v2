@@ -24,8 +24,8 @@ Facts established before the audit:
 
 - [x] T1 (S1, S2) read-only audit script and report. Route: delegated writer. Commit: `feat(images): audit artwork that belongs to another title`.
 - [x] T2 (S3) strict matching and kind-safe fetch, identity check before storing. Route: delegated writer. Commit: `fix(images): store provider artwork only for confirmed titles`.
-- [ ] T2b (S3, S5) gate the ani.zip art and ids; check the gate against the real audit verdicts. Route: delegated writer (parallel with T3).
-- [ ] T3 (S4, S5) cleanup with backup and undo, dry run by default; apply locally. Route: delegated writer (parallel with T2b).
+- [x] T2b (S3, S5) gate the ani.zip art, ids and episodes; check the gate against the real audit verdicts. Route: delegated writer. Commits: dec0e04, 022b729.
+- [x] T3 (S4, S5) cleanup with backup and undo, dry run by default; applied locally (24,264 rows). Route: delegated writer. Commit: `feat(images): remove artwork of other titles with backup and undo`.
 - [ ] T4 (S1-S5) independent verification (high risk: deletes stored data).
 
 ## Log

@@ -379,3 +379,27 @@ por título donde **cada hit se acepta solo si sus mappings de Kitsu vuelven al
 mismo MAL id**. El fallback TVDB exige que el candidato declare ese MAL id en
 sus `remote_ids`. Sin confirmación, `null`. `tvdb:seed-ids` solo rellena
 huecos (`COALESCE`): nunca pisa un `tvdb_id` ya guardado con un match por título.
+
+## 11. Removing artwork of another title
+
+`src/scripts/images/foreignArtworkAudit.ts` writes the report;
+`src/scripts/images/foreignArtworkCleanup.ts` turns it into two SQL files in
+`.cache/images/foreign-artwork/`:
+
+```bash
+bun src/scripts/images/foreignArtworkCleanup.ts            # dry run: files and counts
+bun src/scripts/images/foreignArtworkCleanup.ts --apply    # local DB only
+# --mal-id 1,2 limits it and writes cleanup-1-2.sql / undo-1-2.sql
+
+# any other database, with the same files:
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f cleanup.sql
+psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f undo.sql       # restores
+```
+
+`cleanup.sql` is one transaction and safe to run twice. It matches rows by
+natural key, changes an id or title only while it still holds the audited
+value, and first copies what it touches into `ingest.*_foreign_removed_20261226`
+tables, which `undo.sql` reads. It deletes only `foreign` art, never the last
+poster of an anime, and leaves episode air dates alone (the dry run lists
+them). Tasks of a removed id are re-armed with the replacement or marked
+`skipped` without the id.
