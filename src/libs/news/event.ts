@@ -55,11 +55,11 @@ const RULES: [NewsEvent, RegExp][] = [
   ['stream', /\bto stream\b|\bstreams? (on|from)\b/i],
   [
     'trailer',
-    /\b(trailer|tráiler|promo(tional)? (video|clip)|promo|pv|teaser(?! (visual|art|image|poster))|avance)\b|\bvideo previews\b|\bposts? \d+(st|nd|rd|th) video\b/i,
+    /\b(trailer|tráiler|promo(tional)? (video|clip)|promo|pv|video (?:promocional|principal)|teaser(?! (visual|art|image|poster))|avance)\b|\bvideo previews\b|\bposts? \d+(st|nd|rd|th) video\b/i,
   ],
   [
     'music',
-    /\b(theme songs?|(opening|ending) (theme|song|video)|soundtrack|insert song)\b/i,
+    /\b(theme songs?|(opening|ending) (theme|song|video)|soundtrack|insert song|tema (?:musical|principal|de (?:apertura|cierre)))\b/i,
   ],
   [
     'cast',

@@ -84,7 +84,7 @@ const eventFacts = (
       ? [
           ...datedFacts(title, sentences, about, publishedAt),
           ...songsIn(title, sentences, work),
-          ...streamingIn(sentences, work),
+          ...streamingIn(title, sentences, work),
         ]
       : []),
   ]

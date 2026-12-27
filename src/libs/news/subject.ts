@@ -39,11 +39,14 @@ const PLATFORM = new RegExp(
 const RECEIVES = new RegExp(
   `\\b(?:receive|get|gets|receives) (?:a|its) (?:${PART} )*(?:season|anime|installment) (?:in|for|date)\\b`
 )
+/** "el anime de WORK … confirmó su estreno para el 7 de enero". */
+const SPANISH =
+  /\b(?:anime|serie|temporada|película|WORK) [^,]{0,160}?\b(?:estreno (?:para|en|será)|se estren(?:a|ará)|llegará)(?: (?:el|en|para))* date\b/
 const HEADLINE =
   /\bpremi[eè]re\b|\bdebuts?\b|\b(anime|season|installment|series|film|movie) (in|for)\b|\b(announced|confirmed|green-?lit) for\b|\bto stream\b.{0,80}\bfrom\b/i
 
 const OTHER =
-  /\b(exhibit\w*|pop-?up|shops?|stores?|caf[eé]|website|web site|auditions?|songs?|singles?|album|games?|app|concert|stage play|museum|collab\w*|merch\w*|goods|radio|livestream|manga|novel|delay\w*|postpon\w*)\b/i
+  /\b(exhibit\w*|pop-?up|shops?|stores?|caf[eé]|website|web site|auditions?|songs?|singles?|album|games?|app|concert|stage play|museum|collab\w*|merch\w*|goods|radio|livestream|manga|novel|delay\w*|postpon\w*|videojuegos?|juegos?|canción|exposición|tiendas?|cafetería|novela|obra|concierto)(?!\p{L})/iu
 
 const escape = (text: string) => text.replace(/[.*+?^${}()|[\]\\]/g, '\\$&')
 
@@ -101,7 +104,7 @@ export const aboutAnime = (
   if (OTHER.test(clause.replace(/\b\w+'s (?=\w+ manga)/g, ''))) return false
   const text = flat(clause)
   if (!norm(text)) return false
-  return [DIRECT, OF, OWN, PLATFORM].some((re) => re.test(text))
+  return [DIRECT, OF, OWN, PLATFORM, SPANISH].some((re) => re.test(text))
     ? true
     : RECEIVES.test(text) && new RegExp(`\\b${REF}\\b`).test(text)
 }
