@@ -540,6 +540,64 @@ duplicaría. Si una persona ya existe como personaje solo de AniList en ese
 manga, la carga agrega también al personaje de MAL (no se busca por nombre):
 antes de promover, unificá esos duplicados en la base local.
 
+## Noticias (`news`)
+
+Lee feeds, guarda por item el enlace, el titular, la fecha, el tipo de historia
+y hechos sueltos (`news_signal.facts`: el hecho del titular en `events`,
+`eventWork`, `eventSeason`, `eventPart`, `eventRelation`, `eventMedium`,
+`eventName`, `announcedBy`, y las fechas en `dated`
+como `rol|valor|sujeto`, solo de frases que dicen qué fechan; sin año queda
+`--04`; también `songs` como `artista|canción|tipo` y `eventAliases`. Una fecha de estreno exige que el verbo sea del anime en la
+misma cláusula; una entrega o un proyecto no es una temporada), agrupa los del mismo hecho
+(`news_story`) y enlaza el catálogo (`news_story_entity`). Nunca guarda el texto
+de una fuente y no escribe artículos. Las tablas son de la app (migración
+`news_*`): aquí no hay migración en `drizzle/`, a propósito. Orden de
+despliegue: **primero la migración de la app, después el scraper**. Sin la
+tabla `news_signal` la fuente no siembra ni falla tareas; `NEWS=off` la apaga
+entera.
+
+**Novedad de cada hecho.** `labelled: true` marca los hechos leídos así: bajo su
+clave (`cast`, `staff`, `studio`, `songs`, `streaming`, `dated`, `trailerUrl`)
+queda solo lo que el artículo anuncia; lo ya sabido va a `background` y lo que no
+está claro a `unknown`, como `tipo|valor`. Lo deciden la frase o la línea que
+introduce la lista (`novelty.ts`) y el titular (`label.ts`), nunca un modelo. Al
+releer una noticia vale entera la última página leída: no se mezclan etiquetas.
+`tests/newsClaims.json` es el conjunto etiquetado, con frases inventadas.
+
+Corre en `incremental:hot` (cada feed, cada 2 h); `bun run dev news` hace una
+pasada suelta.
+
+| Feed | Interruptor | Por defecto |
+|------|-------------|-------------|
+| Anime News Network | `NEWS_FEED_ANN` | on |
+| MyAnimeList | `NEWS_FEED_MAL` | on |
+| Anime Corner | `NEWS_FEED_ANIMECORNER` | on |
+| Anime Hunch | `NEWS_FEED_ANIMEHUNCH` | off (rechaza al lector: 415 o página de desafío) |
+| Anmo Sugoi | `NEWS_FEED_ANMOSUGOI` | on |
+| Anime UK News | `NEWS_FEED_ANIMEUK` | off (`ai-train=no`) |
+| Ramen Para Dos | `NEWS_FEED_RAMENPARADOS` | off (`ai-train=no`) |
+
+Cada variable acepta `on` u `off`. Como lector: User-Agent `AnimeNewsReader`,
+sin proxies, `ETag`/`Last-Modified`, robots.txt (cacheado 24 h en la tarea) y
+`Retry-After`; ante un bloqueo o challenge la tarea queda `skipped`, y con un
+`Crawl-delay` de más de 30 s la fuente se salta.
+
+**Página del artículo** (`NEWS_PAGES=off` la apaga): solo para historias nuevas,
+de a una cada 3 s, máximo 1,5 MB, sin redirigir a otro host ni ir a una
+dirección privada. Se sacan hechos con las mismas reglas y el texto se descarta.
+Un bloqueo o challenge deja la fuente en su feed.
+
+| Fuente | Página | Qué lo decide |
+|--------|--------|---------------|
+| Anime News Network | sí | robots sin `Disallow` en `/news/`, `Crawl-delay: 2` |
+| Anime Corner | sí | robots solo niega `/wp/wp-admin/`; sin términos publicados |
+| Anmo Sugoi | sí | robots solo niega búsquedas; solo política de privacidad |
+| MyAnimeList | no | Términos 4(E) prohíben bots en sus páginas |
+
+Una hora 24:00–29:59 cuenta como la madrugada del día siguiente.
+
+Sin página de MAL no hay ids de catálogo: sus noticias enlazan por título.
+
 ## Despliegue (Dokploy)
 
 - `Dockerfile`: Bun 1.4.2, build (`tsc` + `tsc-alias`) y runtime de producción.

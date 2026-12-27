@@ -51,6 +51,9 @@ const TARGETS: Record<string, string> = {
   artist: 'artist.ts',
   episode: 'episode.ts',
   'episode-media': 'media.ts',
+  'news-story': 'newsStory.ts',
+  'news-signal': 'newsSignal.ts',
+  'news-article': 'newsArticle.ts',
 }
 
 /** import de anidev → import del scraper. */
@@ -85,7 +88,34 @@ const IMPORT_MAP: Record<string, string> = {
   artist: './artist.js',
   episode: './episode.js',
   'episode-media': './media.js',
+  'news-story': './newsStory.js',
+  'news-signal': './newsSignal.js',
+  'news-article': './newsArticle.js',
 }
+
+/** Tablas de la app que el scraper no refleja (p. ej. usuarios). */
+const APP_ONLY = ['auth-schema']
+
+/** Quita los imports de esas tablas y los `.references()` que las usan. */
+const dropAppOnly = (source: string): string =>
+  APP_ONLY.reduce((text, module) => {
+    const re = new RegExp(`import \\{([^}]*)\\} from '\\./${module}'\\n`)
+    const names = re.exec(text)?.[1]?.split(',') ?? []
+    return names
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .reduce(
+        (out, name) =>
+          out.replace(
+            new RegExp(
+              `\\.references\\(\\(\\) => ${name}\\.\\w+(?:, \\{[^}]*\\})?\\)`,
+              'g'
+            ),
+            ''
+          ),
+        text.replace(re, '')
+      )
+  }, source)
 
 const HEADER = `/**
  * ESPEJO de \`anidev-v2/src/lib/db/schemas/<SRC>\` — anidev-v2 es el dueño del
@@ -162,7 +192,7 @@ const main = async () => {
   for (const [name, target] of Object.entries(TARGETS)) {
     const raw = await readFile(join(ANIDEV_DIR, `${name}.ts`), 'utf-8')
     sources.push(name)
-    const body = rewriteImports(raw)
+    const body = rewriteImports(dropAppOnly(raw))
       .split('\n')
       // se descartan los JSDoc de anidev: el espejo apunta al original
       .filter(
