@@ -34,11 +34,21 @@ const runStep = async (step: Step, deps: RunnerDeps): Promise<StepReport> => {
       if (now() >= (deps.deadline ?? Number.POSITIVE_INFINITY)) break
       // A batch that fails is left unmarked; the later ones still run.
       try {
-        const out = await step.run(part)
+        const out = await step.run(part, deps.deadline)
         const failed = new Set(out.failed)
         const again = new Set(out.again)
         const done = part.filter((id) => !failed.has(id) && !again.has(id))
-        await deps.state.mark(step, done)
+        const soon = new Set(out.soon)
+        await deps.state.mark(
+          step,
+          done.filter((id) => !soon.has(id))
+        )
+        if (soon.size)
+          await deps.state.mark(
+            step,
+            done.filter((id) => soon.has(id)),
+            step.soonDays
+          )
         report.tried += done.length
         report.filled += out.filled
         report.failed += failed.size

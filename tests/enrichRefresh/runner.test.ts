@@ -138,4 +138,31 @@ describe('enrich refresh runner', () => {
     ).toMatchObject({ limit: 5, only: ['about', 'music'] })
     expect(() => parseRefreshArgs(['--fresh'])).toThrow('Unknown argument')
   })
+
+  test('gives a step the deadline and marks its soon ids for sooner', async () => {
+    const marks: [number[], number | undefined][] = []
+    const seen: (number | undefined)[] = []
+    const state: State = {
+      due: async (_, ids) => ids,
+      mark: async (_, ids, dueInDays) => void marks.push([ids, dueInDays]),
+    }
+    const report = await runRefresh(
+      [
+        step('a', [1, 2], {
+          soonDays: 3,
+          run: async (_, deadline) => {
+            seen.push(deadline)
+            return { filled: 0, soon: [2] }
+          },
+        }),
+      ],
+      { state, deadline: 9e15 }
+    )
+    expect(seen).toEqual([9e15])
+    expect(marks).toEqual([
+      [[1], undefined],
+      [[2], 3],
+    ])
+    expect(report[0]).toMatchObject({ tried: 2, left: 0 })
+  })
 })

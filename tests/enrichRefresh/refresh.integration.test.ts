@@ -78,6 +78,20 @@ describe.skipIf(!RUN)('enrich refresh (Postgres)', () => {
     expect(await withRefreshLock(pool, async () => 1)).toEqual({ value: 1 })
   })
 
+  test('runs of different steps go together; a shared one does not', async () => {
+    const take = (steps: string[]) =>
+      withRefreshLock(pool, async () => 'ran', steps)
+    await withRefreshLock(
+      pool,
+      async () => {
+        expect(await take(['c'])).toEqual({ value: 'ran' })
+        expect(await take(['c', 'b'])).toBeNull()
+        expect(await take(['c'])).toEqual({ value: 'ran' })
+      },
+      ['a', 'b']
+    )
+  })
+
   test('the biography step fills empty columns only, once', async () => {
     const about = 'Age: 17\nHeight: 160 cm'
     await db.execute(sql`INSERT INTO character (mal_id, name, about, age)
