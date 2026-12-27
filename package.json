@@ -73,6 +73,7 @@
     "images:wikidata": "bun src/scripts/images/wikidata.ts",
     "images:anizip": "bun src/scripts/images/anizip.ts",
     "images:mangadex": "bun src/scripts/images/mangadex.ts",
+    "images:magazines": "bun src/scripts/images/magazines.ts",
     "images:music": "bun src/scripts/images/music.ts",
     "images:deezer": "bun src/scripts/images/deezer.ts",
     "images:studios": "bun src/scripts/images/studios.ts",
