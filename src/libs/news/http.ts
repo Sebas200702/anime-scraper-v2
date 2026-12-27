@@ -1,0 +1,105 @@
+/**
+ * HTTP de un lector de feeds: User-Agent genérico, sin proxy, peticiones
+ * condicionales, solo el host de la fuente y con tope de tamaño. Un bloqueo no
+ * se rodea: se reporta.
+ */
+import {
+  FetchError,
+  classifyStatus,
+  isChallengeBody,
+  parseRetryAfter,
+} from '../httpError.js'
+import { NEWS_USER_AGENT } from './robots.js'
+import { onHost } from './url.js'
+
+export const MAX_BYTES = 3 * 1024 * 1024
+const TIMEOUT_MS = 20_000
+const MAX_REDIRECTS = 3
+
+export interface NewsResponse {
+  status: number
+  text: string
+  etag?: string
+  lastModified?: string
+}
+
+export type Fetch = (url: string, init: RequestInit) => Promise<Response>
+
+const readCapped = async (res: Response, url: string, max: number) => {
+  const chunks: Uint8Array[] = []
+  let size = 0
+  for await (const chunk of res.body ?? []) {
+    size += chunk.byteLength
+    if (size > max)
+      throw new FetchError({
+        kind: 'invalid_body',
+        url,
+        message: `Response over ${max} bytes for ${url}`,
+      })
+    chunks.push(chunk)
+  }
+  return new TextDecoder().decode(Buffer.concat(chunks))
+}
+
+export const newsGet = async (
+  url: string,
+  options: {
+    source: string
+    etag?: string
+    lastModified?: string
+    fetch?: Fetch
+    maxBytes?: number
+  }
+): Promise<NewsResponse> => {
+  const { source, etag, lastModified } = options
+  const headers: Record<string, string> = {
+    'User-Agent': NEWS_USER_AGENT,
+    Accept: 'application/rss+xml, application/xml, text/html;q=0.8',
+    ...(etag ? { 'If-None-Match': etag } : {}),
+    ...(lastModified ? { 'If-Modified-Since': lastModified } : {}),
+  }
+  let target = url
+  for (let hop = 0; hop <= MAX_REDIRECTS; hop++) {
+    if (!onHost(target, source))
+      throw new FetchError({
+        kind: 'invalid_body',
+        url: target,
+        message: `Off-host URL refused: ${target}`,
+      })
+    const res = await (options.fetch ?? fetch)(target, {
+      headers,
+      redirect: 'manual',
+      signal: AbortSignal.timeout(TIMEOUT_MS),
+    })
+    if (res.status === 304) return { status: 304, text: '' }
+    const location = res.headers.get('location')
+    if (res.status >= 300 && res.status < 400 && location) {
+      target = new URL(location, target).toString()
+      continue
+    }
+    if (!res.ok)
+      throw new FetchError({
+        kind: classifyStatus(res.status),
+        url: target,
+        status: res.status,
+        retryAfterMs: parseRetryAfter(res.headers.get('retry-after')),
+      })
+    const text = await readCapped(res, target, options.maxBytes ?? MAX_BYTES)
+    if (res.headers.get('cf-mitigated') === 'challenge' || isWall(text))
+      throw new FetchError({ kind: 'blocked', url: target, status: res.status })
+    return {
+      status: res.status,
+      text,
+      etag: res.headers.get('etag') ?? undefined,
+      lastModified: res.headers.get('last-modified') ?? undefined,
+    }
+  }
+  throw new FetchError({
+    kind: 'invalid_body',
+    url,
+    message: `Too many redirects for ${url}`,
+  })
+}
+
+/** Una página de challenge es corta; un artículo que dice "captcha" no lo es. */
+const isWall = (text: string) => text.length < 15_000 && isChallengeBody(text)

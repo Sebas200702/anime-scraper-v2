@@ -540,6 +540,33 @@ duplicaría. Si una persona ya existe como personaje solo de AniList en ese
 manga, la carga agrega también al personaje de MAL (no se busca por nombre):
 antes de promover, unificá esos duplicados en la base local.
 
+## Noticias (`news`)
+
+Lee feeds, guarda por item el enlace, el titular, la fecha, el tipo de historia
+y hechos sueltos (`news_signal.facts`), agrupa los del mismo hecho
+(`news_story`) y enlaza el catálogo (`news_story_entity`). Nunca guarda el texto
+de una fuente y no escribe artículos. Las tablas son de la app (migración
+`news_*`).
+
+Corre en `incremental:hot` (cada feed, cada 2 h); `bun run dev news` hace una
+pasada suelta.
+
+| Feed | Interruptor | Por defecto |
+|------|-------------|-------------|
+| Anime News Network | `NEWS_FEED_ANN` | on |
+| MyAnimeList | `NEWS_FEED_MAL` | on |
+| Anime Corner | `NEWS_FEED_ANIMECORNER` | on |
+| Anime Hunch | `NEWS_FEED_ANIMEHUNCH` | on |
+| Anmo Sugoi | `NEWS_FEED_ANMOSUGOI` | on |
+| Anime UK News | `NEWS_FEED_ANIMEUK` | off (`ai-train=no`) |
+| Ramen Para Dos | `NEWS_FEED_RAMENPARADOS` | off (`ai-train=no`) |
+
+Cada variable acepta `on` u `off`. Como lector: User-Agent `AnimeNewsReader`,
+sin proxies, `ETag`/`Last-Modified`, robots.txt (cacheado 24 h en la tarea) y
+`Retry-After`; ante un bloqueo o challenge la tarea queda `skipped`. Solo MAL
+necesita además la página de cada artículo nuevo (ids del catálogo), de a una
+cada 3 s.
+
 ## Despliegue (Dokploy)
 
 - `Dockerfile`: Bun 1.4.2, build (`tsc` + `tsc-alias`) y runtime de producción.

@@ -30,6 +30,7 @@ import { initializeMalMangaPageTasks } from './initializeMalMangaPageTasks.js'
 import { initializeMalProducerTasks } from './initializeMalProducerTasks.js'
 import { initializeMalDiscoveryTasks } from './initializeMalDiscoveryTasks.js'
 import { initializeMangaMetadataTasks } from './initializeMangaMetadataTasks.js'
+import { initializeNewsTasks } from './initializeNewsTasks.js'
 
 export type Initializer = () => Promise<void>
 
@@ -66,6 +67,7 @@ export const INITIALIZERS: Record<string, Initializer> = {
   malProducer: initializeMalProducerTasks,
   malDiscovery: initializeMalDiscoveryTasks,
   mangaMetadata: initializeMangaMetadataTasks,
+  news: initializeNewsTasks,
 }
 
 /**

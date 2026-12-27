@@ -26,6 +26,7 @@ export const INCREMENTAL_GROUPS: Record<IncrementalGroup, string[]> = {
     'mal', // canónica de la ficha: status, episodios, score, fechas, stats
     'malHtml', // personajes/seiyuus (90d)
     'malDiscovery', // temporadas + airing/upcoming de MAL cada 3 h (estados en bloque)
+    'news', // feeds de noticias cada 2 h, una petición condicional por feed
   ],
   slow: [
     'animeThemes',
