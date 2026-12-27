@@ -4,18 +4,34 @@
  */
 import * as cheerio from 'cheerio'
 import type { FeedEntry, NewsFeed } from '../../types/news.js'
+import { isRealDay } from './dates.js'
+import { boundedXml } from './markup.js'
 import { cleanText } from './text.js'
 import { normalizeUrl, onHost } from './url.js'
 
 const MAX_ENTRIES = 60
+const MONTHS = 'Jan Feb Mar Apr May Jun Jul Aug Sep Oct Nov Dec'.split(' ')
 
+/** Sin fecha: `null`. Fecha imposible o ilegible: inválida (se descarta). */
 const date = (raw: string): Date | null => {
-  const value = new Date(raw.trim())
-  return raw.trim() && !Number.isNaN(value.getTime()) ? value : null
+  const value = raw.trim()
+  if (!value) return null
+  const written =
+    /\b(\d{1,2}) ([A-Z][a-z]{2}) (\d{4})\b/.exec(value) ??
+    /^(\d{4})-(\d\d)-(\d\d)/.exec(value)
+  if (written) {
+    const iso = written[0].includes('-')
+    const [, a, b, c] = written
+    const year = Number(iso ? a : c)
+    const month = iso ? Number(b) - 1 : MONTHS.indexOf(b!)
+    const day = Number(iso ? c : a)
+    if (!isRealDay(year, month + 1, day)) return new Date(Number.NaN)
+  }
+  return new Date(value)
 }
 
 export const parseFeed = (xml: string, feed: NewsFeed): FeedEntry[] => {
-  const $ = cheerio.load(xml.trimStart(), { xml: true })
+  const $ = cheerio.load(boundedXml(xml.trimStart()), { xml: true })
   if ($('rss, feed, rdf\\:RDF').length === 0)
     throw new Error(`news: ${feed.id} did not return a feed`)
   const entries = new Map<string, FeedEntry>()

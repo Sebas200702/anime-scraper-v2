@@ -10,6 +10,7 @@ import type { ScrapingTask } from '../src/types/index.js'
 import { item, rss } from './newsFixtures.js'
 
 const ann = newsFeed('ann')!
+const ready = async () => true
 const HOST = 'https://www.animenewsnetwork.com'
 const task = (feed: string, payload = {}) =>
   ({ id: 1, payload: { feed, ...payload } }) as unknown as ScrapingTask
@@ -39,7 +40,7 @@ describe('news: feeds', () => {
   test('una fuente apagada no hace ninguna petición', async () => {
     const { fetch, calls } = fake({})
     expect(
-      await fetchNewsFeed(task('animeUk'), undefined, { fetch })
+      await fetchNewsFeed(task('animeUk'), undefined, { fetch, ready })
     ).toBeNull()
     expect(calls).toEqual([])
   })
@@ -108,7 +109,7 @@ describe('news: feeds', () => {
         robots: { fetchedAt: Date.now(), body: '' },
       }),
       undefined,
-      { fetch }
+      { fetch, ready }
     )
     expect(calls).toHaveLength(1)
     expect(calls[0]!.headers['If-None-Match']).toBe('"v1"')
@@ -122,7 +123,10 @@ describe('news: feeds', () => {
       [ann.url]: () => new Response('', { status: 403 }),
     })
     await expect(
-      fetchNewsFeed(task('ann', robots), undefined, { fetch: blocked.fetch })
+      fetchNewsFeed(task('ann', robots), undefined, {
+        fetch: blocked.fetch,
+        ready,
+      })
     ).rejects.toMatchObject({ reason: 'blocked:source' })
     expect(blocked.calls).toHaveLength(1)
     const limited = fake({
@@ -130,7 +134,10 @@ describe('news: feeds', () => {
         new Response('', { status: 429, headers: { 'retry-after': '120' } }),
     })
     await expect(
-      fetchNewsFeed(task('ann', robots), undefined, { fetch: limited.fetch })
+      fetchNewsFeed(task('ann', robots), undefined, {
+        fetch: limited.fetch,
+        ready,
+      })
     ).rejects.toMatchObject({ retryAfterMs: 120_000 })
   })
 
@@ -146,6 +153,8 @@ describe('news: feeds', () => {
     [page]: pageResponse,
   })
   const deps = {
+    ready,
+    save: async () => {},
     sleep: async () => {},
     known: async () => new Set(['https://myanimelist.net/news/2']),
   }

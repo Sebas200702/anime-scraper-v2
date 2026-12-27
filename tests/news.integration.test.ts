@@ -1,8 +1,10 @@
-import { afterAll, beforeAll, describe, expect, test } from 'bun:test'
+import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { sql } from 'drizzle-orm'
-import { db } from '../src/libs/db.js'
+import { db, pool } from '../src/libs/db.js'
 import { newsRepository } from '../src/repositories/news.js'
 import { initializeNewsTasks } from '../src/scripts/initializeNewsTasks.js'
+import { fetchNewsFeed } from '../src/services/news.js'
+import type { ScrapingTask } from '../src/types/index.js'
 import type { NewsFeedResult, NewsItem } from '../src/types/news.js'
 
 /** Contra Postgres con las tablas `news_*` (RUN_DB_TESTS=1). */
@@ -98,20 +100,108 @@ describe.skipIf(!RUN)('news (Postgres)', () => {
     })
   })
 
-  test('un artículo publicado no cambia ni su historia', async () => {
-    const [a] = await signals()
-    await db.execute(sql`INSERT INTO news_article (story_id, status, slug,
-      title, standfirst, body, composed_by, published_at, approved_at)
-      VALUES (${a.story_id}, 'published', 'news-test', 't', 's', '[]',
-      'person', now(), now())`)
-    const before = await db.execute(sql`SELECT * FROM news_article`)
-    await db.execute(sql`DELETE FROM news_story_entity
-      WHERE story_id = ${a.story_id}`)
-    await save('animeCorner', item('d', { title: a.title }))
-    await save('anmoSugoi', item('a'))
-    expect(await entities(a.story_id)).toEqual([])
-    const after = await db.execute(sql`SELECT * FROM news_article`)
-    expect(after.rows).toEqual(before.rows)
+  const article = (story: number, status: string, slug: string) =>
+    db.execute(sql`INSERT INTO news_article (story_id, status, slug, title,
+      standfirst, body, composed_by, published_at, approved_at)
+      VALUES (${story}, ${status}, ${slug}, 't', 's', '[]', 'person',
+      ${status === 'published' ? sql`now()` : sql`null`},
+      ${status === 'published' ? sql`now()` : sql`null`})`)
+
+  const storyOf = async (path: string) =>
+    (await signals()).find((r) => r.url === `${host}/${path}`)!
+
+  test.each(['published', 'discarded', 'approved'])(
+    'una historia con artículo %s no recibe señales nuevas',
+    async (state) => {
+      await db.execute(sql`DELETE FROM news_article`)
+      await db.execute(
+        sql`DELETE FROM news_signal WHERE url LIKE ${`${host}%`}`
+      )
+      await save('ann', item('p1'))
+      const old = await storyOf('p1')
+      await article(
+        old.story_id,
+        state === 'approved' ? 'draft' : state,
+        `news-test-${state}`
+      )
+      if (state === 'approved')
+        await db.execute(sql`UPDATE news_article SET approved_at = now()
+          WHERE story_id = ${old.story_id}`)
+      const before = await db.execute(sql`SELECT * FROM news_article`)
+      await save('mal', item('p2'))
+      expect((await storyOf('p2')).story_id).not.toBe(old.story_id)
+      const after = await db.execute(sql`SELECT * FROM news_article`)
+      expect(after.rows).toEqual(before.rows)
+    }
+  )
+
+  test('una aprobación en curso no se salta', async () => {
+    await db.execute(sql`DELETE FROM news_article`)
+    await db.execute(sql`DELETE FROM news_signal WHERE url LIKE ${`${host}%`}`)
+    await save('ann', item('r1'))
+    const old = await storyOf('r1')
+    await article(old.story_id, 'draft', 'news-test-race')
+    const client = await pool.connect()
+    try {
+      await client.query('BEGIN')
+      await client.query(
+        'UPDATE news_article SET approved_at = now() WHERE story_id = $1',
+        [old.story_id]
+      )
+      const saving = save('mal', item('r2'))
+      await Bun.sleep(300)
+      await client.query('COMMIT')
+      await saving
+    } finally {
+      client.release()
+    }
+    expect((await storyOf('r2')).story_id).not.toBe(old.story_id)
+  })
+
+  test('un item malo se salta sin perder el resto', async () => {
+    await db.execute(sql`DELETE FROM news_signal WHERE url LIKE ${`${host}%`}`)
+    const saved = await save(
+      'ann',
+      item('ok1'),
+      item('long', { url: `${host}/${'x'.repeat(3000)}` }),
+      item('ftp', { url: 'ftp://news.test/a' }),
+      item('date', { publishedAt: new Date(Number.NaN) }),
+      item('facts', { facts: { dates: ['2027-02-31'] } }),
+      item('db', { title: 'nul \u0000 byte' }),
+      item('ok2')
+    )
+    expect(saved).toBe(2)
+    expect((await signals()).map((r) => r.url)).toEqual([
+      `${host}/ok1`,
+      `${host}/ok2`,
+    ])
+  })
+
+  test('sin la tabla o con NEWS=off no siembra ni falla', async () => {
+    const tasks = async () =>
+      (await db.execute(sql`SELECT 1 FROM ingest.task WHERE source = 'news'`))
+        .rows.length
+    await db.execute(sql`ALTER TABLE news_signal RENAME TO news_signal_off`)
+    const log = spyOn(console, 'log')
+    try {
+      await initializeNewsTasks()
+      await initializeNewsTasks()
+      expect(await tasks()).toBe(0)
+      expect(
+        await fetchNewsFeed({
+          id: 1,
+          payload: { feed: 'ann' },
+        } as unknown as ScrapingTask)
+      ).toBeNull()
+      expect(log.mock.calls).toHaveLength(1)
+    } finally {
+      log.mockRestore()
+      await db.execute(sql`ALTER TABLE news_signal_off RENAME TO news_signal`)
+    }
+    process.env.NEWS = 'off'
+    await initializeNewsTasks()
+    delete process.env.NEWS
+    expect(await tasks()).toBe(0)
   })
 
   test('una tarea por feed encendido, idempotente', async () => {

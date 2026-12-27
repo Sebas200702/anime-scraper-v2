@@ -9,10 +9,12 @@ import { newsFeed } from '../libs/news/feeds.js'
 import type { CatalogIndex } from '../libs/news/titles.js'
 import { newsSignal } from '../schemas/newsSignal.js'
 import type { NewsFacts, NewsFeedResult, NewsItem } from '../types/news.js'
+import { sanitizeError } from '../utils/sanitizeError.js'
 import { catalogIndex } from './news/catalog.js'
 import { linksFor } from './news/links.js'
 import { describeStory, storyFor } from './news/stories.js'
 import type { Tx } from './news/tx.js'
+import { invalidItem } from './news/validate.js'
 import { taskRepository } from './tasks.js'
 
 /** Una URL conocida se actualiza: no se reagrupa ni se duplica. */
@@ -70,8 +72,9 @@ const insert = async (
   })
 }
 
+// `|| 0`: sin fecha o con una inválida (NaN) no descuadra el orden del resto.
 const oldestFirst = (a: NewsItem, b: NewsItem) =>
-  (a.publishedAt?.getTime() ?? 0) - (b.publishedAt?.getTime() ?? 0)
+  (a.publishedAt?.getTime() || 0) - (b.publishedAt?.getTime() || 0)
 
 export const newsRepository = {
   async saveNewsFeed(results: NewsFeedResult[]): Promise<number> {
@@ -79,20 +82,35 @@ export const newsRepository = {
       ? await catalogIndex()
       : new Map()
     let saved = 0
+    const skipped: string[] = []
     for (const result of results) {
       await db.transaction(async (tx) => {
         await tx.execute(
           sql`SELECT pg_advisory_xact_lock(hashtext('anime-scraper:news'))`
         )
         for (const item of [...result.items].sort(oldestFirst)) {
-          if (!(await update(tx, item)))
-            await insert(tx, result.feed, item, index)
-          saved++
+          let reason = invalidItem(item)
+          if (!reason)
+            // Savepoint propio: un item que falle no arrastra al resto.
+            await tx
+              .transaction(async (point) => {
+                if (!(await update(point, item)))
+                  await insert(point, result.feed, item, index)
+              })
+              .then(() => saved++)
+              .catch((error) => {
+                reason = sanitizeError((error as Error)?.message).slice(0, 120)
+              })
+          if (reason) skipped.push(`${item.url.slice(0, 120)}: ${reason}`)
         }
       })
       // Los validadores se guardan solo si los items quedaron escritos.
       await taskRepository.mergeTaskPayload(result.taskId, { ...result.state })
     }
+    if (skipped.length > 0)
+      console.warn(
+        `news: ${skipped.length} item(s) saltados · ${skipped.slice(0, 3).join(' · ')}`
+      )
     return saved
   },
 }

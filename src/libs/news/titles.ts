@@ -59,6 +59,7 @@ export const designator = (text: string): string | null => {
 const SEASON_SUFFIX =
   /\s*(?:\(tv\)|(?:the )?final season|\d+(?:st|nd|rd|th) (?:season|stage)|season \d+|part \d+|\s(?:ii|iii|iv|[2-9]))\s*$/i
 const MOVIE_SUFFIX = /\s*(?:the movie\b.*|movie:.*)$/i
+const DERIVED_HEAD = /(spin[ -]?offs?|sequel|remake|live[ -]action)\s*$/i
 
 const aliases = (title: string): [string, Entry['via']][] => {
   const out: [string, Entry['via']][] = [[title, 'exact']]
@@ -68,7 +69,9 @@ const aliases = (title: string): [string, Entry['via']][] => {
   const movie = base.replace(MOVIE_SUFFIX, '')
   if (movie !== base) out.push([movie, 'subtitle'])
   const head = base.split(':')[0]!
-  if (head !== base && tokens(head).length >= 2) out.push([head, 'subtitle'])
+  // "X Spin-Off: …" no hace de "X Spin-Off" un título.
+  if (head !== base && tokens(head).length >= 2 && !DERIVED_HEAD.test(head))
+    out.push([head, 'subtitle'])
   return out
 }
 

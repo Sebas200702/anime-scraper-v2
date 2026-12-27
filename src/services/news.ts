@@ -1,23 +1,23 @@
-import { FetchError } from '../libs/httpError.js'
 /**
  * Lectura de un feed de noticias: una petición condicional por corrida y, solo
  * donde el feed no trae ids de MAL, la página de cada artículo nuevo, espaciada
  * y con robots.txt. Un bloqueo o challenge no se reintenta ni se rodea.
  */
+import { newsReady } from '../libs/news/enabled.js'
 import { newsFeed } from '../libs/news/feeds.js'
 import { type Fetch, newsGet } from '../libs/news/http.js'
-import { parseMalArticle } from '../libs/news/malPage.js'
+import { type PageDeps, isWall, kindOf, readPages } from '../libs/news/pages.js'
 import { crawlDelayMs, robotsAllows } from '../libs/news/robots.js'
 import { parseFeed } from '../libs/news/rss.js'
 import { onHost } from '../libs/news/url.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
-import { knownNewsUrls } from '../repositories/news/signals.js'
+import { processNewsFeed } from '../processors/news.js'
+import { newsRepository } from '../repositories/news.js'
 import type { ScrapingTask } from '../types/index.js'
 import type { FeedEntry, FeedState, MalRef, NewsFeed } from '../types/news.js'
 
 const ROBOTS_TTL_MS = 24 * 3600_000
-const PAGE_DELAY_MS = 3000
-const MAX_PAGES = 25
+const MAX_CRAWL_DELAY_MS = 30_000
 
 export interface RawFeed {
   feed: NewsFeed
@@ -25,18 +25,12 @@ export interface RawFeed {
   state: FeedState
 }
 
-export interface NewsDeps {
-  fetch?: Fetch
-  sleep?: (ms: number) => Promise<unknown>
-  known?: (urls: string[]) => Promise<Set<string>>
+export interface NewsDeps extends PageDeps {
   now?: () => number
+  ready?: () => Promise<boolean>
+  /** Guarda lo ya leído antes de fallar la tarea. */
+  save?: (raw: RawFeed, task: ScrapingTask) => Promise<unknown>
 }
-
-const kindOf = (error: unknown) =>
-  error instanceof FetchError ? error.kind : 'network'
-
-const isWall = (error: unknown) =>
-  kindOf(error) === 'blocked' || kindOf(error) === 'auth'
 
 const robotsFor = async (
   feed: NewsFeed,
@@ -56,57 +50,25 @@ const robotsFor = async (
   }
 }
 
-/** Añade ids y cuerpo de la página. `false` = reintentar en otra corrida. */
-const readPages = async (
-  raw: RawFeed,
-  robots: string,
-  deps: NewsDeps
-): Promise<boolean> => {
-  const known = await (deps.known ?? knownNewsUrls)(
-    raw.entries.map((e) => e.url)
-  )
-  const sleep = deps.sleep ?? ((ms: number) => Bun.sleep(ms))
-  const delay = Math.max(PAGE_DELAY_MS, crawlDelayMs(robots))
-  const pending = new Set<string>()
-  let pages = 0
-  let stopped = false
-  for (const entry of raw.entries) {
-    if (known.has(entry.url) || !robotsAllows(robots, entry.url)) continue
-    if (stopped || pages >= MAX_PAGES) {
-      pending.add(entry.url)
-      continue
-    }
-    pages++
-    await sleep(delay)
-    try {
-      const res = await newsGet(entry.url, {
-        source: raw.feed.url,
-        fetch: deps.fetch,
-      })
-      const article = parseMalArticle(res.text)
-      entry.refs = article.refs
-      entry.html = article.html || entry.html
-      entry.enriched = true
-    } catch (error) {
-      if (kindOf(error) === 'not_found') continue
-      pending.add(entry.url)
-      stopped ||= isWall(error) || kindOf(error) === 'rate_limit'
-    }
-  }
-  raw.entries = raw.entries.filter((e) => !pending.has(e.url))
-  return pending.size === 0
-}
+const savePartial = (raw: RawFeed, task: ScrapingTask) =>
+  newsRepository.saveNewsFeed([processNewsFeed(raw, task)!])
 
 export const fetchNewsFeed = async (
   task: ScrapingTask,
   _proxy?: unknown,
   deps: NewsDeps = {}
 ): Promise<RawFeed | null> => {
+  if (!(await (deps.ready ?? newsReady)())) return null
   const payload = (task.payload ?? {}) as FeedState & { feed?: string }
   const feed = newsFeed(payload.feed ?? '')
   if (!feed?.enabled || !onHost(feed.url, feed.url)) return null
   try {
     const robots = await robotsFor(feed, payload.robots, deps)
+    const delay = crawlDelayMs(robots.body)
+    if (delay > MAX_CRAWL_DELAY_MS) {
+      console.log(`news: ${feed.id} saltada, Crawl-delay ${delay / 1000} s`)
+      return null
+    }
     if (!robotsAllows(robots.body, feed.url))
       throw new SkippedTaskError('robots:disallowed')
     const res = await newsGet(feed.url, {
@@ -130,10 +92,17 @@ export const fetchNewsFeed = async (
             enriched: false,
           }))
     const raw: RawFeed = { feed, entries, state }
-    if (feed.articlePages && !(await readPages(raw, robots.body, deps))) {
+    if (!feed.articlePages) return raw
+    const pages = await readPages(raw, robots.body, deps)
+    if (!pages.complete) {
       // Sin validadores, la próxima corrida vuelve a ver lo que faltó.
       state.etag = ''
       state.lastModified = ''
+    }
+    // En el último intento se sigue sin lo que faltó: nada muere por una página.
+    if (pages.retry && task.attempts < task.maxAttempts) {
+      await (deps.save ?? savePartial)(raw, task)
+      throw pages.retry
     }
     return raw
   } catch (error) {

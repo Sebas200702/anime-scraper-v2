@@ -32,19 +32,35 @@ const recentStories = async (tx: Tx, at: Date) => {
   return stories
 }
 
-/** La mejor historia existente del mismo hecho, o una nueva. */
+/**
+ * Bloquea la historia y sus artículos hasta el commit: ni una aprobación ni un
+ * artículo nuevo se cuelan. `false` = ya publicada, aprobada o descartada.
+ */
+const lockOpen = async (tx: Tx, storyId: number): Promise<boolean> => {
+  await tx.execute(
+    sql`SELECT 1 FROM news_story WHERE id = ${storyId} FOR UPDATE`
+  )
+  const articles = await tx.execute(sql`SELECT status, approved_at
+    FROM news_article WHERE story_id = ${storyId} FOR UPDATE`)
+  return (articles.rows as { status: string; approved_at: unknown }[]).every(
+    (a) => a.status === 'draft' && a.approved_at === null
+  )
+}
+
+/** La mejor historia abierta del mismo hecho, o una nueva. */
 export const storyFor = async (
   tx: Tx,
   signal: Signal,
   at: Date
 ): Promise<number> => {
-  let best: { id: number; score: number } | undefined
+  const matches: { id: number; score: number }[] = []
   for (const [id, signals] of await recentStories(tx, at)) {
     if (signals.some((s) => s.sourceId === signal.sourceId)) continue
     const score = Math.max(...signals.map((s) => sameStory(signal, s)))
-    if (score > 0 && score > (best?.score ?? 0)) best = { id, score }
+    if (score > 0) matches.push({ id, score })
   }
-  if (best) return best.id
+  for (const { id } of matches.sort((a, b) => b.score - a.score))
+    if (await lockOpen(tx, id)) return id
   const [story] = await tx
     .insert(newsStory)
     .values({ type: signal.type })
@@ -52,17 +68,13 @@ export const storyFor = async (
   return story!.id
 }
 
-/** Tipo y enlaces; nada de esto cambia bajo un artículo publicado o aprobado. */
+/** Tipo y enlaces de una historia abierta (la devolvió `storyFor`). */
 export const describeStory = async (
   tx: Tx,
   storyId: number,
   type: NewsStoryType,
   links: Link[]
 ) => {
-  const locked = await tx.execute(sql`SELECT 1 FROM news_article
-    WHERE story_id = ${storyId}
-      AND (status = 'published' OR approved_at IS NOT NULL) LIMIT 1`)
-  if (locked.rows.length > 0) return
   if (type !== 'other')
     await tx
       .update(newsStory)

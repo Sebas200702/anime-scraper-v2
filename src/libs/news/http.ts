@@ -66,26 +66,42 @@ export const newsGet = async (
         url: target,
         message: `Off-host URL refused: ${target}`,
       })
-    const res = await (options.fetch ?? fetch)(target, {
-      headers,
-      redirect: 'manual',
-      signal: AbortSignal.timeout(TIMEOUT_MS),
-    })
+    let res: Response
+    try {
+      res = await (options.fetch ?? fetch)(target, {
+        headers,
+        redirect: 'manual',
+        signal: AbortSignal.timeout(TIMEOUT_MS),
+      })
+    } catch (error) {
+      throw new FetchError({ kind: 'network', url: target, cause: error })
+    }
     if (res.status === 304) return { status: 304, text: '' }
     const location = res.headers.get('location')
     if (res.status >= 300 && res.status < 400 && location) {
       target = new URL(location, target).toString()
       continue
     }
-    if (!res.ok)
+    const challenged = res.headers.get('cf-mitigated') === 'challenge'
+    if (challenged)
+      throw new FetchError({ kind: 'blocked', url: target, status: res.status })
+    if (!res.ok) {
+      const kind = classifyStatus(res.status)
       throw new FetchError({
-        kind: classifyStatus(res.status),
+        kind,
         url: target,
         status: res.status,
         retryAfterMs: parseRetryAfter(res.headers.get('retry-after')),
+        // "fetch failed": así la cola lo reconoce como fallo pasajero.
+        ...(kind === 'transient'
+          ? {
+              message: `HTTP ${res.status} (transient), fetch failed for ${target}`,
+            }
+          : {}),
       })
+    }
     const text = await readCapped(res, target, options.maxBytes ?? MAX_BYTES)
-    if (res.headers.get('cf-mitigated') === 'challenge' || isWall(text))
+    if (isWall(text))
       throw new FetchError({ kind: 'blocked', url: target, status: res.status })
     return {
       status: res.status,
@@ -101,5 +117,11 @@ export const newsGet = async (
   })
 }
 
-/** Una página de challenge es corta; un artículo que dice "captcha" no lo es. */
-const isWall = (text: string) => text.length < 15_000 && isChallengeBody(text)
+/**
+ * Un challenge es una página HTML corta. Un feed o un robots.txt que digan
+ * "Just a Moment" o "captcha" no lo son.
+ */
+const isWall = (text: string) =>
+  text.length < 15_000 &&
+  /^\s*<(!doctype html|html|head)/i.test(text) &&
+  isChallengeBody(text)

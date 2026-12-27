@@ -43,13 +43,22 @@ const mine = (body: string): Group[] => {
   return own.length ? own : groups.filter((g) => g.agents.includes('*'))
 }
 
+/** Comodines sin expresión regular: sin retroceso, lineal. */
 const matches = (pattern: string, path: string): boolean => {
   const anchored = pattern.endsWith('$')
-  const source = (anchored ? pattern.slice(0, -1) : pattern)
-    .split('*')
-    .map((p) => p.replace(/[.+?^${}()|[\]\\]/g, '\\$&'))
-    .join('.*')
-  return new RegExp(`^${source}${anchored ? '$' : ''}`).test(path)
+  const parts = (anchored ? pattern.slice(0, -1) : pattern).split('*')
+  const last = parts.length - 1
+  if (!path.startsWith(parts[0]!)) return false
+  let at = parts[0]!.length
+  for (let i = 1; i <= last; i++) {
+    const part = parts[i]!
+    if (anchored && i === last)
+      return path.length - part.length >= at && path.endsWith(part)
+    const found = path.indexOf(part, at)
+    if (found < 0) return false
+    at = found + part.length
+  }
+  return !anchored || at === path.length
 }
 
 export const robotsAllows = (body: string, url: string): boolean => {

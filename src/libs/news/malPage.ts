@@ -1,11 +1,12 @@
 /** Página de noticia de MAL: cuerpo y "Related Database Entries". */
 import * as cheerio from 'cheerio'
 import type { MalRef } from '../../types/news.js'
+import { boundedHtml } from './markup.js'
 
 export const parseMalArticle = (
   html: string
 ): { html: string; refs: MalRef[] } => {
-  const $ = cheerio.load(html)
+  const $ = cheerio.load(boundedHtml(html, html.length))
   const refs = new Map<string, MalRef>()
   $('table.news-related-database a[href]').each((_, a) => {
     const match = /\/(anime|manga)\/(\d+)(?:\/|$)/.exec($(a).attr('href') ?? '')

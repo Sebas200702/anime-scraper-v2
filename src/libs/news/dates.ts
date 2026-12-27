@@ -49,6 +49,11 @@ const DATE = new RegExp(
   'gi'
 )
 
+export const isRealDay = (year: number, month: number, day: number) => {
+  const date = new Date(Date.UTC(year, month - 1, day))
+  return date.getUTCMonth() === month - 1 && date.getUTCDate() === day
+}
+
 const pad = (n: number) => String(n).padStart(2, '0')
 const WEEK = 7 * 86_400_000
 
@@ -57,7 +62,7 @@ export const extractDates = (
   text: string,
   publishedAt: Date | null
 ): { date: string; precision: string }[] => {
-  const since = publishedAt ? publishedAt.getTime() - WEEK : null
+  const since = publishedAt?.getTime() ? publishedAt.getTime() - WEEK : null
   const found = new Map<string, string>()
   for (const match of text.matchAll(DATE)) {
     const g = match.groups ?? {}
@@ -68,7 +73,7 @@ export const extractDates = (
     let precision: string
     let end: number
     if (day) {
-      if (day > 31 || !month) continue
+      if (!month) continue
       if (!year) {
         if (!publishedAt) continue
         year = publishedAt.getUTCFullYear()
@@ -76,6 +81,7 @@ export const extractDates = (
         const now = publishedAt.getUTCMonth() + 1
         if (month < now && month + 12 - now <= 4) year++
       }
+      if (!isRealDay(year, month, day)) continue
       value = `${year}-${pad(month)}-${pad(day)}`
       precision = 'day'
       end = Date.UTC(year, month - 1, day)

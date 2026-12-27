@@ -3,34 +3,14 @@
  */
 import * as cheerio from 'cheerio'
 import type { NewsFacts } from '../../types/news.js'
+import { credits } from './credits.js'
 import { extractDates } from './dates.js'
+import { boundedHtml } from './markup.js'
 import { textLines } from './text.js'
 import { normalizeUrl } from './url.js'
 
 /** Deja margen bajo el `CHECK` de 8192 bytes de `news_signal.facts`. */
 const MAX_FACTS_BYTES = 7500
-
-const NAME = "\\p{Lu}[\\p{L}'’.-]*(?: [\\p{L}'’.-]+){0,3}"
-const CREDIT = new RegExp(
-  `^(?<role>${NAME}(?:, ${NAME})*): (?<name>\\p{Lu}[\\p{L}'’.-]*(?: \\p{Lu}[\\p{L}'’.-]*){0,3})(?: \\([^)]*\\))?$`,
-  'u'
-)
-const STAFF =
-  /^(chief |assistant )?(director|series composition|script|screenplay|character design(er)?|music|sound director|art director|original (creator|work|story)|animation( production)?|studio)$/i
-const NOT_CREDIT =
-  /^(official|source|related|read|also|via|image|synopsis|note)/i
-
-const credits = (lines: string[]) => {
-  const cast: string[] = []
-  const staff: string[] = []
-  for (const line of lines) {
-    const g = CREDIT.exec(line)?.groups
-    if (!g?.role || !g.name || line.length > 120 || NOT_CREDIT.test(g.role))
-      continue
-    ;(STAFF.test(g.role) ? staff : cast).push(`${g.role}: ${g.name}`)
-  }
-  return { cast: cast.slice(0, 30), staff: staff.slice(0, 15) }
-}
 
 const YOUTUBE =
   /(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/)([\w-]{11})(?![\w-])/
@@ -78,7 +58,8 @@ export const extractFacts = (input: {
   publishedAt: Date | null
   language: string
 }): NewsFacts => {
-  const lines = textLines(input.html)
+  const html = boundedHtml(input.html)
+  const lines = textLines(html)
   const facts: NewsFacts = { language: input.language }
   const titles = quoted(input.title)
   if (titles.length) facts.titles = titles
@@ -93,9 +74,9 @@ export const extractFacts = (input: {
   const { cast, staff } = credits(lines)
   if (cast.length) facts.cast = cast
   if (staff.length) facts.staff = staff
-  const trailer = YOUTUBE.exec(input.html)?.[1]
+  const trailer = YOUTUBE.exec(html)?.[1]
   if (trailer) facts.trailerUrl = `https://www.youtube.com/watch?v=${trailer}`
-  const site = officialSite(input.html)
+  const site = officialSite(html)
   if (site) facts.officialSite = site
   return capFacts(facts)
 }

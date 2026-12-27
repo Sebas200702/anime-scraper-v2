@@ -546,7 +546,10 @@ Lee feeds, guarda por item el enlace, el titular, la fecha, el tipo de historia
 y hechos sueltos (`news_signal.facts`), agrupa los del mismo hecho
 (`news_story`) y enlaza el catálogo (`news_story_entity`). Nunca guarda el texto
 de una fuente y no escribe artículos. Las tablas son de la app (migración
-`news_*`).
+`news_*`): aquí no hay migración en `drizzle/`, a propósito. Orden de
+despliegue: **primero la migración de la app, después el scraper**. Sin la
+tabla `news_signal` la fuente no siembra ni falla tareas; `NEWS=off` la apaga
+entera.
 
 Corre en `incremental:hot` (cada feed, cada 2 h); `bun run dev news` hace una
 pasada suelta.
@@ -563,7 +566,8 @@ pasada suelta.
 
 Cada variable acepta `on` u `off`. Como lector: User-Agent `AnimeNewsReader`,
 sin proxies, `ETag`/`Last-Modified`, robots.txt (cacheado 24 h en la tarea) y
-`Retry-After`; ante un bloqueo o challenge la tarea queda `skipped`. Solo MAL
+`Retry-After`; ante un bloqueo o challenge la tarea queda `skipped`, y con un
+`Crawl-delay` de más de 30 s la fuente se salta. Solo MAL
 necesita además la página de cada artículo nuevo (ids del catálogo), de a una
 cada 3 s.
 
