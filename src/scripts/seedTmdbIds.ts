@@ -12,6 +12,8 @@
  * Uso: bun run tmdb:seed-ids
  */
 import { sql } from 'drizzle-orm'
+import { confirmRemoteTmdbIds } from '../libs/artworkGate/confirmPairs.js'
+import { artworkGate } from '../libs/artworkGate/index.js'
 import {
   tmdbRemoteId,
   tvdbExtendedUrl,
@@ -28,6 +30,10 @@ const main = async () => {
   //     catálogo y va mucho más rápido).
   if (process.argv.includes('--skip-tvdb')) {
     console.log('· omitida la pasada de remote_ids de TVDB (--skip-tvdb)')
+  } else if (!hasTmdbKey()) {
+    console.log(
+      '· sin TMDB_API_KEY: los remote_ids de TVDB no se pueden confirmar'
+    )
   } else {
     const token = await authenticate()
     const withTvdb = (
@@ -42,7 +48,9 @@ const main = async () => {
       type: string | null
     }[]
 
+    await artworkGate.prime(withTvdb.map((row) => row.anime_id))
     let fromTvdb = 0
+    let unconfirmed = 0
     for (let i = 0; i < withTvdb.length; i += 8) {
       const batch = withTvdb.slice(i, i + 8)
       const results = await Promise.all(
@@ -61,7 +69,12 @@ const main = async () => {
               }
             }
             const tmdbId = tmdbRemoteId(json.data?.remoteIds ?? [])
-            return tmdbId ? { animeId: row.anime_id, tmdbId } : null
+            if (!tmdbId) return null
+            const [pair] = await confirmRemoteTmdbIds(artworkGate, [
+              { animeId: row.anime_id, tmdbId, type: row.type },
+            ])
+            if (!pair) unconfirmed++
+            return pair ?? null
           } catch {
             return null
           }
@@ -86,7 +99,9 @@ const main = async () => {
       if ((i + 1) % 500 === 0)
         console.log(`  … ${i + 1}/${withTvdb.length} (tvdb → tmdb)`)
     }
-    console.log(`✓ ${fromTvdb} ids de TMDB sacados de los remote_ids de TVDB`)
+    console.log(
+      `✓ ${fromTvdb} ids de TMDB sacados de los remote_ids de TVDB · ${unconfirmed} sin confirmar (no guardados)`
+    )
   }
 
   // 2) Búsqueda para el resto (si hay key).

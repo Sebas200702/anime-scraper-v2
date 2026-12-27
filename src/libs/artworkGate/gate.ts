@@ -48,11 +48,14 @@ export const createArtworkGate = (deps: GateDeps): ArtworkGate => {
   const check = async (
     malId: number,
     provider: Provider,
-    id: number
+    id: number,
+    only?: OwnerKind
   ): Promise<Resolution> => {
     await prime([malId])
     const context = contexts.get(malId)
-    const kinds = kindsFor(provider, context?.anime.type ?? null)
+    const kinds = only
+      ? [only]
+      : kindsFor(provider, context?.anime.type ?? null)
     let rejected: Resolution = {
       ok: false,
       kind: kinds[0] as OwnerKind,
@@ -77,8 +80,13 @@ export const createArtworkGate = (deps: GateDeps): ArtworkGate => {
     return rejected
   }
 
-  const resolve = async (malId: number, provider: Provider, id: number) => {
-    const result = await check(malId, provider, id)
+  const resolve = async (
+    malId: number,
+    provider: Provider,
+    id: number,
+    only?: OwnerKind
+  ) => {
+    const result = await check(malId, provider, id, only)
     if (!result.ok)
       deps.log(
         `artwork rejected: ${JSON.stringify({

@@ -29,7 +29,13 @@ export type Resolution =
 export interface ArtworkGate {
   /** Loads many anime at once; `resolve` then costs no query for them. */
   prime(malIds: number[]): Promise<void>
-  resolve(malId: number, provider: Provider, id: number): Promise<Resolution>
+  /** `only`: the kind the caller already knows (from a URL or a record). */
+  resolve(
+    malId: number,
+    provider: Provider,
+    id: number,
+    only?: OwnerKind
+  ): Promise<Resolution>
   /** The confirmed kind of `id`, or a `SkippedTaskError`. */
   require(malId: number, provider: Provider, id: number): Promise<OwnerKind>
 }

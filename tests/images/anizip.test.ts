@@ -14,10 +14,17 @@ import {
   createJsonStore,
   createProcessedSet,
 } from '../../src/libs/images/anizip/state.js'
+import { anime, gateOf } from '../artworkGate/fixtures.js'
 
 const payload: AnizipPayload = JSON.parse(
   readFileSync('tests/fixtures/images/anizip/mappings.json', 'utf8')
 )
+/** The identity gate has its own tests; these runs store every title. */
+const acceptAll = {
+  prime: async () => {},
+  resolve: async () => ({ ok: true }) as never,
+  require: async () => 'series' as const,
+}
 const scratch = () => createJsonStore(mkdtempSync(join(tmpdir(), 'az-')))
 
 describe('ani.zip parsing', () => {
@@ -131,6 +138,7 @@ describe('ani.zip client + run', () => {
       writer,
       processed,
       dry: false,
+      gate: acceptAll,
       concurrency: 2,
     })
     expect(report).toMatchObject({
@@ -161,6 +169,7 @@ describe('ani.zip client + run', () => {
       writer,
       processed,
       dry: true,
+      gate: acceptAll,
     })
     expect(wrote).toBe(0)
     expect(report.inserted).toBe(3 - 0)
@@ -193,9 +202,50 @@ describe('ani.zip transient failures', () => {
       } as never,
       processed: await createProcessedSet(scratch()),
       dry: true,
+      gate: acceptAll,
       concurrency: 1,
     })
     expect(report.failed).toBe(1)
     expect(report.fetched).toBe(1)
+  })
+})
+
+describe('runAnizip identity gate', () => {
+  test('stores nothing from an unconfirmed title and counts it', async () => {
+    const saved: unknown[] = []
+    const processed = new Set<string>()
+    const report = await runAnizip([21], {
+      client: {
+        get: async () => ({
+          status: 'ok' as const,
+          mal_id: 21,
+          mappings: { mal_id: 21, thetvdb_id: 5 },
+          images: [
+            {
+              coverType: 'Poster',
+              url: 'https://artworks.thetvdb.com/banners/v4/series/5/p.jpg',
+            },
+          ],
+        }),
+      },
+      writer: {
+        existingKeys: async () => new Set<string>(),
+        save: async (items) => {
+          saved.push(...items)
+          return items.length
+        },
+      },
+      processed: {
+        has: (id) => processed.has(id),
+        add: (id) => void processed.add(id),
+        save: async () => {},
+        size: () => processed.size,
+      },
+      dry: false,
+      gate: gateOf([{ anime: anime(21, 'One Piece'), related: [] }], []),
+    })
+    expect(report.rejected).toBe(1)
+    expect(saved).toEqual([])
+    expect(processed.size).toBe(0)
   })
 })
