@@ -1,8 +1,10 @@
+import { REFUSED_LINKS } from '../libs/character-links/refused.js'
 import { isRealImageUrl } from '../shared/imagePlaceholders.js'
 import {
   normalizeCastRole,
   normalizeRelationType,
 } from '../shared/vocabulary/index.js'
+import { acceptsNameLink } from './anilistNameLink.js'
 import { characterNameKeys, normalizeCharacterName } from './characterName.js'
 
 /**
@@ -22,12 +24,21 @@ export interface CastMember {
   characterId: number
   name: string | null
   anilistId: number | null
+  /** Nicknames of the row. */
+  otherNames?: readonly (string | null)[]
+  nativeName?: string | null
+  /** As the biography states it. */
+  gender?: string | null
+  /** AniList ids Wikidata gives for the row. */
+  knownAnilistIds?: readonly number[]
 }
 
 export interface CastCandidate {
   anilistId: number
   name: string | null
   alternativeNames?: readonly (string | null)[]
+  nativeName?: string | null
+  gender?: string | null
 }
 
 const single = (ids: number[]): number | null => {
@@ -71,10 +82,12 @@ export function matchCastCharacter(
  * `anilistId` → id interno o null. Un match por anilist_id siempre gana; un
  * personaje existente que dos personajes de AniList distintos toman por nombre
  * no lo toma ninguno (p. ej. dos "Guard"). No depende del orden de entrada.
+ * Un enlace por nombre pasa además por `acceptsNameLink`.
  */
 export function matchCastCharacters(
   candidates: readonly CastCandidate[],
-  cast: readonly CastMember[]
+  cast: readonly CastMember[],
+  refused: ReadonlySet<string> = REFUSED_LINKS
 ): Map<number, number | null> {
   const byAnilistId = new Map<number, CastCandidate>()
   for (const c of candidates) {
@@ -104,7 +117,11 @@ export function matchCastCharacters(
     claims.set(hit, (claims.get(hit) ?? 0) + 1)
   }
   for (const [anilistId, hit] of byName) {
-    if (claims.get(hit) === 1) result.set(anilistId, hit)
+    if (claims.get(hit) !== 1 || refused.has(`${hit}:${anilistId}`)) continue
+    const candidate = byAnilistId.get(anilistId)!
+    const member = free.find((m) => m.characterId === hit)!
+    if (acceptsNameLink(candidate, member, [...byAnilistId.values()], cast))
+      result.set(anilistId, hit)
   }
   return result
 }

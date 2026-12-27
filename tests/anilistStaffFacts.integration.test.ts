@@ -120,3 +120,36 @@ describe.skipIf(!RUN)('anilistMedia · character birth date (Postgres)', () => {
     ])
   })
 })
+
+describe.skipIf(!RUN)('anilistMedia · character attributes (Postgres)', () => {
+  const RIDER = 990320
+  const clean = () =>
+    db.execute(sql`DELETE FROM character WHERE mal_id = ${RIDER}`)
+  beforeAll(clean)
+  afterAll(clean)
+
+  test('a wrong match cannot overwrite what is stored (Rider)', async () => {
+    const stored = async () =>
+      (
+        await db.execute(sql`SELECT gender, blood_type, age FROM character
+          WHERE mal_id = ${RIDER}`)
+      ).rows
+    await db.execute(
+      sql`INSERT INTO character (mal_id, name) VALUES (${RIDER}, 'Rider')`
+    )
+    const other = {
+      ...character(0, null),
+      characterId: RIDER,
+      gender: 'Female',
+      bloodType: 'A',
+      age: '17',
+    }
+    await fillCharacterAttributes([other])
+    await fillCharacterAttributes([
+      { ...other, gender: 'Male', bloodType: 'B', age: '40' },
+    ])
+    expect(await stored()).toEqual([
+      { gender: 'Female', blood_type: 'A', age: '17' },
+    ] as never)
+  })
+})

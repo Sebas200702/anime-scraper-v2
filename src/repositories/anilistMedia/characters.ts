@@ -53,7 +53,12 @@ export const insertAnilistOnlyCharacters = async (
   }
 }
 
-/** Atributos de AniList del personaje (AniList gana si trae valor; la fecha solo rellena). */
+/**
+ * Atributos de AniList del personaje. Género, grupo sanguíneo, edad y fecha
+ * solo rellenan: un emparejamiento errado no puede pisar lo guardado. A cambio,
+ * una corrección posterior de AniList ya no llega sola. Los favoritos sí se
+ * actualizan.
+ */
 export const fillCharacterAttributes = async (
   rows: CharacterAttributes[]
 ): Promise<void> => {
@@ -63,9 +68,9 @@ export const fillCharacterAttributes = async (
   )) {
     await db.execute(sql`
       UPDATE character c SET
-        gender = COALESCE(v.gender, c.gender),
-        blood_type = COALESCE(v.blood_type, c.blood_type),
-        age = COALESCE(v.age, c.age),
+        gender = COALESCE(c.gender, v.gender),
+        blood_type = COALESCE(c.blood_type, v.blood_type),
+        age = COALESCE(c.age, v.age),
         favorites = COALESCE(v.favorites, c.favorites),
         date_of_birth = COALESCE(c.date_of_birth, v.birth_date::timestamptz)
       FROM (VALUES ${sql.join(

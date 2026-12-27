@@ -1,4 +1,5 @@
 import { sql } from 'drizzle-orm'
+import { genderFromBio } from '../../libs/character-links/gender.js'
 import { db } from '../../libs/db.js'
 import {
   ANILIST_ONLY_ID_BASE,
@@ -28,6 +29,11 @@ export const loadCasts = async (
     const rows = (
       await db.execute(sql`
         SELECT j.${sql.raw(column)} AS media_id, c.mal_id AS character_id, c.name,
+               c.name_kanji, c.about,
+               ARRAY(SELECT n.nickname FROM character_nickname n
+                 WHERE n.character_id = c.mal_id) AS nicknames,
+               ARRAY(SELECT w.value FROM character_external_id w
+                 WHERE w.character_id = c.mal_id AND w.source = 'anilist') AS known,
                COALESCE(ce.anilist_id, CASE WHEN c.mal_id >= ${ANILIST_ONLY_ID_BASE}::int
                  THEN c.mal_id - ${ANILIST_ONLY_ID_BASE}::int END) AS anilist_id
         FROM ${sql.raw(table)} j
@@ -43,6 +49,10 @@ export const loadCasts = async (
       character_id: number
       name: string | null
       anilist_id: number | null
+      name_kanji: string | null
+      about: string | null
+      nicknames: string[]
+      known: string[]
     }[]
     for (const row of rows) {
       const list = casts.get(Number(row.media_id)) ?? []
@@ -50,6 +60,10 @@ export const loadCasts = async (
         characterId: Number(row.character_id),
         name: row.name,
         anilistId: row.anilist_id === null ? null : Number(row.anilist_id),
+        nativeName: row.name_kanji,
+        gender: genderFromBio(row.about),
+        otherNames: row.nicknames,
+        knownAnilistIds: row.known.map(Number),
       })
       casts.set(Number(row.media_id), list)
     }
