@@ -1,4 +1,5 @@
 import type { ScrapingTask } from 'types/index.js'
+import { RateGate } from '../core/rateGate.js'
 import { fetcher } from '../libs/fetcher.js'
 import { appleCountry, lookupTracks } from '../libs/music/apple/lookup.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
@@ -35,9 +36,14 @@ export interface MusicMetaPayload {
   } | null
 }
 
+/** Apple allows about 20 lookups a minute; shared by every worker. */
+const APPLE_LIMITS = { perMinute: 20 }
+const appleGate = new RateGate()
+
 export const fetchMusicMeta = async (
   task: ScrapingTask,
-  proxy?: ProxyTarget
+  proxy?: ProxyTarget,
+  gate: Pick<RateGate, 'acquire'> = appleGate
 ): Promise<MusicMetaPayload> => {
   const { musicId, spotifyId, appleId, appleUrl } = task.payload as {
     musicId?: number
@@ -80,14 +86,18 @@ export const fetchMusicMeta = async (
     try {
       const found = await lookupTracks(
         [{ appleId, country: appleCountry(appleUrl) }],
-        (url) =>
-          fetcher({
+        async (url) => {
+          await gate.acquire('itunes.apple.com', APPLE_LIMITS)
+          return fetcher({
             url,
             method: 'GET',
             headers: { Accept: 'application/json' },
             agent: proxy,
             timeoutMs: 45_000,
+            // A retry inside the fetcher would not take a slot.
+            retry: { maxAttempts: 1 },
           })
+        }
       )
       appleAnswered = true
       itunes = found.get(appleId) ?? null

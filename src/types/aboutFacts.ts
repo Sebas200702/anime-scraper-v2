@@ -13,6 +13,7 @@ export type SkipReason =
   | 'qualified'
   | 'unknown'
   | 'no_unit'
+  | 'doubtful_unit'
   | 'not_abo'
   | 'unrecognised'
   | 'implausible'

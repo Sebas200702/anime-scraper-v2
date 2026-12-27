@@ -14,7 +14,8 @@ export interface CharacterAttributes {
   nativeName: string | null
   description: string | null
   gender: string | null
-  birthYear: number | null
+  /** ISO timestamp at UTC midnight; null unless AniList knows the full date. */
+  birthDate: string | null
   bloodType: string | null
   age: string | null
   favourites: number | null
@@ -35,16 +36,15 @@ export const insertAnilistOnlyCharacters = async (
       )
       SELECT v.id, v.name, v.native_name, v.description, v.gender, v.blood_type,
              v.age, v.favourites,
-             CASE WHEN v.birth_year IS NOT NULL
-               THEN make_date(v.birth_year, 1, 1) END
+             v.birth_date::timestamptz
       FROM (VALUES ${sql.join(
         batch.map(
           (c) =>
-            sql`(${c.characterId}::int, ${c.name}::text, ${c.nativeName}::text, ${c.description}::text, ${c.gender}::text, ${c.bloodType}::text, ${c.age}::text, ${c.favourites}::int, ${c.birthYear}::int)`
+            sql`(${c.characterId}::int, ${c.name}::text, ${c.nativeName}::text, ${c.description}::text, ${c.gender}::text, ${c.bloodType}::text, ${c.age}::text, ${c.favourites}::int, ${c.birthDate}::text)`
         ),
         sql`, `
       )}) AS v(id, name, native_name, description, gender, blood_type, age,
-                favourites, birth_year)
+                favourites, birth_date)
       ON CONFLICT (mal_id) DO UPDATE SET
         name = COALESCE(NULLIF(EXCLUDED.name, ''), character.name),
         name_kanji = COALESCE(EXCLUDED.name_kanji, character.name_kanji),
@@ -67,19 +67,14 @@ export const fillCharacterAttributes = async (
         blood_type = COALESCE(v.blood_type, c.blood_type),
         age = COALESCE(v.age, c.age),
         favorites = COALESCE(v.favorites, c.favorites),
-        date_of_birth = COALESCE(
-          c.date_of_birth,
-          CASE WHEN v.birth_year IS NOT NULL
-            THEN make_date(v.birth_year, 1, 1)
-          END
-        )
+        date_of_birth = COALESCE(c.date_of_birth, v.birth_date::timestamptz)
       FROM (VALUES ${sql.join(
         batch.map(
           (c) =>
-            sql`(${c.characterId}::int, ${c.gender}::text, ${c.birthYear}::int, ${c.bloodType}::text, ${c.age}::text, ${c.favourites}::int)`
+            sql`(${c.characterId}::int, ${c.gender}::text, ${c.birthDate}::text, ${c.bloodType}::text, ${c.age}::text, ${c.favourites}::int)`
         ),
         sql`, `
-      )}) AS v(character_id, gender, birth_year, blood_type, age, favorites)
+      )}) AS v(character_id, gender, birth_date, blood_type, age, favorites)
       WHERE c.mal_id = v.character_id
     `)
   }

@@ -16,7 +16,7 @@ export const mediaDeepSelection = (charPage: string, staffPage: string) =>
           image { large }
           description(asHtml: false)
           gender
-          dateOfBirth { year }
+          dateOfBirth { year month day }
           bloodType
           age
           favourites

@@ -111,6 +111,13 @@ const LIMITS: Record<Kind, [number, number]> = {
   weight: [1, 1_000_000_000],
 }
 
+/** `160m` alone is most likely a typo for 160 cm; `20 m` is a giant. */
+const isDoubtfulMetres = (text: string): boolean => {
+  const whole = /^(\d{3}) {0,2}(?:m|met(?:er|re)s?)[).]{0,2}$/i.exec(text)
+  const metres = Number(whole?.[1])
+  return metres >= 100 && metres <= 250
+}
+
 export const readMeasure = (kind: Kind, raw: string): Outcome => {
   const unsure = vague(raw)
   if (unsure) return unsure
@@ -131,6 +138,8 @@ export const readMeasure = (kind: Kind, raw: string): Outcome => {
   const chosen = metric.length > 0 ? metric : all
   if (distinct(chosen) > 1) return { skip: 'several_values' }
   const amount = (chosen[0] as Quantity).amount
+  if (kind === 'height' && isDoubtfulMetres(text))
+    return { skip: 'doubtful_unit' }
   const [min, max] = LIMITS[kind]
   if (amount < min || amount > max) return { skip: 'implausible' }
   return { value: Math.round(amount) }

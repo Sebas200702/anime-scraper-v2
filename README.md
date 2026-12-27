@@ -545,7 +545,8 @@ antes de promover, unificá esos duplicados en la base local.
 `bun run enrich:about-facts [--dry] [--limit N] [--allow-remote]` reads the
 labelled lines of `character.about` (`Age:`, `Height:`, `Weight:`,
 `Blood type:`) and fills only empty columns. No network. Several different,
-approximate, qualified or spoiler-only values are skipped and counted.
+approximate, qualified or spoiler-only values are skipped and counted, and so is a
+height of 100 to 250 whole metres (`160m` is most likely 160 cm).
 Birthdays are only counted; `date_of_birth` is never written.
 
 ## Song metadata from Apple

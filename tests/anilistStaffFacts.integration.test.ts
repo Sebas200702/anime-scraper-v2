@@ -3,6 +3,10 @@ import { sql } from 'drizzle-orm'
 import { db } from '../src/libs/db.js'
 import type { AniListMediaProcessorResult } from '../src/processors/anilistMedia.js'
 import { anilistMediaRepository } from '../src/repositories/anilistMedia.js'
+import {
+  fillCharacterAttributes,
+  insertAnilistOnlyCharacters,
+} from '../src/repositories/anilistMedia/characters.js'
 
 /** S2/S5 against Postgres (RUN_DB_TESTS=1): staff 99030x, fill-only by id. */
 const RUN = Boolean(process.env.RUN_DB_TESTS)
@@ -66,5 +70,53 @@ describe.skipIf(!RUN)('anilistMedia · staff facts (Postgres)', () => {
     expect(await rows()).toEqual(expected as never)
     await anilistMediaRepository.saveAnilistMedia([result])
     expect(await rows()).toEqual(expected as never)
+  })
+})
+
+const CHARACTERS = 990310
+
+const character = (offset: number, birthDate: string | null) => ({
+  characterId: CHARACTERS + offset,
+  name: `T${offset}`,
+  nativeName: null,
+  description: null,
+  gender: null,
+  birthDate,
+  bloodType: null,
+  age: null,
+  favourites: null,
+})
+
+describe.skipIf(!RUN)('anilistMedia · character birth date (Postgres)', () => {
+  const clean = () =>
+    db.execute(
+      sql`DELETE FROM character
+          WHERE mal_id BETWEEN ${CHARACTERS} AND ${CHARACTERS + 3}`
+    )
+  beforeAll(clean)
+  afterAll(clean)
+
+  test('a full date is stored at UTC midnight; no date stays empty', async () => {
+    await db.execute(
+      sql`INSERT INTO character (mal_id, name) VALUES (${CHARACTERS}, 'T')`
+    )
+    const rows = [
+      character(0, '1998-04-03T00:00:00Z'),
+      character(1, '2001-12-31T00:00:00Z'),
+      character(2, null),
+    ]
+    await insertAnilistOnlyCharacters(rows.slice(1))
+    await fillCharacterAttributes(rows)
+    const stored = await db.execute(
+      sql`SELECT to_char(date_of_birth AT TIME ZONE 'UTC', 'YYYY-MM-DD HH24:MI') d
+          FROM character
+          WHERE mal_id BETWEEN ${CHARACTERS} AND ${CHARACTERS + 3}
+          ORDER BY mal_id`
+    )
+    expect(stored.rows).toEqual([
+      { d: '1998-04-03 00:00' },
+      { d: '2001-12-31 00:00' },
+      { d: null },
+    ])
   })
 })
