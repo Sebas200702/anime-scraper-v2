@@ -7,6 +7,7 @@ import { aliasesIn } from './aliases.js'
 import type { Claim } from './claims.js'
 import { creditsIn } from './credits.js'
 import { datedFacts } from './dated.js'
+import { deceasedIn, withoutThem } from './deceased.js'
 import { announcerIn, castInHeadline, newTitleIn } from './details.js'
 import { eventsOf } from './event.js'
 import { inlineCreditsIn, pairedCastIn } from './inlineCredits.js'
@@ -88,7 +89,9 @@ const eventFacts = (
         ]
       : []),
   ]
-  const facts = labelled(story, claims)
+  const gone = news === 'death' ? [] : deceasedIn([title, ...sentences], claims)
+  const facts = labelled(story, withoutThem(claims, gone))
+  if (gone.length) facts.deceased = gone
   if (!isRead) return facts
   const said = announcerIn(sentences.slice(0, LEAD))
   const aliases = aliasesIn(sentences, work, title)

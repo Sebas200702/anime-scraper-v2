@@ -50,7 +50,7 @@ const RULES: [NewsEvent, RegExp][] = [
   ],
   [
     'premiere',
-    /\b(premieres?|debuts?|estrena|estreno)\b|\b(film|movie|película)\b.{0,5}\b(opens|sets|se estrena)\b|\b(winter|spring|summer|fall) 20\d\d\b|\b(for|in) 20\d\d\b/i,
+    /\b(premieres?|debuts?|estrena(?! (?:su|un|el|nuevo) (?:\w+ )?(?:episodio|cap[ií]tulo|tráiler|avance|vídeo|video|visual))|estreno)\b|\b(film|movie|película)\b.{0,5}\b(opens|sets|se estrena)\b|\b(winter|spring|summer|fall) 20\d\d\b|\b(for|in) 20\d\d\b/i,
   ],
   ['stream', /\bto stream\b|\bstreams? (on|from)\b/i],
   [
