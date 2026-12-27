@@ -45,7 +45,7 @@ export const planStaffLinks = (
   const claims = new Map<number, number>()
   for (const artist of artists) {
     const kind = artistKind(artist.name)
-    if (kind !== 'single') continue
+    if (kind !== 'single' || artist.merged) continue
     const anime = new Set(artist.animeIds)
     const hits = [...(byName.get(nameKey(artist.name)) ?? [])].filter((s) =>
       s.animeIds.some((id) => anime.has(id))

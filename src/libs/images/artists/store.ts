@@ -19,6 +19,8 @@ export const hasTable = async (name: string): Promise<boolean> =>
 export const loadArtistRows = async (): Promise<ArtistRow[]> =>
   rows<ArtistRow>(sql`
     SELECT a.id, a.name, a.mal_id AS "malId",
+      -- through jsonb: the column does not exist on every database
+      to_jsonb(a)->>'merged_into' IS NOT NULL AS merged,
       COALESCE(array_agg(DISTINCT am.anime_id) FILTER (WHERE am.anime_id IS NOT NULL), '{}') AS "animeIds",
       COALESCE(array_agg(DISTINCT m.title) FILTER (WHERE m.title IS NOT NULL), '{}') AS titles
     FROM artist a
@@ -80,6 +82,7 @@ export const writeLinks = async (
       const res = await tx.execute(sql`
         UPDATE artist SET mal_id = ${l.malId}
         WHERE id = ${l.artistId} AND mal_id IS NULL
+          AND to_jsonb(artist)->>'merged_into' IS NULL
           AND NOT EXISTS (SELECT 1 FROM artist x WHERE x.mal_id = ${l.malId})`)
       if (res.rowCount) done.push(l)
     }

@@ -8,6 +8,8 @@ export interface ArtistRow {
   malId: number | null
   animeIds: number[]
   titles: string[]
+  /** Merged into another row: gets nothing and is nobody's candidate. */
+  merged?: boolean
 }
 
 export type Match =
@@ -36,6 +38,7 @@ export const matchArtists = (
 
   const out = new Map<number, Match>()
   for (const artist of artists) {
+    if (artist.merged) continue
     const candidates = [...(byName.get(nameKey(artist.name)) ?? [])]
     const anime = new Set(artist.animeIds)
     const titles = new Set(artist.titles.map(nameKey))

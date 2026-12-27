@@ -27,6 +27,12 @@ bun run images:artists [--dry] [--limit N] [--refresh] [--step ids|images|links]
 with the reason, covers that show someone else. The import and the production
 export both skip them.
 
+## Merged artists
+
+A row with `artist.merged_into` set gets no ids, image or link, and is not a
+second candidate: only the kept row counts. Its `mal_id` still counts as taken.
+Databases without the column work unchanged.
+
 ## Output
 
 Each run writes `.cache/images/artists/<timestamp>/`: `report.json` (counts,
