@@ -22,8 +22,8 @@ export interface AppleId {
 
 type Json = Record<string, any>
 
-/** Deezer allows about 10 a second; stay far below. */
-const DEEZER_GAP = 1_000
+/** Deezer allows 50 requests in 5 seconds: eight a second. */
+const DEEZER_GAP = 125
 
 const appleHits = (body: unknown): StoreHit[] =>
   ((body as Json)?.results ?? []).flatMap((r: Json) =>
@@ -74,12 +74,13 @@ export const createStores = ({
     return hits
   }
 
-  let queue: Promise<unknown> = Promise.resolve()
-  /** One Deezer call at a time, a gap before each. */
-  const paced = (url: string) => {
-    const run = queue.then(() => wait(DEEZER_GAP)).then(() => deezer(url))
-    queue = run.catch(() => {})
-    return run
+  let next = 0
+  /** Calls start a gap apart, without waiting for the one before. */
+  const paced = async (url: string) => {
+    const at = Math.max(Date.now(), next)
+    next = at + DEEZER_GAP
+    await wait(at - Date.now())
+    return deezer(url)
   }
 
   const appleAsk = (url: string) =>
@@ -89,8 +90,9 @@ export const createStores = ({
     for (let tries = 1; ; tries++) {
       const body = (await paced(url)) as Json
       if (!body?.error) return deezerHits(body)
-      if (tries >= 5) throw new Error(`deezer error ${body.error.code}`)
-      await wait(5_000 * tries)
+      if (tries >= 8) throw new Error(`deezer error ${body.error.code}`)
+      // Code 4 is the quota: every caller steps back.
+      next = Math.max(next, Date.now() + 2_000 * tries)
     }
   }
 

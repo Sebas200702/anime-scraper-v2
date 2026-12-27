@@ -1,6 +1,6 @@
 /** Read-only look at the local database: the artists to identify. */
 import pg from 'pg'
-import type { Artist } from '../../libs/musicbrainz/resolve.js'
+import type { Artist } from '../../libs/musicbrainz/decide.js'
 import { assertLocalDatabase } from '../../libs/wikidata-facts/args.js'
 
 const SELECT = `SELECT a.id, a.name, to_jsonb(a) AS current,

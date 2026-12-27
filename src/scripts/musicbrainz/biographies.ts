@@ -11,9 +11,8 @@ import { summaryOf } from '../../libs/musicbrainz/bio/prose.js'
 import { bioSql, bioUndoSql } from '../../libs/musicbrainz/bio/sql.js'
 import type { Biography } from '../../libs/musicbrainz/bio/sql.js'
 import { articles } from '../../libs/musicbrainz/bio/wikipedia.js'
-import type { Row } from '../../libs/musicbrainz/resolve.js'
-import { DIR, option } from './options.js'
-import { openResults } from './results.js'
+import type { Row } from '../../libs/musicbrainz/decide.js'
+import { DIR, option, readRows } from './options.js'
 
 const GAP_MS = 1_000
 const MAX_TRIES = 6
@@ -33,9 +32,7 @@ const get = async (url: string): Promise<unknown> => {
   }
 }
 
-const main = async () => {
-  const out = `${DIR}/${option('--name') ?? 'full'}`
-  const { rows } = await openResults<Row>(`${out}/results.jsonl`)
+export const writeBiographies = async (out: string, rows: Row[]) => {
   const owners = new Map<string, Row[]>()
   for (const row of rows) {
     const item = row.record?.wikidataId
@@ -72,4 +69,7 @@ const main = async () => {
   )
 }
 
-if (import.meta.main) await main()
+if (import.meta.main) {
+  const out = `${DIR}/${option('--name') ?? 'full'}`
+  await writeBiographies(out, await readRows<Row>(`${out}/results.jsonl`))
+}

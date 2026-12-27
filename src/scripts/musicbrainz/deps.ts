@@ -2,25 +2,16 @@
  * MusicBrainz from the local index; Wikidata, Apple and Deezer from their
  * services, one request at a time each and cached under one dir.
  */
-import { createReadStream } from 'node:fs'
 import { transportGet } from '../../libs/images/music/http.js'
 import { createJsonStore } from '../../libs/images/music/state.js'
 import { createSparqlClient } from '../../libs/images/wikidata/client.js'
 import { transportGet as sparqlGet } from '../../libs/images/wikidata/http.js'
 import { createAppleGet } from '../../libs/music/apple/http.js'
-import { splitLines } from '../../libs/musicbrainz/dump/lines.js'
+import type { Source } from '../../libs/musicbrainz/api.js'
 import { indexSource } from '../../libs/musicbrainz/dump/source.js'
 import { cleanStore } from '../../libs/musicbrainz/occupations.js'
-import type { Deps } from '../../libs/musicbrainz/resolve.js'
 import { createStores } from '../../libs/musicbrainz/stores.js'
-import { DIR, INDEX_DIR } from './options.js'
-
-const readRows = async <T>(path: string): Promise<T[]> => {
-  const rows: T[] = []
-  for await (const line of splitLines(createReadStream(path, 'utf8')))
-    if (line) rows.push(JSON.parse(line) as T)
-  return rows
-}
+import { DIR, INDEX_DIR, readRows } from './options.js'
 
 /** Calls one after another: each source paces itself on the previous call. */
 export const serial = <A extends unknown[], R>(
@@ -34,7 +25,13 @@ export const serial = <A extends unknown[], R>(
   }
 }
 
-export const createDeps = async (): Promise<Deps> => {
+export const createSource = async (): Promise<Source> =>
+  indexSource(
+    await readRows(`${INDEX_DIR}/artists.jsonl`),
+    await readRows(`${INDEX_DIR}/credits.jsonl`)
+  )
+
+export const createServices = () => {
   const sparql = createSparqlClient({
     http: sparqlGet,
     store: cleanStore(createJsonStore(`${DIR}/wikidata`)),
@@ -42,11 +39,8 @@ export const createDeps = async (): Promise<Deps> => {
     requireBindings: true,
   })
   return {
-    brainz: indexSource(
-      await readRows(`${INDEX_DIR}/artists.jsonl`),
-      await readRows(`${INDEX_DIR}/credits.jsonl`)
-    ),
-    sparql: { query: serial(sparql.query) },
+    // Two or three queries at a time are welcome.
+    sparql,
     stores: createStores({
       store: createJsonStore(`${DIR}/stores`),
       apple: serial(createAppleGet()),

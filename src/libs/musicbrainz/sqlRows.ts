@@ -1,5 +1,5 @@
 /** Inserts of ids, facts, links and members, each only where nothing is. */
-import type { Row } from './resolve.js'
+import type { Row } from './decide.js'
 import { SAME, statements, text, who } from './sqlBase.js'
 
 /** A MusicBrainz id two of our rows resolve to is stored for neither. */

@@ -1,21 +1,24 @@
 /**
- * Who each artist is on MusicBrainz and what would be stored, from the index
- * `indexDumps.ts` builds. Reads the local database only; writes under `.cache/musicbrainz/<name>/`. Stop it at any
- * time: the same command goes on where it was.
+ * Who each artist is on MusicBrainz and what would be stored, in passes: the
+ * dump index alone, Wikidata, then a store for the song that is missing. Reads
+ * the local database only; writes under `.cache/musicbrainz/<name>/`, again
+ * after each pass. Every answer is cached: run it again to go on.
  *
  * Usage: DATABASE_URL=... bun run artists:musicbrainz
  *        --all | --sample N [--seed text] | --id 10043,...  [--name dir]
+ *        [--local]  stop after the first pass
  */
 import { existsSync, readFileSync } from 'node:fs'
-import { appendFile, writeFile } from 'node:fs/promises'
+import { mkdir, writeFile } from 'node:fs/promises'
 import { CONFIG } from '../../config/config.js'
-import type { Row } from '../../libs/musicbrainz/resolve.js'
-import { createDeps } from './deps.js'
-import { drain } from './drain.js'
+import { writeBiographies } from './biographies.js'
+import { createServices, createSource } from './deps.js'
 import { openDatabase } from './load.js'
-import { DIR, option } from './options.js'
-import { tableOf, totalsOf } from './report.js'
-import { openResults } from './results.js'
+import { DIR, log, option } from './options.js'
+import { localPass, wikidataPass } from './passes.js'
+import { picturePass } from './pictures.js'
+import { applePass, deezerPass, linkedPass, openOnes } from './storePasses.js'
+import { writeRun } from './writeSql.js'
 
 /** Two runs would double the request rate. */
 const lock = async (path: string) => {
@@ -36,27 +39,50 @@ const main = async () => {
   const name =
     option('--name') ?? (all ? 'full' : size ? `sample-${size}` : 'ids')
   const out = `${DIR}/${name}`
-  const results = await openResults<Row>(`${out}/results.jsonl`)
+  await mkdir(out, { recursive: true })
   await lock(`${DIR}/run.pid`)
   const db = await openDatabase(CONFIG.DATABASE_URL)
-  const artists = await (all
+  const list = await (all
     ? db.all()
     : size
       ? db.sample(size, option('--seed') ?? 'mb-1')
       : db.byId(ids))
   await db.close()
-  await drain(artists, await createDeps(), results, async (row) => {
-    if (row.picture)
-      await appendFile(
-        `${out}/deezer-pictures.jsonl`,
-        `${JSON.stringify(row.picture)}\n`
-      )
-    await results.add(row)
-  })
-  const totals = totalsOf(results.rows)
-  await writeFile(`${out}/totals.json`, JSON.stringify(totals, null, 2))
-  await writeFile(`${out}/report.md`, tableOf(results.rows))
-  console.log(JSON.stringify(totals))
+  const artists = new Map(list.map((a) => [a.id, a]))
+
+  const source = await createSource()
+  let rows = await localPass(list, source)
+  const save = async (pass: string) => {
+    const totals = await writeRun(out, rows)
+    log(`${pass}: ${JSON.stringify(totals)}`)
+  }
+  await save('pass 1, index only')
+  log(`one namesake without our song: ${openOnes(rows, artists).length}`)
+  if (process.argv.includes('--local')) return
+
+  const { sparql, stores } = createServices()
+  rows = await wikidataPass(rows, artists, source, sparql)
+  await save('pass 2, wikidata')
+
+  /** Rows a store confirmed are filled like the rest. */
+  const refill = async (pass: string) => {
+    rows = await wikidataPass(rows, artists, source, sparql)
+    await save(pass)
+  }
+  await deezerPass(openOnes(rows, artists), stores, source)
+  await refill('pass 3, deezer')
+  await writeBiographies(out, rows)
+  await picturePass(rows, artists, stores)
+  await save('pictures')
+
+  await linkedPass(openOnes(rows, artists), stores, source)
+  await refill('apple, linked tracks')
+  await applePass(openOnes(rows, artists), stores, source, () =>
+    refill('apple, search')
+  )
+  await refill('apple, search')
+  await writeBiographies(out, rows)
+  log('finished')
 }
 
 if (import.meta.main) {

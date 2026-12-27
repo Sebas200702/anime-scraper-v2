@@ -42,7 +42,7 @@ export const wikidataDrafts = async (
 ): Promise<Drafted> => {
   const drafts = new Map<number, Draft>()
   const noLinks = new Set<number>()
-  for (const part of chunk(items, 50)) {
+  for (const part of chunk(items, 200)) {
     const json = await client.query(itemsQuery(part))
     const claims = parseExtras(json, new Set(part.map((i) => i.id)))
     for (const { id, name, item } of part) {

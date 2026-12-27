@@ -1,5 +1,5 @@
 /** Totals and a readable table of the rows resolved so far. */
-import type { Row } from '../../libs/musicbrainz/resolve.js'
+import type { Row } from '../../libs/musicbrainz/decide.js'
 
 const DATES = [
   'birthday',

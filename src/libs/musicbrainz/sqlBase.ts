@@ -1,6 +1,6 @@
 /** Shared by the load and undo SQL. */
 import { chunk } from '../../utils/chunk.js'
-import type { Row } from './resolve.js'
+import type { Row } from './decide.js'
 
 export const JOURNAL = 'musicbrainz_load_journal'
 
