@@ -383,8 +383,9 @@ huecos (`COALESCE`): nunca pisa un `tvdb_id` ya guardado con un match por títul
 ## 11. Removing artwork of another title
 
 `src/scripts/images/foreignArtworkAudit.ts` writes the report;
-`src/scripts/images/foreignArtworkCleanup.ts` turns it into two SQL files in
-`.cache/images/foreign-artwork/`:
+`src/scripts/images/foreignArtworkCleanup.ts` turns it into three SQL files in
+`.cache/images/foreign-artwork/` (`--report` and `--out` change the input and
+output directories):
 
 ```bash
 bun src/scripts/images/foreignArtworkCleanup.ts            # dry run: files and counts
@@ -399,7 +400,44 @@ psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f undo.sql       # restores
 `cleanup.sql` is one transaction and safe to run twice. It matches rows by
 natural key, changes an id or title only while it still holds the audited
 value, and first copies what it touches into `ingest.*_foreign_removed_20261226`
-tables, which `undo.sql` reads. It deletes only `foreign` art, never the last
+tables, which `undo.sql` reads. `local-fix.sql` is for a database an earlier
+plan already cleaned: in one transaction it restores from those tables, drops
+the restored backup entries and cleans with the new plan. It deletes only `foreign` art, never the last
 poster of an anime, and leaves episode air dates alone (the dry run lists
 them). Tasks of a removed id are re-armed with the replacement or marked
 `skipped` without the id.
+
+A URL id proves the owner of a row only while that record still lists at least
+one of the images; otherwise the row is `unattributed`, because TVDB reuses
+record numbers. A title match without genres needs other proof of animation.
+`review` entries settled by looking at the images are recorded in
+`src/libs/images/foreignArtwork/judged.json`, which the audit reads.
+
+## 12. Refilling artwork after the cleanup
+
+Local database only; `refill.sql` carries the result elsewhere with no fetching.
+Outputs go to `.cache/images/foreign-artwork/v2/`. The provider quota may be
+shared: the scripts default to 2 TVDB and 4 TMDB requests in flight.
+
+```bash
+R=src/scripts/images/artworkRefill.ts; V=.cache/images/foreign-artwork/v2
+bun $R baseline                 # once, before any write
+bun $R targets                  # ids-affected, ids-missing, ids-seed
+bun src/scripts/seedTvdbIds.ts --ids-file $V/ids-seed.txt
+bun src/scripts/seedTmdbIds.ts --ids-file $V/ids-seed.txt
+# own art first on every provider, then what a movie may borrow
+for phase in --own-only ''; do
+  for s in tvdbArtworks tmdbArt; do
+    bun src/scripts/images/$s.ts --ids-file $V/ids-affected.txt --all $phase
+    bun src/scripts/images/$s.ts --ids-file $V/ids-missing.txt --gaps $phase
+  done
+done
+bun $R audit && bun $R coverage
+bun $R sql                      # refill.sql and refill-undo.sql
+```
+
+- `--dry` writes nothing to the database. Seeds then take `--out ids.json`, the
+  art scripts `--overlay ids.json` and `--out offered.json`.
+- A movie confirmed only as part of a franchise series gets the types it has
+  none of, and never that series' posters. This applies to these scripts, not
+  to the queue tasks.

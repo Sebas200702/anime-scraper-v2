@@ -17,9 +17,18 @@
  * Solo rellena huecos: el upsert usa COALESCE, así que un `tvdb_id` ya guardado
  * (resuelto por MAL id) nunca se sobrescribe con una coincidencia por título.
  *
- * Uso: bun run tvdb:seed-ids
+ * Uso: bun run tvdb:seed-ids [--mal-id 1,2 | --ids-file f] [--limit N]
+ *   [--concurrency N] [--dry --out ids.json]
+ *
+ * Recorre los animes por `members` (o en el orden de la lista dada). `--dry`
+ * no escribe en la base: deja los ids hallados en `--out`.
  */
+import { writeFile } from 'node:fs/promises'
+import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
+import { parseRefillArgs } from '../libs/images/artworkRefill/args.js'
+import { fetchBackoff } from '../libs/images/artworkRefill/backoff.js'
+import { onlyIds } from '../libs/images/artworkRefill/idsSql.js'
 import { authenticate } from '../libs/tvdb.js'
 import { animeMappingRepository } from '../repositories/animeMapping.js'
 import {
@@ -34,75 +43,83 @@ const search = async (token: string, query: string): Promise<Candidate[]> => {
   // Sin filtro de tipo: las películas de MAL están en TVDB como `movie` y las
   // series como `series`; el filtro se aplica al comparar.
   const url = `${TVDB_BASE}/search?query=${encodeURIComponent(query)}&limit=10`
-  const res = await fetch(url, {
+  const res = await fetchBackoff(url, {
     headers: { Authorization: `Bearer ${token}` },
-    signal: AbortSignal.timeout(20_000),
   })
-  if (!res.ok) return []
+  if (!res.ok) throw new Error(`TVDB search: HTTP ${res.status}`)
   const json = (await res.json()) as { data?: Candidate[] }
   return json.data ?? []
 }
 
 const main = async () => {
+  const args = parseRefillArgs(process.argv.slice(2))
   const token = await authenticate()
   const rows = (
-    await db.execute(`
+    await db.execute(sql`
       SELECT a.mal_id, a.title, a.title_english, a.title_japanese, a.year,
         a.type
       FROM anime a
       LEFT JOIN anime_external_ids x ON x.anime_id = a.mal_id
-      WHERE x.tvdb_id IS NULL
-      ORDER BY a.mal_id
+      WHERE x.tvdb_id IS NULL AND ${onlyIds('a.mal_id', args.malIds)}
+      ORDER BY a.members DESC NULLS LAST, a.mal_id
     `)
   ).rows as unknown as (TvdbCandidateRow & { mal_id: number })[]
+  if (args.malIds.length > 0) {
+    const order = new Map(args.malIds.map((id, i) => [id, i]))
+    rows.sort((a, b) => (order.get(a.mal_id) ?? 0) - (order.get(b.mal_id) ?? 0))
+  }
+  const targets = rows.slice(0, args.limit)
 
-  console.log(`buscando id de TVDB para ${rows.length} animes…`)
+  console.log(`buscando id de TVDB para ${targets.length} animes…`)
 
   let found = 0
   let ambiguous = 0
   let errors = 0
-  const pending: { malId: number; tvdbId: number }[] = []
+  const all: { malId: number; tvdbId: number }[] = []
+  let pending: typeof all = []
+  // Se guarda por tandas: cortar la corrida no pierde lo ya buscado.
+  const flush = async () => {
+    const batch = pending
+    pending = []
+    if (args.dry) {
+      if (args.out) await writeFile(args.out, JSON.stringify(all))
+    } else await animeMappingRepository.seedTvdbIdsBatch(batch)
+  }
 
-  // La búsqueda va en paralelo (TVDB aguanta ~16 req/s con la clave) pero sin
-  // pasarse: 6 en vuelo.
-  const CONCURRENCY = 6
   let cursor = 0
   const worker = async () => {
-    while (cursor < rows.length) {
+    while (cursor < targets.length) {
       const index = cursor++
-      const row = rows[index]
+      const row = targets[index]
       if (!row) continue
       const query = row.title_english || row.title
       try {
         const picked = pickTvdbId(await search(token, query), row)
         if (picked.tvdbId) {
-          pending.push({ malId: row.mal_id, tvdbId: picked.tvdbId })
+          const hit = { malId: row.mal_id, tvdbId: picked.tvdbId }
+          all.push(hit)
+          pending.push(hit)
           found++
         }
         if (picked.ambiguous) ambiguous++
       } catch {
         errors++
       }
+      if (pending.length >= 200) await flush()
       if ((index + 1) % 1000 === 0) {
         console.log(
-          `  … ${index + 1}/${rows.length} · ${found} con id · ${ambiguous} ambiguos · ${errors} errores`
+          `  … ${index + 1}/${targets.length} · ${found} con id · ${ambiguous} ambiguos · ${errors} errores`
         )
       }
     }
   }
-  await Promise.all(Array.from({ length: CONCURRENCY }, worker))
+  // La cuota de la clave se comparte con otras corridas: 2 en vuelo.
+  await Promise.all(Array.from({ length: args.concurrency || 2 }, worker))
+  await flush()
 
-  for (let i = 0; i < pending.length; i += 1000) {
-    const batch = pending.slice(i, i + 1000)
-    await animeMappingRepository.seedTvdbIdsBatch(batch)
-  }
-
-  const total = await db.execute(
-    'SELECT count(*)::int AS n FROM anime_external_ids WHERE tvdb_id IS NOT NULL'
-  )
   console.log(
-    `✓ ${found} ids asignados · ${ambiguous} ambiguos descartados · ${errors} errores · ` +
-      `total con tvdb_id: ${(total.rows[0] as { n: number }).n}`
+    `✓ ${found} ids ${args.dry ? 'hallados (DRY RUN, sin escribir)' : 'asignados'} · ` +
+      `${ambiguous} ambiguos descartados · ${errors} errores`
   )
   process.exit(0)
 }
