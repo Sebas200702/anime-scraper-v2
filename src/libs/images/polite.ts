@@ -15,7 +15,7 @@ export const politeFetch = async (
   wait: (ms: number) => Promise<unknown> = Bun.sleep,
   timeoutMs = 30_000,
   /** Asked before each new attempt; `false` returns the refusal. */
-  retry?: (afterMs: number) => Promise<boolean>
+  retry?: (afterMs: number, status: number) => Promise<boolean>
 ): Promise<Response> => {
   for (let attempt = 1; ; attempt++) {
     const signal = AbortSignal.timeout(timeoutMs)
@@ -25,7 +25,7 @@ export const politeFetch = async (
       parseRetryAfter(res.headers.get('retry-after'), Date.now()) ??
       BACKOFF_MS * attempt
     if (attempt === MAX_ATTEMPTS || after > MAX_WAIT_MS) return res
-    if (retry && !(await retry(after))) return res
+    if (retry && !(await retry(after, res.status))) return res
     await wait(after)
   }
 }

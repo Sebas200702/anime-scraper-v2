@@ -18,6 +18,11 @@ export interface AuthorOptions {
   parallel?: number
   /** Passes over the whole backlog until they stop finding pictures. */
   drain?: boolean
+  /** Most passes, and the share (%) of new pictures that earns another. */
+  passes?: number
+  minYield?: number
+  /** Minutes between two requests of one handle in a run. */
+  gap?: number
   log?: (line: string) => void
 }
 
@@ -30,11 +35,14 @@ export const authorSteps = (
     dailyCap = DAILY_REQUESTS,
     parallel = 1,
     drain = false,
+    passes,
+    minYield,
+    gap,
     log = console.log,
   }: AuthorOptions = {}
 ): Step[] => {
   const today = () => new Date(now()).toISOString().slice(0, 10)
-  let refused = false
+  let refused: number | undefined
   /** The deadline of the batch being run. */
   let until = Number.POSITIVE_INFINITY
   const inTime = (afterMs: number) => now() + afterMs < until
@@ -42,17 +50,21 @@ export const authorSteps = (
   let handles: Promise<Map<number, string>> | undefined
   const own = () => (handles ??= store.ownHandles(db))
   const stop = () => {
-    if (refused) throw new Error('FxEmbed refused the requests; run stopped')
+    if (refused !== undefined)
+      throw new Error(
+        `FxEmbed refused the requests (HTTP ${refused}); run stopped`
+      )
   }
   const ask: Ask = async (handle) => {
     stop()
     if (!(await take())) return null
     const profile = await profiles.resolve(
       handle,
-      async (afterMs) => !refused && inTime(afterMs) && (await take())
+      async (afterMs) =>
+        refused === undefined && inTime(afterMs) && (await take())
     )
     // Sticks: answers still in flight must not clear it.
-    refused ||= profile.kind === 'blocked'
+    if (profile.kind === 'blocked') refused ??= profile.status ?? 0
     stop()
     return profile
   }
@@ -63,7 +75,7 @@ export const authorSteps = (
     intervalDays: 30,
     soonDays: 3,
     // A draining run takes the backlog whole: its passes are over all of it.
-    batch: drain ? Number.MAX_SAFE_INTEGER : 1_000,
+    batch: drain || passes ? Number.MAX_SAFE_INTEGER : 1_000,
     candidates: () => store.pictureless(db),
     async run(ids, deadline = Number.POSITIVE_INFINITY) {
       until = deadline
@@ -86,6 +98,9 @@ export const authorSteps = (
           deadline,
           parallel,
           drain,
+          passes,
+          minYield: minYield === undefined ? undefined : minYield / 100,
+          gapMs: gap === undefined ? undefined : gap * 60_000,
           onPass: (pass, asked, found) =>
             log(`images:authors pass ${pass}: asked ${asked}, found ${found}`),
         },
@@ -117,7 +132,12 @@ export const authorSteps = (
       until = deadline
     },
     handle: async (id) => (await own()).get(id),
-    clock: { now, wait, parallel },
+    clock: {
+      now,
+      wait,
+      parallel,
+      gapMs: gap === undefined ? undefined : gap * 60_000,
+    },
   })
 
   return [check, fill]

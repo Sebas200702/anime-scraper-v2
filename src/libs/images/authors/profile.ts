@@ -2,6 +2,7 @@
  * The two requests of the author pictures: FxEmbed's documented profile API
  * and a HEAD of a stored picture. Nothing ever goes to x.com.
  */
+import { parseRetryAfter } from '../../httpError.js'
 import { politeFetch } from '../polite.js'
 import { pictureUrl } from './handle.js'
 
@@ -10,6 +11,8 @@ const HEADERS = { 'User-Agent': 'anime-catalogue-enrich/1.0' }
 /** Requests a second, far under FxEmbed's 1,000 a minute. */
 export const DEFAULT_RATE = 2
 export const MAX_RATE = 8
+/** A 429 is waited out at least this long. */
+const REFUSAL_WAIT_MS = 10 * 60_000
 
 export type Profile =
   | { kind: 'picture'; url: string }
@@ -18,19 +21,29 @@ export type Profile =
   /** 404: unreliable, asked again on a later day. */
   | { kind: 'miss' }
   | { kind: 'error' }
-  /** Refused: no more requests in this run. */
-  | { kind: 'blocked' }
+  /** Refused for good: no more requests in this run. */
+  | { kind: 'blocked'; status?: number }
 
 export type Probe = 'ok' | 'gone' | 'unknown'
 
 /** Whether a refused request may be tried again after `afterMs`. */
-export type Retry = (afterMs: number) => Promise<boolean>
+export type Retry = (afterMs: number, status?: number) => Promise<boolean>
 
 export interface ProfileDeps {
   fetch?: (url: string, init?: RequestInit, retry?: Retry) => Promise<Response>
   wait?: (ms: number) => Promise<unknown>
   now?: () => number
   rate?: number
+  log?: (line: string) => void
+}
+
+const read = async (res: Response): Promise<Profile> => {
+  if (res.status === 404) return { kind: 'miss' }
+  if (!res.ok) return { kind: 'error' }
+  const body = (await res.json()) as { user?: { avatar_url?: unknown } }
+  if (!body.user) return { kind: 'error' }
+  const url = pictureUrl(body.user.avatar_url)
+  return url ? { kind: 'picture', url } : { kind: 'none' }
 }
 
 export const createProfiles = ({
@@ -38,10 +51,14 @@ export const createProfiles = ({
   wait = Bun.sleep,
   now = Date.now,
   rate = DEFAULT_RATE,
+  log = console.log,
 }: ProfileDeps = {}) => {
   let free = 0
   let gap = 1_000 / rate
-  /** A 429 or `Retry-After`: everything pauses and slows to the default. */
+  let refusals = 0
+  /** The status that ended the requests of this run. */
+  let stopped: number | undefined
+  /** A 503 with `Retry-After`: everything pauses and slows to the default. */
   const backOff = (ms: number) => {
     gap = Math.max(gap, 1_000 / DEFAULT_RATE)
     free = Math.max(free, now() + ms)
@@ -51,6 +68,13 @@ export const createProfiles = ({
     send ??
     ((url: string, init?: RequestInit, retry?: Retry) =>
       politeFetch(url, init, backOff, undefined, retry))
+  /** FxEmbed's 429 is handled in `resolve`, never retried underneath. */
+  const api = (url: string, retry?: Retry) =>
+    paced(
+      url,
+      undefined,
+      async (ms, status) => status !== 429 && (retry ? retry(ms, status) : true)
+    )
   const paced = async (url: string, init?: RequestInit, retry?: Retry) => {
     // The slot is taken before waiting: requests in flight do not share one.
     const at = Math.max(now(), free)
@@ -61,16 +85,27 @@ export const createProfiles = ({
 
   return {
     async resolve(handle: string, retry?: Retry): Promise<Profile> {
+      const url = API + encodeURIComponent(handle)
       try {
-        const api = API + encodeURIComponent(handle)
-        const res = await paced(api, undefined, retry)
-        if (res.status === 404) return { kind: 'miss' }
-        if (res.status === 403 || res.status === 429) return { kind: 'blocked' }
-        if (!res.ok) return { kind: 'error' }
-        const body = (await res.json()) as { user?: { avatar_url?: unknown } }
-        if (!body.user) return { kind: 'error' }
-        const url = pictureUrl(body.user.avatar_url)
-        return url ? { kind: 'picture', url } : { kind: 'none' }
+        for (;;) {
+          if (stopped) return { kind: 'blocked', status: stopped }
+          const res = await api(url, retry)
+          if (res.status !== 403 && res.status !== 429) return read(res)
+          const after = res.headers.get('retry-after')
+          log(
+            `FxEmbed refusal: HTTP ${res.status}, Retry-After: ${after ?? 'none'}`
+          )
+          const ms = Math.max(
+            parseRetryAfter(after, now()) ?? 0,
+            REFUSAL_WAIT_MS
+          )
+          if (res.status === 429 && ++refusals === 1) {
+            gap *= 2
+            free = Math.max(free, now() + ms)
+            if (!retry || (await retry(ms, 429))) continue
+          }
+          stopped = res.status
+        }
       } catch {
         return { kind: 'error' }
       }

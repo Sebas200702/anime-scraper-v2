@@ -11,6 +11,11 @@ export interface RefreshArgs {
   rate?: number
   dailyCap?: number
   drain?: boolean
+  passes?: number
+  /** Per cent. */
+  minYield?: number
+  /** Minutes. */
+  gap?: number
 }
 
 const positive = (flag: string, value: string | undefined): number => {
@@ -30,6 +35,9 @@ export const parseRefreshArgs = (argv: readonly string[]): RefreshArgs => {
     if (arg === '--dry') args.dry = true
     else if (arg === '--allow-remote') args.allowRemote = true
     else if (arg === '--drain') args.drain = true
+    else if (arg === '--passes') args.passes = positive(arg, argv[++i])
+    else if (arg === '--min-yield') args.minYield = positive(arg, argv[++i])
+    else if (arg === '--gap') args.gap = positive(arg, argv[++i])
     else if (arg === '--daily-cap') args.dailyCap = positive(arg, argv[++i])
     else if (arg === '--rate') {
       args.rate = positive(arg, argv[++i])

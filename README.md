@@ -656,6 +656,9 @@ bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokpl
 | `--rate N` | Autores: peticiones por segundo (2; máximo 8). Un 429 vuelve a 2 |
 | `--daily-cap N` | Autores: peticiones a FxEmbed por día (3000) |
 | `--drain` | Autores: pasadas sobre todo lo pendiente hasta que una halle menos del 2% |
+| `--passes N` | Autores: como mucho N pasadas sobre todo lo pendiente |
+| `--min-yield P` | Autores: otra pasada solo si la anterior halló más del P% |
+| `--gap M` | Autores: minutos entre dos peticiones del mismo usuario (5) |
 
 - Solo rellena huecos. Correcciones, fusiones de artistas y borrados siguen
   siendo manuales (`correct:entity-facts`, `artists:merge`).
@@ -677,7 +680,9 @@ bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokpl
   reintenta hasta dos veces, con 5 minutos entre peticiones del mismo usuario;
   lo que siga faltando vuelve a los 3 días y después cada 30. Máximo 3000
   peticiones al día (reintentos incluidos, también tras un 429 o 503), 2 por
-  segundo. Un rechazo (403 o 429) detiene el paso.
+  segundo. Un 429 se espera lo que diga `Retry-After` (mínimo 10 minutos) y
+  sigue a la mitad de velocidad; un 403, o un segundo rechazo, detiene el paso.
+  Cada rechazo queda en el log con su estado.
 - `images:authors:check`: retira o reemplaza una foto solo si su URL da 404/410
   en dos días distintos (al menos 20 horas), y para retirar además el perfil debe responder sin
   foto, o no existir en dos días distintos. El valor anterior queda en
