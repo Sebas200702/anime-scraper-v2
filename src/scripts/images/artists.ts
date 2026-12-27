@@ -5,6 +5,9 @@
  *
  * Usage: bun run images:artists [--dry] [--limit N] [--refresh]
  *   [--step ids|images|links] [--allow-remote]
+ *
+ * `--export-production <run dir>` only writes `load.sql` and `undo.sql` into
+ * `.cache/images/artists/production/` from that run and its snapshot.
  */
 import { mkdir, writeFile } from 'node:fs/promises'
 import { join } from 'node:path'
@@ -17,12 +20,19 @@ import {
   loadArtists,
   refreshArtists,
 } from '../../libs/images/artists/animethemes.js'
+import { exportProduction } from '../../libs/images/artists/export.js'
 import { parseArtistArgs, runArtists } from '../../libs/images/artists/run.js'
 import * as store from '../../libs/images/artists/store.js'
 import { mediaRepository } from '../../repositories/media.js'
 
 const main = async () => {
   const argv = process.argv.slice(2)
+  if (argv[0] === '--export-production') {
+    if (!argv[1]) throw new Error('--export-production needs the run directory')
+    const out = '.cache/images/artists/production'
+    console.log(await exportProduction(argv[1], out))
+    return
+  }
   const args = parseArtistArgs(argv.filter((a) => a !== '--allow-remote'))
   if (!args.dry) {
     const remote = assertWritableTarget(

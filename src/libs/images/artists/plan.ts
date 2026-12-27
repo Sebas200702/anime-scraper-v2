@@ -1,6 +1,7 @@
 /** Rows to write from the proven matches. */
 import type { NewMedia } from '../../../types/index.js'
 import type { AtArtist } from './animethemes.js'
+import { EXCLUDED_IMAGES } from './exclusions.js'
 import type { Match } from './match.js'
 
 export interface IdRow {
@@ -48,7 +49,7 @@ export const imageRows = (
   at: AtArtist[]
 ): NewMedia[] =>
   proven(matches, at).flatMap(([artistId, a]) =>
-    a.image
+    a.image && !EXCLUDED_IMAGES.has(a.id)
       ? [
           {
             entityType: 'artist' as const,

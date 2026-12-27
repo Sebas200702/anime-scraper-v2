@@ -21,6 +21,12 @@ bun run images:artists [--dry] [--limit N] [--refresh] [--step ids|images|links]
   anime or a matching external id), which go to the review list.
 - AnimeThemes members and groups are not written here.
 
+## Reviewed exclusions
+
+`src/libs/images/artists/exclusions.ts` lists, by AnimeThemes artist id and
+with the reason, covers that show someone else. The import and the production
+export both skip them.
+
 ## Output
 
 Each run writes `.cache/images/artists/<timestamp>/`: `report.json` (counts,
@@ -38,3 +44,17 @@ prove a few more matches by MAL id on the next one.
 held, 157 several artists, 58 shared AnimeThemes artist, 29 several staff, 2
 disagreeing; 37 names to review; 663 groups of duplicate artist rows. 484
 artists stay without a picture because of the skips.
+
+## Production
+
+```
+bun run images:artists --export-production .cache/images/artists/<run>
+```
+
+Writes `load.sql`, `undo.sql` and `SHA256SUMS` into
+`.cache/images/artists/production/`, from the run's own files and the
+`snapshot/` there (JSONL dumps of `artist`, `artist_external_ids` and
+`artist_media` taken right after the run). Apply with `psql -f`, after app
+migration 0054. The load matches artists by id and name, skips merged rows,
+never overwrites, and records what it wrote in `artist_images_load_ledger`;
+the undo removes only those rows.

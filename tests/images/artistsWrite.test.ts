@@ -55,6 +55,14 @@ describe('artist writes', () => {
       },
     ])
   })
+  test('no image for a reviewed wrong cover, ids still written', () => {
+    const excluded = { ...at, id: 91 }
+    const found = new Map<number, Match>([
+      [1, { status: 'proven', at: 91, via: 'name+work' }],
+    ])
+    expect(imageRows(found, [excluded])).toEqual([])
+    expect(idRows(found, [excluded]).length).toBe(1)
+  })
   test('fills only NULL columns of an existing row', () => {
     const rows = idRows(matches, [at])
     const out = planIdWrites(
