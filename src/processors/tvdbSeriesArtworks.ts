@@ -19,11 +19,16 @@ function getTypeName(typeId: number, recordType: string) {
 }
 
 export function processTvdbSeriesArtworks(
-  rawData: TvdbMovieResponse | TvdbSeriesResponse,
+  rawData: (TvdbMovieResponse | TvdbSeriesResponse) & {
+    /** Kind the record was read as; wins over the payload. */
+    recordType?: 'series' | 'movie'
+  },
   task: ScrapingTask
 ) {
   const { anime_id, type } = task.payload as { anime_id: number; type?: string }
-  const recordType = type === 'movie' ? 'movie' : 'series'
+  // Payloads carry the MAL type ('Movie') or the TVDB kind ('movie').
+  const recordType =
+    rawData.recordType ?? (type?.toLowerCase() === 'movie' ? 'movie' : 'series')
 
   if (!rawData.data || !Array.isArray(rawData.data.artworks)) return []
   // Un tvdb_id mal mapeado a una serie de acción real no aporta arte.

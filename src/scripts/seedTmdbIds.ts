@@ -12,6 +12,10 @@
  * Uso: bun run tmdb:seed-ids
  */
 import { sql } from 'drizzle-orm'
+import {
+  tmdbRemoteId,
+  tvdbExtendedUrl,
+} from '../libs/artworkGate/remoteTmdb.js'
 import { db } from '../libs/db.js'
 import { authenticate } from '../libs/tvdb.js'
 import { hasTmdbKey, searchTmdbSeries } from '../services/tmdb.js'
@@ -28,9 +32,15 @@ const main = async () => {
     const token = await authenticate()
     const withTvdb = (
       await db.execute(
-        `SELECT anime_id, tvdb_id FROM anime_external_ids WHERE tvdb_id IS NOT NULL ORDER BY anime_id`
+        `SELECT x.anime_id, x.tvdb_id, a.type FROM anime_external_ids x
+         JOIN anime a ON a.mal_id = x.anime_id
+         WHERE x.tvdb_id IS NOT NULL ORDER BY x.anime_id`
       )
-    ).rows as unknown as { anime_id: number; tvdb_id: number }[]
+    ).rows as unknown as {
+      anime_id: number
+      tvdb_id: number
+      type: string | null
+    }[]
 
     let fromTvdb = 0
     for (let i = 0; i < withTvdb.length; i += 8) {
@@ -39,7 +49,7 @@ const main = async () => {
         batch.map(async (row) => {
           try {
             const response = await fetch(
-              `https://api4.thetvdb.com/v4/series/${row.tvdb_id}/extended`,
+              tvdbExtendedUrl(row.tvdb_id, row.type),
               {
                 headers: { Authorization: `Bearer ${token}` },
                 signal: AbortSignal.timeout(20_000),
@@ -50,14 +60,8 @@ const main = async () => {
                 remoteIds?: { sourceName?: string; id?: string | number }[]
               }
             }
-            const tmdb = (json.data?.remoteIds ?? []).find(
-              (r) =>
-                /themoviedb/i.test(r.sourceName ?? '') &&
-                Number.isFinite(Number(r.id))
-            )
-            return tmdb
-              ? { animeId: row.anime_id, tmdbId: Number(tmdb.id) }
-              : null
+            const tmdbId = tmdbRemoteId(json.data?.remoteIds ?? [])
+            return tmdbId ? { animeId: row.anime_id, tmdbId } : null
           } catch {
             return null
           }

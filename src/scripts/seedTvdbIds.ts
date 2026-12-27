@@ -6,11 +6,12 @@
  * verifica con tres filtros conservadores:
  *
  *   1. el tipo (serie/movie según el tipo de MAL),
- *   2. el año (exacto o ±1 cuando el de MAL es 0/desconocido),
- *   3. el nombre normalizado: uno contiene al otro (MAL escribe
- *      `NARUTO－ナルト－` y el nuestro es `Naruto`).
+ *   2. el año, conocido en ambos lados y a ±1,
+ *   3. un nombre o alias normalizado **igual** a uno de nuestros títulos
+ *      (title, title_english, title_japanese); contenerlo no basta.
  *
- * Si varios candidatos pasan los tres filtros, se descarta (ambiguo): es
+ * Si varios candidatos pasan los tres filtros, se descarta (ambiguo), salvo
+ * que solo uno tenga el año exacto: es
  * preferible quedarse sin banner a colgar la imagen de otra serie.
  *
  * Solo rellena huecos: el upsert usa COALESCE, así que un `tvdb_id` ya guardado
@@ -21,28 +22,13 @@
 import { db } from '../libs/db.js'
 import { authenticate } from '../libs/tvdb.js'
 import { animeMappingRepository } from '../repositories/animeMapping.js'
+import {
+  type TvdbCandidate as Candidate,
+  type TvdbCandidateRow,
+  pickTvdbId,
+} from '../shared/tvdbCandidate.js'
 
 const TVDB_BASE = 'https://api4.thetvdb.com/v4'
-
-/** Normaliza para comparar títulos entre fuentes. */
-const norm = (value: string | null | undefined): string =>
-  (value ?? '')
-    .normalize('NFKD')
-    .replace(/[\u0300-\u036f]/g, '')
-    .toLowerCase()
-    .replace(/[^a-z0-9\u3040-\u30ff\u4e00-\u9faf]+/g, '')
-
-/** Tipo de MAL → tipo de TVDB. */
-const tvdbType = (malType: string | null): string =>
-  malType === 'Movie' ? 'movie' : 'series'
-
-interface Candidate {
-  tvdb_id: string
-  name: string
-  year?: string
-  type?: string
-  aliases?: string[]
-}
 
 const search = async (token: string, query: string): Promise<Candidate[]> => {
   // Sin filtro de tipo: las películas de MAL están en TVDB como `movie` y las
@@ -57,66 +43,18 @@ const search = async (token: string, query: string): Promise<Candidate[]> => {
   return json.data ?? []
 }
 
-/**
- * Desempate entre candidatos válidos: año exacto, luego nombre (no alias) y
- * por último el id más bajo (la serie original suele tener el id más bajo).
- */
-const pick = (candidates: Candidate[], year: number | null): number | null => {
-  if (candidates.length === 0) return null
-  const byYear = year
-    ? candidates.filter((c) => c.year && Number(c.year) === year)
-    : candidates
-  const pool = byYear.length > 0 ? byYear : candidates
-  const exactName = pool.filter((c) => norm(c.name) === norm(c.name))
-  const sorted = [...(exactName.length > 0 ? exactName : pool)].sort(
-    (a, b) => Number(a.tvdb_id) - Number(b.tvdb_id)
-  )
-  return Number(sorted[0]?.tvdb_id)
-}
-
-/** ¿El candidato corresponde a nuestro anime? */
-const matches = (
-  candidate: Candidate,
-  title: string,
-  year: number | null,
-  type: string | null
-): boolean => {
-  if (candidate.type && type && candidate.type !== tvdbType(type)) return false
-
-  if (year && candidate.year) {
-    const candidateYear = Number(candidate.year)
-    if (Number.isFinite(candidateYear) && Math.abs(candidateYear - year) > 1) {
-      return false
-    }
-  }
-
-  const target = norm(title)
-  if (target.length < 3) return false
-  const names = [candidate.name, ...(candidate.aliases ?? [])].map(norm)
-  return names.some(
-    (name) =>
-      name.length >= 3 &&
-      (name === target || name.includes(target) || target.includes(name))
-  )
-}
-
 const main = async () => {
   const token = await authenticate()
   const rows = (
     await db.execute(`
-      SELECT a.mal_id, a.title, a.title_english, a.year, a.type
+      SELECT a.mal_id, a.title, a.title_english, a.title_japanese, a.year,
+        a.type
       FROM anime a
       LEFT JOIN anime_external_ids x ON x.anime_id = a.mal_id
       WHERE x.tvdb_id IS NULL
       ORDER BY a.mal_id
     `)
-  ).rows as unknown as {
-    mal_id: number
-    title: string
-    title_english: string | null
-    year: number | null
-    type: string | null
-  }[]
+  ).rows as unknown as (TvdbCandidateRow & { mal_id: number })[]
 
   console.log(`buscando id de TVDB para ${rows.length} animes…`)
 
@@ -136,25 +74,18 @@ const main = async () => {
       if (!row) continue
       const query = row.title_english || row.title
       try {
-        const candidates = await search(token, query)
-        const valid = candidates.filter((c) =>
-          matches(c, row.title_english || row.title, row.year, row.type)
-        )
-        const unique = new Map(valid.map((c) => [c.tvdb_id, c]))
-        if (unique.size > 0) {
-          const tvdbId = pick([...unique.values()], row.year)
-          if (tvdbId) {
-            pending.push({ malId: row.mal_id, tvdbId })
-            found++
-          }
+        const picked = pickTvdbId(await search(token, query), row)
+        if (picked.tvdbId) {
+          pending.push({ malId: row.mal_id, tvdbId: picked.tvdbId })
+          found++
         }
-        if (unique.size > 1) ambiguous++
+        if (picked.ambiguous) ambiguous++
       } catch {
         errors++
       }
       if ((index + 1) % 1000 === 0) {
         console.log(
-          `  … ${index + 1}/${rows.length} · ${found} con id · ${ambiguous} con candidatos duplicados · ${errors} errores`
+          `  … ${index + 1}/${rows.length} · ${found} con id · ${ambiguous} ambiguos · ${errors} errores`
         )
       }
     }

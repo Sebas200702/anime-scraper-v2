@@ -173,12 +173,24 @@ Un valor inválido aborta con el texto de uso.
 ### Banners y miniaturas: TVDB, TMDB y el cruce de ids
 | Herramienta | Qué hace |
 |---|---|
-| `bun run tvdb:seed-ids` | Busca la serie en TVDB por título+año+tipo y guarda el id (verificado con el nombre de la serie) |
+| `bun run tvdb:seed-ids` | Busca la serie en TVDB por título+año+tipo y guarda el id (nombre o alias **igual** a `title`/`title_english`/`title_japanese`, mismo tipo y año conocido a ±1; varios ids válidos se descartan) |
 | `bun run tvdb:fix-duplicates` | Un id de TVDB compartido por varios animes es un falso positivo del buscador: se conserva solo en el anime cuyo título coincide con el nombre (o alias) de la serie, y se borra la media de la serie equivocada |
-| `bun run tmdb:seed-ids` | Mapea MAL → TMDB: primero con los `remote_ids` de TVDB (**exacto**, sin key) y después con la búsqueda de TMDB (verificada por nombre traducido **y** original, año ±1 y tipo) |
+| `bun run tmdb:seed-ids` | Mapea MAL → TMDB: primero con los `remote_ids` de TVDB (ficha `/movies` para películas y `/series` para el resto, sin key) y después con la búsqueda de TMDB (verificada por nombre traducido **y** original, año ±1 y tipo) |
 | `bun run anilist:seed-ids` | Amplía el enlace a AniList: el bulk por año solo cruzaba por `idMal`; ahora se empareja por **año + título normalizado** (los cortos sin `idMal` en AniList quedan enlazados) |
 | `bun run artists:match-staff` | Relaciona los artistas de música con su persona de MAL por nombre normalizado (los homónimos se descartan) |
 | `bun run artists:merge-duplicates` | Fusiona los artistas que solo difieren en mayúsculas |
+
+**Compuerta de identidad** (`src/libs/artworkGate`)
+- TVDB y TMDB numeran series y películas por separado. Antes de guardar arte,
+  títulos, fechas o stills (tareas `tvdbSeriesArtworks`, `tvdbEpisodes`, `tmdb`
+  y los scripts `images/tvdbArtworks.ts` e `images/tmdbArt.ts`) se lee el título
+  dueño del id: primero en el tipo que implica el anime, y en el otro solo vale
+  si la misma comprobación lo confirma.
+- Se acepta si es el anime o la serie de su franquicia. Si no, no se guarda, se
+  registra `artwork rejected: {...}` y la tarea queda `skipped` con
+  `identity:<provider>:<kind>:<id>:<motivo>`.
+- Cuesta una consulta extra al proveedor por título.
+- Las imágenes de ani.zip aún no pasan por la compuerta.
 
 **Fuentes y su estado**
 - **TVDB** (`TVDB_API_KEY`): artworks de serie (banner, clearlogo, clearart, icon,

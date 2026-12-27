@@ -14,6 +14,8 @@
  * series handled by a real run are skipped (`.cache/images/tvdb`).
  */
 import { sql } from 'drizzle-orm'
+import { artworkGate } from '../../libs/artworkGate/index.js'
+import { splitByOwner } from '../../libs/artworkGate/split.js'
 import { createDbWriter } from '../../libs/images/anizip/db-writer.js'
 import {
   addReport,
@@ -31,8 +33,7 @@ import {
   TVDB_SOURCE,
   artworksForSeries,
 } from '../../libs/images/tvdb/shared.js'
-import { fetchTvdbSeriesArtworks } from '../../services/tvdbSeriesArtworks.js'
-import type { ScrapingTask } from '../../types/index.js'
+import { fetchTvdbExtended } from '../../services/tvdbSeriesArtworks.js'
 import { parseAnizipArgs } from './anizip.js'
 
 const main = async () => {
@@ -56,19 +57,30 @@ const main = async () => {
         WHERE e.tvdb_id IS NOT NULL
       )
       SELECT tvdb_id AS "tvdbId",
-        CASE WHEN bool_and(type = 'Movie') THEN 'Movie' END AS type,
+        CASE WHEN type = 'Movie' THEN 'Movie' END AS type,
         json_object_agg(anime_id, missing)
           FILTER (WHERE cardinality(missing) > 0) AS missing
-      FROM gaps GROUP BY tvdb_id
+      FROM gaps GROUP BY tvdb_id, 2
       HAVING bool_or(cardinality(missing) > 0)
       ORDER BY max(members) DESC NULLS LAST, tvdb_id`)
+    // TVDB numbers movies and series apart: they resume under their own key.
+    const keyOf = (series: SharedSeries) =>
+      series.type === 'Movie' ? `movie-${series.tvdbId}` : `${series.tvdbId}`
     const targets = (rows.rows as unknown as SharedSeries[])
-      .filter((series) => !processed.has(String(series.tvdbId)))
+      .filter((series) => !processed.has(keyOf(series)))
       .slice(0, args.limit)
+    await artworkGate.prime(
+      targets.flatMap((series) => Object.keys(series.missing).map(Number))
+    )
 
     const writer = await createDbWriter()
     const total = emptyInsertReport()
-    const report = { targets: targets.length, fetched: 0, failed: 0 }
+    const report = {
+      targets: targets.length,
+      fetched: 0,
+      rejected: 0,
+      failed: 0,
+    }
     const started = Date.now()
     const queue = [...targets]
 
@@ -77,23 +89,26 @@ const main = async () => {
         const series = queue.shift()
         if (!series) return
         try {
-          const raw = await fetchTvdbSeriesArtworks(
-            {
-              payload: { tvdb_id: series.tvdbId, type: series.type },
-            } as unknown as ScrapingTask,
-            undefined as never
-          )
-          report.fetched++
-          const items = artworksForSeries(
-            raw,
-            series,
-            args.all ? null : SHARED_TYPE_CAPS
-          )
-          addReport(
-            total,
-            await insertFresh(items, TVDB_SOURCE, writer, args.dry)
-          )
-          if (!args.dry) processed.add(String(series.tvdbId))
+          const { groups, rejected } = await splitByOwner(series, artworkGate)
+          report.rejected += rejected
+          for (const group of groups) {
+            const raw = await fetchTvdbExtended(
+              group.tvdbId,
+              group.type === 'Movie' ? 'movie' : 'series'
+            )
+            report.fetched++
+            const items = artworksForSeries(
+              raw,
+              group,
+              args.all ? null : SHARED_TYPE_CAPS
+            )
+            addReport(
+              total,
+              await insertFresh(items, TVDB_SOURCE, writer, args.dry)
+            )
+          }
+          // A rejected anime is checked again on the next run.
+          if (!args.dry && rejected === 0) processed.add(keyOf(series))
         } catch (error) {
           report.failed++
           console.warn(
