@@ -79,9 +79,12 @@ export const safeMarkup = (html: string): string => {
       if (counts.get(name)) while (pop() !== name);
       else out.push(' ')
     } else if (RAW.test(name)) {
-      const close = new RegExp(`</${name}[^>]*>`, 'gi')
+      // The `>` is looked for once: a pattern with it rescans the rest
+      // from every `</script` that lacks one.
+      const close = new RegExp(`</${name}(?![\\w:-])`, 'gi')
       close.lastIndex = at
-      at = close.exec(html) ? close.lastIndex : html.length
+      const gt = close.exec(html) ? html.indexOf('>', close.lastIndex) : -1
+      at = gt < 0 ? html.length : gt + 1
     } else {
       const raw = html.slice(NAME.lastIndex, end)
       const isEmpty = VOID.test(name) || raw.endsWith('/')

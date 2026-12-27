@@ -9,6 +9,7 @@ import { extractFacts } from '../src/libs/news/facts.js'
 import { newsGet } from '../src/libs/news/http.js'
 import { pinnedFetch } from '../src/libs/news/pinnedFetch.js'
 import { isPublicAddress } from '../src/libs/news/publicHost.js'
+import { safeMarkup } from '../src/libs/news/safeMarkup.js'
 
 const SIZE = 1.5 * 1024 * 1024
 const filled = (unit: string, size = SIZE) =>
@@ -42,6 +43,19 @@ describe('news: hostile markup', () => {
   ])('%s at the size limit never throws and takes under 1 s', (unit) => {
     expect(extract(filled(unit))).toBeLessThan(1000)
     expect(extract(filled(unit, 200_000))).toBeLessThan(1000)
+  })
+
+  test.each([
+    ['script', '<script>', '</script'],
+    ['style', '<style>', '</style '],
+    ['comment', '<!--', '-- <!--'],
+    ['CDATA', '<![CDATA[', ']] <![CDATA['],
+    ['open quote', '<a href="', "<a b='"],
+    ['unclosed tag', '<a ', '<b c=d '],
+  ])('%s never closed stays linear', (_, head, unit) => {
+    const started = performance.now()
+    safeMarkup(head + unit.repeat(Math.ceil(SIZE / unit.length)))
+    expect(performance.now() - started).toBeLessThan(1000)
   })
 
   test('ordinary markup keeps its text and links', () => {
