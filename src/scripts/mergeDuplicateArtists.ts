@@ -20,6 +20,8 @@ const main = async () => {
       SELECT lower(trim(name)) AS k,
              array_agg(id ORDER BY id) AS ids
       FROM artist
+      WHERE merged_into IS NULL
+        AND id NOT IN (SELECT merged_into FROM artist WHERE merged_into IS NOT NULL)
       GROUP BY 1
       HAVING count(*) > 1
     `)

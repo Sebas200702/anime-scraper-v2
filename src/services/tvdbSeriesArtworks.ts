@@ -1,29 +1,22 @@
+import type { ScrapingTask } from 'types/index.js'
+import type { TvdbMovieResponse } from 'types/tvdbMoviesApi.js'
+import type { TvdbSeriesResponse } from 'types/tvdbSeriesApi.js'
+import { CONFIG } from '../config/config.js'
+import { type ArtworkGate, artworkGate } from '../libs/artworkGate/index.js'
 import { fetcher } from '../libs/fetcher.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
-import { CONFIG } from '../config/config.js'
-import { authenticate } from '../libs/tvdb.js'
-import type { ScrapingTask } from 'types/index.js'
 import type { ProxyTarget } from '../libs/transport.js'
-import type { TvdbSeriesResponse } from 'types/tvdbSeriesApi.js'
-import type { TvdbMovieResponse } from 'types/tvdbMoviesApi.js'
+import { authenticate } from '../libs/tvdb.js'
 
-export const fetchTvdbSeriesArtworks = async (
-  task: ScrapingTask,
-  agent: ProxyTarget
+/** `/extended` of one title, tagged with the kind it was read as. */
+export const fetchTvdbExtended = async (
+  tvdbId: number,
+  kind: 'series' | 'movie',
+  agent?: ProxyTarget
 ) => {
-  const { tvdb_id, type } = task.payload as {
-    tvdb_id: number
-    type?: string
-  }
-
-  if (!tvdb_id) {
-    // Igual que KitSu: sin tvdb_id (lo aporta animeMapping) no hay endpoint.
-    throw new SkippedTaskError('missing:tvdb_id')
-  }
-
   const token = await authenticate()
-  const endpoint = type === 'Movie' ? 'movies' : 'series'
-  const url = `${CONFIG.TVDB_BASE}/${endpoint}/${tvdb_id}/extended`
+  const endpoint = kind === 'movie' ? 'movies' : 'series'
+  const url = `${CONFIG.TVDB_BASE}/${endpoint}/${tvdbId}/extended`
 
   const response = await fetcher<TvdbSeriesResponse | TvdbMovieResponse>({
     url,
@@ -35,5 +28,30 @@ export const fetchTvdbSeriesArtworks = async (
     agent,
   })
 
-  return response
+  return { ...response, recordType: kind }
+}
+
+export const fetchTvdbSeriesArtworks = async (
+  task: ScrapingTask,
+  agent?: ProxyTarget,
+  gate: ArtworkGate = artworkGate
+) => {
+  const { tvdb_id, anime_id } = task.payload as {
+    tvdb_id?: number
+    anime_id?: number
+  }
+
+  if (!tvdb_id) {
+    // Igual que KitSu: sin tvdb_id (lo aporta animeMapping) no hay endpoint.
+    throw new SkippedTaskError('missing:tvdb_id')
+  }
+  if (!anime_id) throw new SkippedTaskError('missing:anime_id')
+
+  const { kind, borrowed } = await gate.confirm(anime_id, 'tvdb', tvdb_id)
+  const raw = await fetchTvdbExtended(
+    tvdb_id,
+    kind === 'movie' ? 'movie' : 'series',
+    agent
+  )
+  return { ...raw, borrowed }
 }

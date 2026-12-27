@@ -25,9 +25,17 @@ const TARGETS: Record<string, string> = {
   'anime-external': 'animeExternal.ts',
   'anime-entity-relations': 'animeRelations.ts',
   'anime-taxonomy-relations': 'animeRelations.ts',
+  'anime-credit-relations': 'animeRelations.ts',
   'anime-taxonomy': 'animeTaxonomy.ts',
   'anime-media': 'media.ts',
   'external-link': 'externalLink.ts',
+  'entity-external-link': 'entityExternalLink.ts',
+  'person-tmdb': 'personTmdb.ts',
+  'search-fold-index': 'search-fold-index.ts',
+  magazine: 'magazine.ts',
+  'artist-member': 'artistMember.ts',
+  'entity-fact': 'entityFact.ts',
+  'entity-external-id': 'entityExternalId.ts',
   manga: 'manga.ts',
   'manga-chapter': 'mangaChapter.ts',
   'manga-chapter-info': 'mangaMetadata.ts',
@@ -36,12 +44,15 @@ const TARGETS: Record<string, string> = {
   'manga-external': 'mangaExternal.ts',
   'manga-media': 'media.ts',
   'manga-relations': 'mangaRelations.ts',
+  'manga-credit-relations': 'mangaRelations.ts',
   character: 'character.ts',
   'character-external': 'characterExternal.ts',
   'character-relations': 'characterRelations.ts',
   'character-media': 'media.ts',
   staff: 'staff.ts',
   'staff-media': 'media.ts',
+  'artist-media': 'media.ts',
+  'artist-external': 'artistExternal.ts',
   producer: 'producer.ts',
   'producer-media': 'media.ts',
   music: 'music.ts',
@@ -51,6 +62,9 @@ const TARGETS: Record<string, string> = {
   artist: 'artist.ts',
   episode: 'episode.ts',
   'episode-media': 'media.ts',
+  'news-story': 'newsStory.ts',
+  'news-signal': 'newsSignal.ts',
+  'news-article': 'newsArticle.ts',
 }
 
 /** import de anidev → import del scraper. */
@@ -59,9 +73,17 @@ const IMPORT_MAP: Record<string, string> = {
   'anime-external': './animeExternal.js',
   'anime-entity-relations': './animeRelations.js',
   'anime-taxonomy-relations': './animeRelations.js',
+  'anime-credit-relations': './animeRelations.js',
   'anime-taxonomy': './animeTaxonomy.js',
   'anime-media': './media.js',
   'external-link': './externalLink.js',
+  'entity-external-link': './entityExternalLink.js',
+  'person-tmdb': './personTmdb.js',
+  'search-fold-index': './search-fold-index.js',
+  magazine: './magazine.js',
+  'artist-member': './artistMember.js',
+  'entity-fact': './entityFact.js',
+  'entity-external-id': './entityExternalId.js',
   manga: './manga.js',
   'manga-chapter': './mangaChapter.js',
   'manga-chapter-info': './mangaMetadata.js',
@@ -70,12 +92,15 @@ const IMPORT_MAP: Record<string, string> = {
   'manga-external': './mangaExternal.js',
   'manga-media': './media.js',
   'manga-relations': './mangaRelations.js',
+  'manga-credit-relations': './mangaRelations.js',
   character: './character.js',
   'character-external': './characterExternal.js',
   'character-relations': './characterRelations.js',
   'character-media': './media.js',
   staff: './staff.js',
   'staff-media': './media.js',
+  'artist-media': './media.js',
+  'artist-external': './artistExternal.js',
   producer: './producer.js',
   'producer-media': './media.js',
   music: './music.js',
@@ -85,7 +110,34 @@ const IMPORT_MAP: Record<string, string> = {
   artist: './artist.js',
   episode: './episode.js',
   'episode-media': './media.js',
+  'news-story': './newsStory.js',
+  'news-signal': './newsSignal.js',
+  'news-article': './newsArticle.js',
 }
+
+/** Tablas de la app que el scraper no refleja (p. ej. usuarios). */
+const APP_ONLY = ['auth-schema']
+
+/** Quita los imports de esas tablas y los `.references()` que las usan. */
+const dropAppOnly = (source: string): string =>
+  APP_ONLY.reduce((text, module) => {
+    const re = new RegExp(`import \\{([^}]*)\\} from '\\./${module}'\\n`)
+    const names = re.exec(text)?.[1]?.split(',') ?? []
+    return names
+      .map((name) => name.trim())
+      .filter(Boolean)
+      .reduce(
+        (out, name) =>
+          out.replace(
+            new RegExp(
+              `\\.references\\(\\(\\) => ${name}\\.\\w+(?:, \\{[^}]*\\})?\\)`,
+              'g'
+            ),
+            ''
+          ),
+        text.replace(re, '')
+      )
+  }, source)
 
 const HEADER = `/**
  * ESPEJO de \`anidev-v2/src/lib/db/schemas/<SRC>\` — anidev-v2 es el dueño del
@@ -99,6 +151,14 @@ const rewriteImports = (source: string): string =>
   source.replace(
     /from '(?:@db\/schemas\/|\.\/)([a-z-]+)'/g,
     (_match, name: string) => `from '${IMPORT_MAP[name] ?? `./${name}.js`}'`
+  )
+
+/** Un re-export hacia el propio destino sobra: las fuentes ya se fusionan. */
+const dropSelfExports = (source: string, target: string): string =>
+  source.replace(
+    /export\s*\{[^}]*\}\s*from\s*'([^']+)'\n?/g,
+    (match, mod: string) =>
+      mod === `./${basename(target, '.ts')}.js` ? '' : match
   )
 
 const IMPORT_RE = /import\s+(?:type\s+)?\{([\s\S]*?)\}\s+from\s+'([^']+)'/g
@@ -162,7 +222,7 @@ const main = async () => {
   for (const [name, target] of Object.entries(TARGETS)) {
     const raw = await readFile(join(ANIDEV_DIR, `${name}.ts`), 'utf-8')
     sources.push(name)
-    const body = rewriteImports(raw)
+    const body = dropSelfExports(rewriteImports(dropAppOnly(raw)), target)
       .split('\n')
       // se descartan los JSDoc de anidev: el espejo apunta al original
       .filter(

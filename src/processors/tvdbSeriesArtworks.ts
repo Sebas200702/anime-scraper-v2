@@ -19,11 +19,18 @@ function getTypeName(typeId: number, recordType: string) {
 }
 
 export function processTvdbSeriesArtworks(
-  rawData: TvdbMovieResponse | TvdbSeriesResponse,
+  rawData: (TvdbMovieResponse | TvdbSeriesResponse) & {
+    /** Kind the record was read as; wins over the payload. */
+    recordType?: 'series' | 'movie'
+    /** A movie reading its franchise series: never that series' posters. */
+    borrowed?: boolean
+  },
   task: ScrapingTask
 ) {
   const { anime_id, type } = task.payload as { anime_id: number; type?: string }
-  const recordType = type === 'movie' ? 'movie' : 'series'
+  // Payloads carry the MAL type ('Movie') or the TVDB kind ('movie').
+  const recordType =
+    rawData.recordType ?? (type?.toLowerCase() === 'movie' ? 'movie' : 'series')
 
   if (!rawData.data || !Array.isArray(rawData.data.artworks)) return []
   // Un tvdb_id mal mapeado a una serie de acción real no aporta arte.
@@ -35,6 +42,7 @@ export function processTvdbSeriesArtworks(
     // lo que la app no entiende (p. ej. pósters de temporada).
     const mediaType = normalizeMediaType(getTypeName(artwork.type, recordType))
     if (!mediaType) continue
+    if (rawData.borrowed && mediaType === 'poster') continue
 
     artworks.push({
       entityId: anime_id,
@@ -46,6 +54,9 @@ export function processTvdbSeriesArtworks(
     })
   }
 
-  const artworksResult: ArtworksProcessorResult = { artworks }
+  const artworksResult: ArtworksProcessorResult & { borrowed?: boolean } = {
+    artworks,
+    ...(rawData.borrowed && { borrowed: true }),
+  }
   return artworksResult
 }

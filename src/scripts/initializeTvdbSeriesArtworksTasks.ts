@@ -1,12 +1,12 @@
-import { db } from '../libs/db.js'
-import { animeExternalIds } from '../schemas/animeExternal.js'
-import { anime } from '../schemas/anime.js'
 import { eq, isNotNull } from 'drizzle-orm'
+import { db } from '../libs/db.js'
 import { taskRepository } from '../repositories/tasks.js'
+import { artTaskKey } from '../repositories/tasks/artTaskKeys.js'
+import { anime } from '../schemas/anime.js'
+import { animeExternalIds } from '../schemas/animeExternal.js'
 
 export async function initializeTvdbSeriesArtworksTasks() {
-  const existing =
-    await taskRepository.getExistingEntityIds('tvdbSeriesArtworks')
+  const existing = await taskRepository.getArtTaskOwners('tvdbSeriesArtworks')
   console.log(
     `Found ${existing.size} existing tvdbSeriesArtworks tasks — skipping those`
   )
@@ -26,25 +26,34 @@ export async function initializeTvdbSeriesArtworksTasks() {
       .innerJoin(anime, eq(animeExternalIds.animeId, anime.malId))
       .where(isNotNull(animeExternalIds.tvdbId))
       .limit(BATCH_SIZE)
-        .orderBy(animeExternalIds.animeId)
+      .orderBy(animeExternalIds.animeId)
       .offset(offset)
 
     if (!entries.length) break
 
-    const tasks = entries
-      .filter((entry) => !existing.has(`tvdb_artworks_${entry.tvdbId}`))
-      .map((entry) => ({
+    const tasks = entries.flatMap((entry) => {
+      const movie = entry.anime?.type === 'Movie'
+      const entityId = artTaskKey(
+        'tvdb_artworks_',
+        entry.tvdbId as number,
+        movie,
+        existing
+      )
+      if (!entityId) return []
+      existing.set(entityId, movie)
+      return {
         source: 'tvdbSeriesArtworks',
-        entityId: `tvdb_artworks_${entry.tvdbId}`,
+        entityId,
         taskType: 'tvdb_series_artworks',
         priority: 5,
-        status: 'pending',
+        status: 'pending' as const,
         payload: {
           tvdb_id: entry.tvdbId,
           anime_id: entry.animeId,
           type: entry.anime?.type,
         },
-      }))
+      }
+    })
 
     if (tasks.length > 0) {
       await taskRepository.createManyTasks(tasks)

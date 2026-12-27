@@ -1,4 +1,5 @@
 import type {
+  AniListCharacterEdge,
   AniListMediaDeep,
   AniListMediaType,
 } from '../services/anilistMedia.js'
@@ -27,6 +28,20 @@ const asList = (value: unknown): string[] =>
   (Array.isArray(value) ? value : [value]).filter(
     (v): v is string => typeof v === 'string' && v.trim() !== ''
   )
+
+/** A year or a month alone is never turned into a date. */
+const fullBirthDate = (
+  date: AniListCharacterEdge['node']['dateOfBirth']
+): string | null => {
+  const { year, month, day } = date ?? {}
+  if (!year || !month || !day || year < 1) return null
+  const value = new Date(0)
+  value.setUTCFullYear(year, month - 1, day)
+  // `30 February` rolls over to March: not a date.
+  if (value.getUTCMonth() !== month - 1 || value.getUTCDate() !== day)
+    return null
+  return year > 9999 ? null : value.toISOString().replace('.000Z', 'Z')
+}
 
 export const processAnilistMedia = (
   raw: { mediaType: AniListMediaType; media: AniListMediaDeep },
@@ -57,7 +72,7 @@ export const processAnilistMedia = (
       description: edge.node.description,
       role: mapCastRole(edge.role),
       gender: edge.node.gender,
-      birthYear: edge.node.dateOfBirth?.year ?? null,
+      birthDate: fullBirthDate(edge.node.dateOfBirth),
       bloodType: edge.node.bloodType,
       age: edge.node.age,
       favourites: edge.node.favourites,

@@ -3,6 +3,7 @@ import { MEDIA_SOURCE_PRIORITY } from '../config/sources.js'
 import { db } from '../libs/db.js'
 import {
   animeMedia,
+  artistMedia,
   characterMedia,
   episodeMedia,
   musicMedia,
@@ -38,6 +39,7 @@ const MEDIA_TABLES: Record<string, unknown> = {
   producer: producerMedia,
   episode: episodeMedia,
   music: musicMedia,
+  artist: artistMedia,
 }
 
 // Las tablas comparten columnas comunes pero no su FK, así que se usa una y se
@@ -53,8 +55,11 @@ const fkColumnFor = (
   | 'staffId'
   | 'producerId'
   | 'episodeId'
-  | 'musicId' => {
+  | 'musicId'
+  | 'artistId' => {
   switch (entityType) {
+    case 'artist':
+      return 'artistId'
     case 'character':
       return 'characterId'
     case 'staff':
@@ -72,6 +77,8 @@ const fkColumnFor = (
 
 const columnFor = (entityType: string) => {
   switch (entityType) {
+    case 'artist':
+      return artistMedia.artistId
     case 'character':
       return characterMedia.characterId
     case 'staff':
@@ -152,12 +159,18 @@ export const mediaRepository = {
    */
   async saveMedia(allItems: NewMedia[], source: string): Promise<number> {
     // Nunca se guarda el placeholder de un proveedor (S1 de image-coverage).
-    const items = allItems.filter((i) => !isProviderPlaceholderUrl(i.src))
+    // `/media` solo sirve `poster` para artistas: el `picture` del procesador
+    // antiguo de AnimeThemes no se guarda.
+    const items = allItems.filter(
+      (i) =>
+        !isProviderPlaceholderUrl(i.src) &&
+        (i.entityType !== 'artist' || i.mediaType === 'poster')
+    )
     if (items.length === 0) return 0
 
     const priority = MEDIA_SOURCE_PRIORITY[source] ?? 100
 
-    // 'artist' u otro tipo sin tabla en el DDL de anidev: se avisa una vez y se
+    // Un tipo sin tabla en el DDL de anidev: se avisa una vez y se
     // descarta (mejor explícito que perderlo en silencio).
     const unsupported = items.filter((item) => !tableFor(item.entityType))
     if (unsupported.length > 0) {
@@ -181,6 +194,7 @@ export const mediaRepository = {
       'producer',
       'episode',
       'music',
+      'artist',
     ] as const) {
       const table = tableFor(entityType)
       if (!table) continue

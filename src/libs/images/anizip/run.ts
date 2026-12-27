@@ -1,4 +1,6 @@
+import type { ArtworkGate } from '../../artworkGate/types.js'
 import { AnizipBanError, type AnizipClient } from './client.js'
+import { confirmImages } from './confirm.js'
 import {
   type InsertReport,
   type MediaWriter,
@@ -17,6 +19,8 @@ export interface AnizipReport extends InsertReport {
   notFound: number
   idMismatch: number
   noImages: number
+  /** Images of a title the identity gate did not confirm: not stored. */
+  rejected: number
   /** Targets whose request failed; retried on a rerun. */
   failed: number
 }
@@ -24,6 +28,7 @@ export interface AnizipReport extends InsertReport {
 export interface AnizipDeps {
   client: Pick<AnizipClient, 'get'>
   writer: MediaWriter
+  gate: ArtworkGate
   processed: ProcessedSet
   dry: boolean
   concurrency?: number
@@ -43,6 +48,7 @@ export const runAnizip = async (
     notFound: 0,
     idMismatch: 0,
     noImages: 0,
+    rejected: 0,
     failed: 0,
   }
   const total = emptyInsertReport()
@@ -56,6 +62,7 @@ export const runAnizip = async (
       const malId = queue.shift()
       if (malId === undefined || stopError) return
       try {
+        let rejected = 0
         const entry = await deps.client.get(malId)
         if (entry.status === 'notfound') {
           report.notFound++
@@ -65,8 +72,16 @@ export const runAnizip = async (
           if (parsed.idMismatch) report.idMismatch++
           else if (parsed.items.length === 0 && parsed.skippedPlaceholder === 0)
             report.noImages++
-          const inserted = await insertFresh(
+          const confirmed = await confirmImages(
+            deps.gate,
+            malId,
             parsed.items,
+            entry.mappings
+          )
+          rejected = confirmed.rejected
+          report.rejected += rejected
+          const inserted = await insertFresh(
+            confirmed.items,
             ANIZIP_SOURCE,
             deps.writer,
             deps.dry
@@ -74,7 +89,8 @@ export const runAnizip = async (
           inserted.skippedPlaceholder += parsed.skippedPlaceholder
           addReport(total, inserted)
         }
-        if (!deps.dry) deps.processed.add(String(malId))
+        // A rejected target is checked again on the next run.
+        if (!deps.dry && rejected === 0) deps.processed.add(String(malId))
         streak = 0
       } catch (error) {
         if (

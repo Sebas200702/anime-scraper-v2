@@ -1,19 +1,17 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
-import {
-  animeStaff,
-  animeRelatedAnime,
-} from '../schemas/animeRelations.js'
-import { mangaStaff, mangaRelation } from '../schemas/mangaRelations.js'
+import type { AniListMediaProcessorResult } from '../processors/anilistMedia.js'
 import { anime } from '../schemas/anime.js'
+import { animeRelatedAnime, animeStaff } from '../schemas/animeRelations.js'
 import { manga } from '../schemas/manga.js'
+import { mangaRelation, mangaStaff } from '../schemas/mangaRelations.js'
 import { batchUpsert } from '../shared/batchUpsert.js'
+import { filterByExistingFk } from '../shared/fkFilter.js'
 import { chunk } from '../utils/chunk.js'
 import { unique } from '../utils/deduplicate.js'
-import { filterByExistingFk } from '../shared/fkFilter.js'
 import { normalizeText } from '../utils/normalize.js'
-import type { AniListMediaProcessorResult } from '../processors/anilistMedia.js'
 import { saveCast } from './anilistMedia/cast.js'
+import { saveStaffFacts } from './anilistMedia/staffFacts.js'
 import { loadStaffIndex } from './anilistMedia/staffIndex.js'
 
 export { invalidateStaffIndex } from './anilistMedia/staffIndex.js'
@@ -23,7 +21,8 @@ type Result = AniListMediaProcessorResult & { mediaId: number }
 /**
  * Pase profundo de AniList. Solo escribe los resultados con `mediaId` (el id
  * de la tarea; null = idMal no coincide y se saltó). Staff y voces se cruzan
- * por nombre global de `staff`; los personajes, solo dentro del reparto del
+ * por nombre global de `staff` (sus datos, solo por `anilist_id`:
+ * `anilistMedia/staffFacts.ts`); los personajes, solo dentro del reparto del
  * mismo medio (`anilistMedia/cast.ts`).
  */
 export const anilistMediaRepository = {
@@ -64,6 +63,9 @@ export const anilistMediaRepository = {
         mediaColumn === 'animeId' ? 'anime-staff' : 'manga-staff'
       )
     }
+
+    // Género y favoritos del staff: solo rellena huecos, por id de AniList.
+    await saveStaffFacts(withId.flatMap((r) => r.staff))
 
     // 2) Reparto (anime y manga), con sus voces, ids externos y retratos.
     await saveCast('ANIME', animeResults, staffIndex)

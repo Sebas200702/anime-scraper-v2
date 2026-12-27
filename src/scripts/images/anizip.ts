@@ -9,6 +9,7 @@
  * by the shared RateGate); it never falls back to a direct connection.
  */
 import { sql } from 'drizzle-orm'
+import { artworkGate } from '../../libs/artworkGate/index.js'
 import { createAnizipClient } from '../../libs/images/anizip/client.js'
 import { createDbWriter } from '../../libs/images/anizip/db-writer.js'
 import { transportGet } from '../../libs/images/anizip/http.js'
@@ -104,6 +105,7 @@ const main = async () => {
       perMinute: 90,
     })
     const client = createAnizipClient({ pool, store })
+    await artworkGate.prime(malIds)
     let report: unknown
     try {
       report = await runAnizip(malIds, {
@@ -111,6 +113,7 @@ const main = async () => {
         writer: await createDbWriter(),
         processed,
         dry: args.dry,
+        gate: artworkGate,
         concurrency: args.concurrency || pool.size(),
       })
     } catch (error) {

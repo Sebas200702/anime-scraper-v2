@@ -1,4 +1,4 @@
-import { type SparqlClient, isTransientError } from './client.js'
+import type { SparqlClient } from './client.js'
 import {
   type InsertReport,
   type MediaWriter,
@@ -8,6 +8,7 @@ import {
 } from './media.js'
 import {
   MAX_VALUES_PER_QUERY,
+  type SparqlJson,
   type WikidataKind,
   buildQuery,
   chunk,
@@ -15,6 +16,7 @@ import {
   toMediaItems,
 } from './sparql.js'
 import { WIKIDATA_SOURCE } from './sparql.js'
+import { type SplitHandlers, runSplitting } from './split.js'
 import type { ProcessedSet } from './state.js'
 
 export interface StaffIds {
@@ -29,8 +31,7 @@ export interface IdsReport {
   staff: Record<string, StaffIds>
 }
 
-/** Smallest chunk a failing query is split down to. */
-export const MIN_SPLIT_IDS = 50
+export { MIN_SPLIT_IDS } from './split.js'
 
 export interface KindReport extends InsertReport {
   targets: number
@@ -73,59 +74,52 @@ export const runWikidata = async (
     }
     const total = emptyInsertReport()
 
-    const handle = async (part: number[]): Promise<void> => {
-      let json: Awaited<ReturnType<WikidataDeps['client']['query']>>
-      try {
-        json = await deps.client.query(buildQuery(kind, part))
-      } catch (error) {
-        if (!isTransientError(error)) throw error
-        if (part.length > MIN_SPLIT_IDS * 2 - 1) {
-          const mid = Math.ceil(part.length / 2)
-          log(`${kind}: ${part.length} ids failed, splitting`)
-          await handle(part.slice(0, mid))
-          await handle(part.slice(mid))
-          return
-        }
+    const handlers: SplitHandlers<number, SparqlJson> = {
+      run: (part) => deps.client.query(buildQuery(kind, part)),
+      onSplit: (part) => log(`${kind}: ${part.length} ids failed, splitting`),
+      onSkip: (part, error) => {
         kindReport.failedChunks++
         log(`${kind}: skipped chunk of ${part.length} ids (${String(error)})`)
-        return
-      }
-      const entries = parseBindings(json, new Set(part))
-      kindReport.matched += entries.size
-      kindReport.withImage += [...entries.values()].filter(
-        (e) => e.images.length > 0
-      ).length
+      },
+      done: async (part, json) => {
+        const entries = parseBindings(json, new Set(part))
+        kindReport.matched += entries.size
+        kindReport.withImage += [...entries.values()].filter(
+          (e) => e.images.length > 0
+        ).length
 
-      if (kind === 'staff') {
-        for (const entry of entries.values()) {
-          if (entry.anilistIds.length === 0 && entry.tmdbIds.length === 0)
-            continue
-          deps.ids.staff[String(entry.malId)] = {
-            qid: entry.qid,
-            anilistIds: entry.anilistIds,
-            tmdbIds: entry.tmdbIds,
+        if (kind === 'staff') {
+          for (const entry of entries.values()) {
+            if (entry.anilistIds.length === 0 && entry.tmdbIds.length === 0)
+              continue
+            deps.ids.staff[String(entry.malId)] = {
+              qid: entry.qid,
+              anilistIds: entry.anilistIds,
+              tmdbIds: entry.tmdbIds,
+            }
+            report.idsFound++
           }
-          report.idsFound++
         }
-      }
 
-      addReport(
-        total,
-        await insertFresh(
-          toMediaItems(kind, entries.values()),
-          WIKIDATA_SOURCE,
-          deps.writer,
-          deps.dry
+        addReport(
+          total,
+          await insertFresh(
+            toMediaItems(kind, entries.values()),
+            WIKIDATA_SOURCE,
+            deps.writer,
+            deps.dry
+          )
         )
-      )
-      if (!deps.dry) {
-        for (const id of part) deps.processed.add(`${kind}:${id}`)
-        await deps.processed.save()
-      }
-      log(`${kind}: ${part.length} ids -> ${entries.size} on Wikidata`)
+        if (!deps.dry) {
+          for (const id of part) deps.processed.add(`${kind}:${id}`)
+          await deps.processed.save()
+        }
+        log(`${kind}: ${part.length} ids -> ${entries.size} on Wikidata`)
+      },
     }
 
-    for (const part of chunk(ids, MAX_VALUES_PER_QUERY)) await handle(part)
+    for (const part of chunk(ids, MAX_VALUES_PER_QUERY))
+      await runSplitting(part, handlers)
     Object.assign(kindReport, total)
     report.kinds[kind] = kindReport
   }

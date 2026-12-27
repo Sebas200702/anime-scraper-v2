@@ -429,6 +429,18 @@ export const SOURCES: SourceConfig[] = [
       },
     },
   },
+  {
+    name: 'news',
+    // Feeds de noticias: una tarea por feed, en serie y con un guardado por
+    // tarea para persistir sus validadores (ETag) junto a sus items.
+    maxWorkers: 1,
+    pageBatch: 1,
+    taskBatchSize: 10,
+    rateLimit: { perSecond: 1, perMinute: 20 },
+    tasks: {
+      news_feed_hydration: { entity: 'newsFeed', needsPayload: true },
+    },
+  },
 ]
 
 export { capitalize } from '../shared/parsers.js'
@@ -602,6 +614,8 @@ export const REFRESH_POLICY: Record<string, RefreshPolicy> = {
   staff_image_hydration: { cold: 365 * 86400, hot: null },
   // Biografía de personaje: se rellena una vez (preset `character-about-missing`).
   character_about_hydration: { cold: null, hot: null },
+  // Feeds de noticias: petición condicional, casi siempre un 304.
+  news_feed_hydration: { cold: 2 * 3600, hot: 2 * 3600 },
   // Logo de estudio: inmutable; solo se rellena una vez.
   producer_logo_hydration: { cold: null, hot: null },
 }
@@ -740,6 +754,8 @@ export const SOURCE_HOSTS: Record<
     host: 'open.spotify.com',
     limits: { perSecond: 2, perMinute: 120 },
   },
+  // Un host por feed; la clave común solo los serializa.
+  news: { host: 'news-feeds', limits: { perSecond: 1, perMinute: 20 } },
 }
 
 /**
@@ -761,6 +777,8 @@ export const SINGLE_IP_SOURCES = new Set([
   // TMDB: la cuota es de la API key, no de la IP, y los proxies no llegan a
   // api.themoviedb.org (fallan con error de red). Va directo.
   'tmdb',
+  // Lector de feeds: sale con su IP y su nombre, nunca por proxies.
+  'news',
 ])
 
 /**

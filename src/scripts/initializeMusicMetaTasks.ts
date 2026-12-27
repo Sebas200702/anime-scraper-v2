@@ -17,7 +17,8 @@ export const initializeMusicMetaTasks = async () => {
     await db.execute(sql`
       SELECT m.id AS music_id,
              MAX(s.external_id) FILTER (WHERE s.provider = 'spotify') AS spotify_id,
-             MAX(s.external_id) FILTER (WHERE s.provider = 'apple') AS apple_id
+             MAX(s.external_id) FILTER (WHERE s.provider = 'apple') AS apple_id,
+             MAX(s.url) FILTER (WHERE s.provider = 'apple') AS apple_url
       FROM music m
       JOIN music_stream s ON s.music_id = m.id
       WHERE s.external_id IS NOT NULL
@@ -28,6 +29,7 @@ export const initializeMusicMetaTasks = async () => {
     music_id: number
     spotify_id: string | null
     apple_id: string | null
+    apple_url: string | null
   }[]
 
   const tasks = rows
@@ -42,6 +44,7 @@ export const initializeMusicMetaTasks = async () => {
         musicId: row.music_id,
         spotifyId: row.spotify_id,
         appleId: row.apple_id,
+        appleUrl: row.apple_url,
       },
     }))
 

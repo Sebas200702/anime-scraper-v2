@@ -40,6 +40,8 @@ export interface PromotionPlan {
    * con `remaps` por clave natural.
    */
   surrogateId?: boolean
+  /** A table the source may not have yet: skipped, not an error. */
+  optional?: boolean
   /**
    * Filtro SQL aplicado al leer del origen (sin comillas en los valores que
    * Banshee: se interpola tal cual). Sirve para no promover filas con datos
@@ -64,6 +66,26 @@ export const PROMOTION_PLAN: PromotionPlan[] = [
     table: 'producer_title',
     strategy: 'upsert',
     key: ['producer_id', 'title'],
+  },
+  { table: 'magazine', strategy: 'upsert', key: ['mal_id'], optional: true },
+  {
+    table: 'magazine_fact',
+    strategy: 'insert-missing',
+    key: ['magazine_id', 'kind', 'value'],
+    optional: true,
+  },
+  {
+    table: 'magazine_external_link',
+    strategy: 'insert-missing',
+    surrogateId: true,
+    key: ['magazine_id', 'url'],
+    optional: true,
+  },
+  {
+    table: 'magazine_external_id',
+    strategy: 'insert-missing',
+    key: ['magazine_id', 'source', 'value'],
+    optional: true,
   },
 
   // 3. Anime y sus satélites
@@ -381,6 +403,17 @@ const readTable = async (
   return rows
 }
 
+/** A merged artist takes no new credits: the kept row does. */
+const visibleId = async (
+  target: { query: Pool['query'] },
+  table: string
+): Promise<string> => {
+  if (table !== 'artist') return 'id'
+  const { rows } = await target.query(`SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'artist' AND column_name = 'merged_into'`)
+  return rows.length > 0 ? 'coalesce(merged_into, id)' : 'id'
+}
+
 /**
  * Mapa `id origen → id destino` de una tabla padre, emparejando por su clave
  * natural (los ids surrogate no coinciden entre DBs).
@@ -396,7 +429,8 @@ const buildIdMap = async (
     source.query(`SELECT id, ${keys} FROM ${quote(parent)}`),
     // Ojo: se lee por la MISMA sesión de la transacción; con el pool no se ven
     // las filas recién insertadas en esta promoción.
-    target.query(`SELECT id, ${keys} FROM ${quote(parent)}`),
+    target.query(`SELECT ${await visibleId(target, parent)} AS id, ${keys}
+      FROM ${quote(parent)}`),
   ])
 
   const encode = (row: Record<string, unknown>) =>
@@ -594,8 +628,19 @@ export const promote = async ({
     for (const entry of plan) {
       log(`▶ ${entry.table}`)
       const columns = (await columnsOf(target, entry.table)).filter(
-        (column) => !(entry.surrogateId && column === 'id')
+        (column) =>
+          !(entry.surrogateId && column === 'id') &&
+          // An id of the source database: merges are applied on each one.
+          !(entry.table === 'artist' && column === 'merged_into')
       )
+
+      if (
+        entry.optional &&
+        (await columnsOf(source, entry.table)).length === 0
+      ) {
+        log(`⏭  ${entry.table}: no existe en origen (omitida)`)
+        continue
+      }
 
       // La DB de prod puede ser anterior al esquema local (p. ej. aún sin
       // `manga`): promover una tabla inexistente rompería la transacción

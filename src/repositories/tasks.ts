@@ -1,19 +1,21 @@
-import { requeueTransientSql } from './tasks/requeueSql.js'
 import { and, eq, inArray, sql } from 'drizzle-orm'
 import { CONFIG } from '../config/config.js'
 import { REFRESH_POLICY, type RefreshPolicy } from '../config/sources.js'
 import { db } from '../libs/db.js'
 import {
   TASK_STATUSES,
+  type TaskStatus,
   ingestRun,
   ingestTask,
   ingestTaskPolicy,
-  type TaskStatus,
 } from '../schemas/ingest.js'
-import { mapTaskRow, type RawTaskRow } from '../shared/taskMapper.js'
-import { HOT_ANIME_IDS_SQL, HOT_MANGA_IDS_SQL } from './tasks/animeSets.js'
-import { rearmHotTasks } from './tasks/hotRearm.js'
+import { type RawTaskRow, mapTaskRow } from '../shared/taskMapper.js'
 import type { NewScrapingTask, ScrapingTask } from '../types/index.js'
+import { HOT_ANIME_IDS_SQL, HOT_MANGA_IDS_SQL } from './tasks/animeSets.js'
+import { taskAnimeId } from './tasks/animeSets.js'
+import { rearmHotTasks } from './tasks/hotRearm.js'
+import { rearmSkippedSql } from './tasks/rearmSkippedSql.js'
+import { requeueTransientSql } from './tasks/requeueSql.js'
 
 /** Trocea sin depender de `utils/chunk` (evita el ciclo repo → utils → schemas). */
 const chunkArray = <T>(items: T[], size: number): T[][] => {
@@ -227,7 +229,8 @@ export const taskRepository = {
   async rearmDueTasks(source?: string): Promise<number> {
     const result = await db.execute(sql`
       UPDATE ingest.task
-      SET status = 'pending', scheduled_at = now(), updated_at = now()
+      SET status = 'pending', scheduled_at = now(), attempts = 0,
+          updated_at = now()
       WHERE status = 'completed' AND refresh_after IS NOT NULL
         AND refresh_after <= now() ${sourceFilter(source)}
     `)
@@ -315,18 +318,22 @@ export const taskRepository = {
     return result.rowCount ?? 0
   },
 
-  /** Re-arma lo `skipped`: la dependencia pudo aparecer en la corrida anterior. */
+  /** Re-arma lo `skipped`, salvo lo rechazado por identidad. */
   async rearmSkippedTasks(source?: string): Promise<number> {
-    // Backoff de 6 h: sin esto, un `skipped` por dependencia inexistente se
-    // re-armaba en **cada** tick (claim → skip → claim) y quemaba cuota.
-    const result = await db.execute(sql`
-      UPDATE ingest.task
-      SET status = 'pending', scheduled_at = now(), updated_at = now()
-      WHERE status = 'skipped'
-        AND updated_at < now() - interval '6 hours'
-        ${sourceFilter(source)}
-    `)
+    const result = await db.execute(rearmSkippedSql(source))
     return result.rowCount ?? 0
+  },
+
+  /** `entity_id` de las tareas de arte de una fuente → si son de película. */
+  async getArtTaskOwners(source: string): Promise<Map<string, boolean>> {
+    const result = await db.execute(sql`
+      SELECT t.entity_id, coalesce(a.type = 'Movie', false) AS movie
+      FROM ingest.task t
+      LEFT JOIN anime a ON a.mal_id = ${taskAnimeId('t')}
+      WHERE t.source = ${source}
+    `)
+    const rows = result.rows as { entity_id: string; movie: boolean }[]
+    return new Map(rows.map((row) => [row.entity_id, row.movie]))
   },
 
   /**

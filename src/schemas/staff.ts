@@ -5,7 +5,8 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { index, integer, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { integer, pgTable, serial, text, timestamp, uniqueIndex } from 'drizzle-orm/pg-core'
+import { searchFoldIndex } from './search-fold-index.js'
 
 export const staff = pgTable(
   'staff',
@@ -16,13 +17,20 @@ export const staff = pgTable(
     familyName: text('family_name'),
     birthday: text('birthday'),
     about: text('about'),
+    birthplace: text('birthplace'),
+    bloodType: text('blood_type'),
+    height: integer('height'),
     anilistId: integer('anilist_id'),
     gender: text('gender'),
     dateOfBirth: timestamp('date_of_birth', { withTimezone: true }),
     favorites: integer('favorites'),
     voiceActorMalId: integer('voice_actor_mal_id'),
+    nameNative: text('name_native'),
+    deathDate: text('death_date'),
+    activeFrom: integer('active_from'),
+    activeTo: integer('active_to'),
   },
-  (t) => [index('staff_name_trgm_idx').using('gin', t.name.op('gin_trgm_ops'))]
+  (t) => [searchFoldIndex('staff_name_fold_trgm_idx', t.name)]
 )
 export const staffAlternativeName = pgTable(
   'staff_alternative_name',

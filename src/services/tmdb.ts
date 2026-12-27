@@ -13,7 +13,12 @@
  */
 import type { ScrapingTask } from 'types/index.js'
 import { CONFIG } from '../config/config.js'
+import { type ArtworkGate, artworkGate } from '../libs/artworkGate/index.js'
 import { fetcher } from '../libs/fetcher.js'
+import {
+  type TypesOf,
+  dbTypesOf,
+} from '../libs/images/artworkRefill/mediaTypes.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
 import type { ProxyTarget } from '../libs/transport.js'
 
@@ -116,44 +121,33 @@ export const searchTmdbSeries = async (
 /**
  * Ficha de la serie: temporadas con su número de episodios.
  *
- * En TMDB las **películas** cuelgan de `/movie/{id}` (no de `/tv/{id}`): nuestro
- * catálogo tiene 5.060 películas, así que se prueban las dos rutas y se guarda con
- * cuál respondió.
+ * TMDB numera series (`/tv`) y películas (`/movie`) por separado: el mismo id
+ * es otro título en cada una, así que solo se pide el tipo que la compuerta de
+ * identidad ya confirmó.
  */
 export const fetchTmdbSeries = async (
   tmdbId: number,
+  mediaType: 'tv' | 'movie',
   proxy?: ProxyTarget
-): Promise<{
-  series: TmdbSeries
-  seasons: TmdbSeason[]
-  mediaType: 'tv' | 'movie'
-}> => {
+): Promise<{ series: TmdbSeries; seasons: TmdbSeason[] }> => {
   const key = tmdbApiKey()
   if (!key) throw new SkippedTaskError('missing:TMDB_API_KEY')
 
-  for (const mediaType of ['tv', 'movie'] as const) {
-    try {
-      // Ojo: en la API **v3** el objeto viene en la raíz (el envoltorio
-      // `{ data: ... }` es de la v4).
-      const response = await fetcher<TmdbSeries & { status_message?: string }>({
-        url: `${TMDB_BASE}/${mediaType}/${tmdbId}?api_key=${encodeURIComponent(key)}&language=en-US`,
-        method: 'GET',
-        headers: { Accept: 'application/json' },
-        agent: proxy,
-      })
-      if (response?.id && !response.status_message) {
-        return {
-          series: response,
-          seasons: (response.seasons ?? []).filter((s) => s.season_number > 0),
-          mediaType,
-        }
-      }
-    } catch (error) {
-      // 404 en /tv/ → probar /movie/; si no,rethrow.
-      if (!(error instanceof Error) || !/404/.test(error.message)) throw error
-    }
+  // Ojo: en la API **v3** el objeto viene en la raíz (el envoltorio
+  // `{ data: ... }` es de la v4).
+  const response = await fetcher<TmdbSeries & { status_message?: string }>({
+    url: `${TMDB_BASE}/${mediaType}/${tmdbId}?api_key=${encodeURIComponent(key)}&language=en-US`,
+    method: 'GET',
+    headers: { Accept: 'application/json' },
+    agent: proxy,
+  })
+  if (!response?.id || response.status_message) {
+    throw new Error(`TMDB: ${mediaType}/${tmdbId} no existe`)
   }
-  throw new Error(`TMDB: ${tmdbId} no existe ni como serie ni como película`)
+  return {
+    series: response,
+    seasons: (response.seasons ?? []).filter((s) => s.season_number > 0),
+  }
 }
 
 /** Imágenes de la serie: backdrops (banner) y posters. */
@@ -212,7 +206,9 @@ export const fetchTmdbSeasonStills = async (
  */
 export const fetchTmdbImages = async (
   task: ScrapingTask,
-  proxy?: ProxyTarget
+  proxy?: ProxyTarget,
+  gate: ArtworkGate = artworkGate,
+  typesOf: TypesOf = dbTypesOf
 ): Promise<{
   animeId: number
   tmdbId: number
@@ -230,12 +226,16 @@ export const fetchTmdbImages = async (
     throw new SkippedTaskError('missing:tmdbId')
   }
 
-  const { series, seasons, mediaType } = await fetchTmdbSeries(tmdbId, proxy)
+  if (!hasTmdbKey()) throw new SkippedTaskError('missing:TMDB_API_KEY')
+  const { kind, borrowed } = await gate.confirm(animeId, 'tmdb', tmdbId)
+  const mediaType = kind === 'movie' ? 'movie' : 'tv'
+  const { series, seasons } = await fetchTmdbSeries(tmdbId, mediaType, proxy)
   const images = await fetchTmdbSeriesImages(tmdbId, proxy, mediaType)
 
   const stills: TmdbStill[] = []
   const episodes: TmdbEpisode[] = []
-  if (mediaType === 'tv') {
+  // A movie inside a franchise series has none of its episodes.
+  if (mediaType === 'tv' && !borrowed) {
     for (const season of seasons.sort(
       (a, b) => a.season_number - b.season_number
     )) {
@@ -263,7 +263,11 @@ export const fetchTmdbImages = async (
     tmdbId,
     seriesName: series.name ?? null,
     seasons,
-    backdrops: images.backdrops,
+    // Backdrops are stored as banners.
+    backdrops:
+      borrowed && (await typesOf([animeId])).get(animeId)?.has('banner')
+        ? []
+        : images.backdrops,
     stills,
     episodes,
   }

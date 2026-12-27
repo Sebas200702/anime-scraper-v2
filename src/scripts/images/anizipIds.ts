@@ -9,6 +9,7 @@
  * TVDB and TMDB artwork scripts afterwards: they pick up the new ids.
  */
 import { sql } from 'drizzle-orm'
+import { artworkGate } from '../../libs/artworkGate/index.js'
 import { createAnizipClient } from '../../libs/images/anizip/client.js'
 import { transportGet } from '../../libs/images/anizip/http.js'
 import { createIdsWriter } from '../../libs/images/anizip/ids.js'
@@ -45,12 +46,14 @@ const main = async () => {
       perMinute: 90,
     })
     const client = createAnizipClient({ pool, store: createJsonStore() })
+    await artworkGate.prime(malIds)
     let report: unknown
     try {
       report = await runAnizipIds(malIds, {
         client,
         writer: await createIdsWriter(),
         dry: args.dry,
+        gate: artworkGate,
         concurrency: args.concurrency || pool.size(),
       })
     } catch (error) {

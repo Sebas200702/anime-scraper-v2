@@ -1,15 +1,15 @@
 /**
- * ESPEJO de `anidev-v2/src/lib/db/schemas/manga-relations` — anidev-v2 es el dueño del
+ * ESPEJO de `anidev-v2/src/lib/db/schemas/manga-relations, manga-credit-relations` — anidev-v2 es el dueño del
  * DDL y el scraper solo lo refleja para escribir en la misma forma.
  *
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
 import { check, index, integer, pgTable, primaryKey, text } from 'drizzle-orm/pg-core'
-import { sql } from 'drizzle-orm'
-import { character } from './character.js'
 import { demographic, genre, theme } from './animeTaxonomy.js'
 import { manga } from './manga.js'
+import { sql } from 'drizzle-orm'
+import { character } from './character.js'
 import { producer } from './producer.js'
 import { staff } from './staff.js'
 
@@ -58,6 +58,7 @@ export const mangaDemographic = pgTable(
     index('manga_demographic_demographic_id_idx').on(t.demographicId),
   ]
 )
+
 export const mangaStaff = pgTable(
   'manga_staff',
   {

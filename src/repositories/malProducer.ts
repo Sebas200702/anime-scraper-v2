@@ -1,11 +1,12 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
+import { magazineOnlyIds } from '../libs/magazines.js'
+import type { MalProducerResult } from '../processors/malProducer.js'
 import { producer } from '../schemas/producer.js'
-import { mediaRepository } from './media.js'
+import type { NewMedia } from '../types/index.js'
 import { chunk } from '../utils/chunk.js'
 import { unique } from '../utils/deduplicate.js'
-import type { MalProducerResult } from '../processors/malProducer.js'
-import type { NewMedia } from '../types/index.js'
+import { mediaRepository } from './media.js'
 
 /**
  * Guarda la ficha de productor/estudio de MAL: logo, año de fundación y
@@ -15,7 +16,12 @@ import type { NewMedia } from '../types/index.js'
  * si mañana vuelve Jikan, su logo (prioridad 20) se prefiere sin borrar este.
  */
 export const malProducerRepository = {
-  async saveMalProducer(results: MalProducerResult[]): Promise<number> {
+  async saveMalProducer(input: MalProducerResult[]): Promise<number> {
+    const magazines = await magazineOnlyIds(
+      db,
+      input.map((r) => r.producerId)
+    )
+    const results = input.filter((r) => !magazines.has(r.producerId))
     if (results.length === 0) return 0
 
     for (const batch of chunk(results, 500)) {

@@ -5,13 +5,20 @@
  * No editar a mano: `bun run schema:mirror` (drift check: `bun run schema:mirror --check`).
  */
 
-import { index, integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { integer, pgTable, serial, text, uniqueIndex } from 'drizzle-orm/pg-core'
+import { searchFoldIndex } from './search-fold-index.js'
 
 export const producer = pgTable('producer', {
   malId: integer('mal_id').primaryKey(),
   established: text('established'),
   about: text('about'),
   count: integer('count'),
+  website: text('website'),
+  country: text('country'),
+  nameNative: text('name_native'),
+  headquarters: text('headquarters'),
+  publisher: text('publisher'),
+  demographic: text('demographic'),
 })
 export const producerTitle = pgTable(
   'producer_title',
@@ -25,9 +32,6 @@ export const producerTitle = pgTable(
   },
   (table) => [
     uniqueIndex('producer_title_unique').on(table.producerId, table.title),
-    index('producer_title_title_trgm_idx').using(
-      'gin',
-      table.title.op('gin_trgm_ops')
-    ),
+    searchFoldIndex('producer_title_title_fold_trgm_idx', table.title),
   ]
 )
