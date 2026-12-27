@@ -13,9 +13,10 @@ import {
 } from '../images/wikidata/sparql.js'
 import { runSplitting } from '../images/wikidata/split.js'
 import type { ProcessedSet } from '../images/wikidata/state.js'
+import { loadKnown } from './known.js'
 import { matchEntity } from './match.js'
 import { type ItemsById, parseFacts } from './parse.js'
-import { type IdSource, buildFactsQuery } from './sparql.js'
+import { ID_PROPERTIES, type IdSource, buildFactsQuery } from './sparql.js'
 import {
   type Pending,
   emptyKindReport,
@@ -42,12 +43,10 @@ const lookup = async (
   deps: FactsDeps,
   kind: FactKind,
   source: IdSource,
-  part: Entity[]
+  part: Entity[],
+  idOf: (source: IdSource, entity: Entity) => number[]
 ): Promise<ItemsById> => {
-  const ids = part.flatMap((e) => {
-    const id = source === 'mal' ? e.malId : e.anilistId
-    return id === null ? [] : [id]
-  })
+  const ids = part.flatMap((e) => idOf(source, e))
   if (ids.length === 0) return new Map()
   const json: SparqlJson = await deps.client.query(
     buildFactsQuery(kind, source, ids)
@@ -75,11 +74,16 @@ export const runFacts = async (
       : window.filter((e) => !deps.processed.has(`${kind}:${e.id}`))
     report.targets = targets.length
 
-    for (const part of chunk(targets, MAX_VALUES_PER_QUERY)) {
+    if (!targets.length) continue
+    const known = await loadKnown(deps.client, ID_PROPERTIES[kind])
+    const parts = known
+      .split(targets)
+      .flatMap((some) => chunk(some, MAX_VALUES_PER_QUERY))
+    for (const part of parts) {
       await runSplitting(part, {
         run: async (entities) => ({
-          byMal: await lookup(deps, kind, 'mal', entities),
-          byAnilist: await lookup(deps, kind, 'anilist', entities),
+          byMal: await lookup(deps, kind, 'mal', entities, known.idOf),
+          byAnilist: await lookup(deps, kind, 'anilist', entities, known.idOf),
         }),
         onSplit: (p) => log(`${kind}: ${p.length} rows failed, splitting`),
         onSkip: (p, error) => {

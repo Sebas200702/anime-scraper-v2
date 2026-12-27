@@ -148,9 +148,6 @@ const BRANCHES: Record<EntityKind, string[]> = {
   magazine: [...ORG, label('P123', 'publisher'), label('P2360', 'demographic')],
 }
 
-export const buildIdsQuery = (property: string): string =>
-  `SELECT ?id WHERE { ?item wdt:${property} ?id }`
-
 export const buildFactsQuery = (
   kind: EntityKind,
   source: IdSource,
