@@ -3,6 +3,7 @@ import type {
   Owner,
   OwnerKind,
   Provider,
+  Verdict,
 } from '../images/foreignArtwork/types.js'
 
 /** An anime and the titles of its franchise. */
@@ -23,7 +24,7 @@ export interface GateDeps {
 }
 
 export type Resolution =
-  | { ok: true; kind: OwnerKind; owner: Owner }
+  | { ok: true; kind: OwnerKind; owner: Owner; verdict: Verdict }
   | { ok: false; kind: OwnerKind; owner: Owner | null; reason: string }
 
 export interface ArtworkGate {

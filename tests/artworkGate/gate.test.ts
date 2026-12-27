@@ -57,6 +57,14 @@ describe('artwork identity gate', () => {
     expect(await gate.require(25777, 'tvdb', 267440)).toBe('series')
   })
 
+  test('says whether the title is the anime or its franchise', async () => {
+    const gate = gateOf([yourName], [owner('tmdb-movie-5', 'Your Name')])
+    expect(await gate.resolve(32281, 'tmdb', 5)).toMatchObject({
+      ok: true,
+      verdict: 'match',
+    })
+  })
+
   test('empty genres still need a title match', async () => {
     const gate = gateOf(
       [yourName],

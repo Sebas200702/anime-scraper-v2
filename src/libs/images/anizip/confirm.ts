@@ -40,7 +40,7 @@ export const confirmImages = async (
   items: NewMedia[],
   mappings: AnizipPayload['mappings']
 ): Promise<{ items: NewMedia[]; rejected: number }> => {
-  const verdicts = new Map<string, Promise<boolean>>()
+  const verdicts = new Map<string, ReturnType<ArtworkGate['resolve']>>()
   const confirmed = async (src: string) => {
     const claim = claimOf(src, mappings)
     if (!claim) {
@@ -50,12 +50,18 @@ export const confirmImages = async (
     const key = `${claim.provider}-${claim.only}-${claim.id}`
     let verdict = verdicts.get(key)
     if (!verdict) {
-      verdict = gate
-        .resolve(malId, claim.provider, claim.id, claim.only)
-        .then((result) => result.ok)
+      verdict = gate.resolve(malId, claim.provider, claim.id, claim.only)
       verdicts.set(key, verdict)
     }
-    return verdict
+    const result = await verdict
+    if (!result.ok) return false
+    // A TMDB URL names no title: the confirmed one must list the file.
+    const ref = parseArtworkUrl(src)
+    if (ref?.provider !== 'tmdb') return true
+    const listed = !!result.owner.files?.includes(ref.path)
+    if (!listed)
+      console.warn(`artwork rejected: MAL ${malId}, unlisted file ${src}`)
+    return listed
   }
   const kept: NewMedia[] = []
   for (const item of items) if (await confirmed(item.src)) kept.push(item)

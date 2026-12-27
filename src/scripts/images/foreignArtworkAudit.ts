@@ -2,6 +2,8 @@
  * READ-ONLY audit of TVDB / TMDB / ani.zip artwork that belongs to another
  * title.
  *
+ * `--out <dir>` writes the report somewhere else.
+ *
  * Usage: bun src/scripts/images/foreignArtworkAudit.ts [--mal-id 1,2]
  *   [--reference anime-list-full.json]
  *
@@ -18,6 +20,7 @@ import {
   tmdbIds,
   tvdbKeys,
 } from '../../libs/images/foreignArtwork/attribute.js'
+import { traceBanners } from '../../libs/images/foreignArtwork/bannerTrace.js'
 import { addCauses } from '../../libs/images/foreignArtwork/causes.js'
 import { loadCatalogue } from '../../libs/images/foreignArtwork/data.js'
 import { measureEpisodes } from '../../libs/images/foreignArtwork/episodes.js'
@@ -25,8 +28,13 @@ import {
   type Finding,
   evaluate,
 } from '../../libs/images/foreignArtwork/evaluate.js'
+import {
+  applyJudged,
+  loadJudged,
+} from '../../libs/images/foreignArtwork/judged.js'
 import { auditKeyless } from '../../libs/images/foreignArtwork/keyless.js'
 import {
+  CACHE_DIR,
   failedLookups,
   fetchMissing,
   ownerKey,
@@ -70,6 +78,7 @@ const main = async () => {
     ? parseReference(JSON.parse(await readFile(referencePath, 'utf8')))
     : null
   const only = option('--mal-id')?.split(',').map(Number)
+  const outDir = option('--out') ?? CACHE_DIR
 
   const catalogue = await loadCatalogue()
   const ids = (
@@ -85,7 +94,9 @@ const main = async () => {
       catalogue,
       result.findings,
       result.causes,
-      []
+      [],
+      undefined,
+      outDir
     )
     console.log(JSON.stringify(summary, null, 2))
     return
@@ -104,27 +115,24 @@ const main = async () => {
         ownerKey('tmdb', 'movie', tmdbId)
       )
   await fetchMissing(tmdb, loadTmdbOwner, TMDB_CONCURRENCY)
+  await traceBanners(catalogue, ids, reference)
 
   const byAnime = new Map<number, Finding[]>()
   for (const id of ids) byAnime.set(id, await evaluate(catalogue, id))
-  const causes = await addCauses(catalogue, byAnime)
   const findings = [...byAnime.values()].flat()
-  if (reference) {
-    const referencesOf = await addReferenceSignal(
-      catalogue,
-      reference,
-      ids,
-      findings
-    )
-    await addReplacements(catalogue, findings, referencesOf)
-  }
+  const referencesOf =
+    reference && (await addReferenceSignal(catalogue, reference, ids, findings))
+  applyJudged(findings, await loadJudged())
+  const causes = await addCauses(catalogue, byAnime)
+  if (referencesOf) await addReplacements(catalogue, findings, referencesOf)
   const episodes = await measureEpisodes(catalogue, ids, findings)
   const summary = await writeReport(
     catalogue,
     findings,
     causes,
     [...failedLookups()],
-    episodes
+    episodes,
+    outDir
   )
   console.log(JSON.stringify(summary, null, 2))
 }

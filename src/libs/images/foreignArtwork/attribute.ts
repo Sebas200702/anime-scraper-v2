@@ -36,7 +36,10 @@ export const tmdbIds = async (
   catalogue: Catalogue,
   malId: number
 ): Promise<number[]> => {
-  const ids = new Set(catalogue.taskTmdb.get(malId) ?? [])
+  const ids = new Set([
+    ...(catalogue.taskTmdb.get(malId) ?? []),
+    ...(catalogue.tracedTmdb?.get(malId) ?? []),
+  ])
   const stored = catalogue.stored.get(malId)?.tmdb
   if (stored) ids.add(stored)
   if (catalogue.media.get(malId)?.some((row) => row.source === 'tmdb'))

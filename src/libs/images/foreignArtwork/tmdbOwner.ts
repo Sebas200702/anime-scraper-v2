@@ -3,7 +3,7 @@ import { createClient } from './http.js'
 import type { OwnerRecord } from './ownerCache.js'
 import type { OwnerKind } from './types.js'
 
-export const TMDB_CONCURRENCY = 8
+export const TMDB_CONCURRENCY = 6
 
 const get = createClient('TMDB', TMDB_CONCURRENCY, async () => ({
   Accept: 'application/json',
@@ -74,6 +74,7 @@ export const loadTmdbOwner = async (
         imdb: data.external_ids?.imdb_id ?? undefined,
       },
       overview: data.overview?.slice(0, 240),
+      files,
     },
     files,
   }

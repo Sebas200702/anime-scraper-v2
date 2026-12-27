@@ -16,6 +16,8 @@ export interface Catalogue {
   /** tmdb ids the hydration tasks were queued with. */
   taskTmdb: Map<number, number[]>
   related: Map<number, number[]>
+  /** Extra TMDB numbers to try for unexplained banners (audit only). */
+  tracedTmdb?: Map<number, number[]>
   media: Map<number, MediaRow[]>
   /** Set by `loadCatalogue`; used by the audit's episode measure. */
   episodes?: Map<number, StoredEpisode[]>

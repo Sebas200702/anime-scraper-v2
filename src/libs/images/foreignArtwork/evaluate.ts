@@ -5,6 +5,7 @@ import { judge } from './identity.js'
 import type { Level } from './level.js'
 import { ownerKey, readOwner } from './ownerCache.js'
 import type { RefClass } from './reference.js'
+import { settleProof } from './settle.js'
 import type { Judgement, Owner } from './types.js'
 
 export interface Finding extends Judgement {
@@ -97,6 +98,7 @@ export const evaluate = async (
     finding.reason = undefined
     finding.evidence = `linked to matched ${via.key}`
   }
+  await settleProof(findings, unattributed)
   if (unattributed.length > 0)
     findings.push({
       verdict: 'review',

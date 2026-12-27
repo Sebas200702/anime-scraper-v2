@@ -1,0 +1,1004 @@
+[
+  {
+    "malId": 341,
+    "key": "tvdb-series-276280",
+    "verdict": "match",
+    "evidence": "animation art of this title: Spiral: The Bonds of Reasoning (2002)"
+  },
+  {
+    "malId": 425,
+    "key": "tvdb-series-135951",
+    "verdict": "match",
+    "evidence": "animation art of this title: 私立荒磯高等学校生徒会執行部 (2002)"
+  },
+  {
+    "malId": 537,
+    "key": "tvdb-series-348783",
+    "verdict": "match",
+    "evidence": "animation art of this title: Tekken: The Motion Picture (1998)"
+  },
+  {
+    "malId": 671,
+    "key": "tmdb-tv-35812",
+    "verdict": "match",
+    "evidence": "animation art of this title: Lemon Angel Project (2006)"
+  },
+  {
+    "malId": 1058,
+    "key": "tvdb-series-330410",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Moeyo Ken (1970) (no year)"
+  },
+  {
+    "malId": 1130,
+    "key": "tvdb-movie-97773",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Once Upon a Time (1987)"
+  },
+  {
+    "malId": 1657,
+    "key": "tvdb-series-215701",
+    "verdict": "match",
+    "evidence": "animation art of this title: ガーゼィの翼 (1996)"
+  },
+  {
+    "malId": 1698,
+    "key": "tvdb-series-83722",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of のだめカンタービレ (2006)"
+  },
+  {
+    "malId": 1740,
+    "key": "tvdb-series-258987",
+    "verdict": "match",
+    "evidence": "animation art of this title: Government Crime Investigation Agent Zaizen Jotaro (2006)"
+  },
+  {
+    "malId": 2391,
+    "key": "tvdb-series-157211",
+    "verdict": "match",
+    "evidence": "animation art of this title: SDガンダムフォース (2003)"
+  },
+  {
+    "malId": 2757,
+    "key": "tvdb-series-270861",
+    "verdict": "match",
+    "evidence": "animation art of this title: Twelve Warrior Explosive Eto Rangers (1995)"
+  },
+  {
+    "malId": 2947,
+    "key": "tvdb-movie-86970",
+    "verdict": "match",
+    "evidence": "animation art of this title: Magical Girl Do-Re-Mi Sharp: The Movie (2000)"
+  },
+  {
+    "malId": 3043,
+    "key": "tvdb-movie-41255",
+    "verdict": "match",
+    "evidence": "animation art of this title: Hans Christian Anderson's The Little Mermaid (1975)"
+  },
+  {
+    "malId": 3159,
+    "key": "tvdb-series-270967",
+    "verdict": "match",
+    "evidence": "animation art of this title: Ｔｈｅかぼちゃワイン (1982)"
+  },
+  {
+    "malId": 3186,
+    "key": "tvdb-movie-31272",
+    "verdict": "match",
+    "evidence": "animation art of this title: Swan Lake (1981)"
+  },
+  {
+    "malId": 4318,
+    "key": "tvdb-series-423322",
+    "verdict": "match",
+    "evidence": "animation art of this title: 竜世紀 (1988)"
+  },
+  {
+    "malId": 4467,
+    "key": "tvdb-series-80198",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Universe (2007)"
+  },
+  {
+    "malId": 4524,
+    "key": "tvdb-movie-321619",
+    "verdict": "match",
+    "evidence": "animation art of this title: Shenmue: The Movie (2001)"
+  },
+  {
+    "malId": 5052,
+    "key": "tmdb-tv-132761",
+    "verdict": "match",
+    "evidence": "animation art of this title: Eightman (1963)"
+  },
+  {
+    "malId": 5605,
+    "key": "tvdb-series-431581",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Concerto (no year)"
+  },
+  {
+    "malId": 5936,
+    "key": "tvdb-movie-2461",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of White Fang (1991)"
+  },
+  {
+    "malId": 6032,
+    "key": "tvdb-movie-112808",
+    "verdict": "match",
+    "evidence": "animation art of this title: Aquarion Movie: Ippatsu Gyakuten-hen (2007)"
+  },
+  {
+    "malId": 6412,
+    "key": "tvdb-series-285117",
+    "verdict": "match",
+    "evidence": "animation art of this title: Yuki Terai: Secrets (2000)"
+  },
+  {
+    "malId": 6491,
+    "key": "tmdb-tv-114130",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of SCANDAL (2008)"
+  },
+  {
+    "malId": 6491,
+    "key": "tvdb-series-105941",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Scandal (2008)"
+  },
+  {
+    "malId": 6787,
+    "key": "tvdb-series-330821",
+    "verdict": "match",
+    "evidence": "animation art of this title: Goulart Knights: Evoked the Beginning Black (2010)"
+  },
+  {
+    "malId": 7955,
+    "key": "tvdb-series-295607",
+    "verdict": "match",
+    "evidence": "animation art of this title: The Marshmallow Times (2004)"
+  },
+  {
+    "malId": 8539,
+    "key": "tvdb-movie-175616",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Toire no Hanako-san (1995)"
+  },
+  {
+    "malId": 8713,
+    "key": "tvdb-movie-106700",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 赤い糸 (2008)"
+  },
+  {
+    "malId": 8765,
+    "key": "tvdb-series-355772",
+    "verdict": "match",
+    "evidence": "animation art of this title: ふたり暮らし (1998)"
+  },
+  {
+    "malId": 9500,
+    "key": "tvdb-series-423804",
+    "verdict": "match",
+    "evidence": "animation art of this title: スターライトスクランブル 恋愛候補生  (1998)"
+  },
+  {
+    "malId": 11457,
+    "key": "tvdb-series-260746",
+    "verdict": "match",
+    "evidence": "animation art of this title: Chibi Devi! (2011)"
+  },
+  {
+    "malId": 13281,
+    "key": "tvdb-series-244011",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Flashback (2011)"
+  },
+  {
+    "malId": 13439,
+    "key": "tvdb-movie-65371",
+    "verdict": "match",
+    "evidence": "animation art of this title: The Mystical Laws (2012)"
+  },
+  {
+    "malId": 14853,
+    "key": "tvdb-movie-39241",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Possessions (2012)"
+  },
+  {
+    "malId": 15977,
+    "key": "tvdb-series-79852",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Winner (2007)"
+  },
+  {
+    "malId": 16510,
+    "key": "tvdb-series-423944",
+    "verdict": "match",
+    "evidence": "animation art of this title: 新・湘南爆走族 荒くれKNIGHT (1997)"
+  },
+  {
+    "malId": 17092,
+    "key": "tvdb-series-296425",
+    "verdict": "match",
+    "evidence": "animation art of this title: Dallyeola Hani (no year)"
+  },
+  {
+    "malId": 17233,
+    "key": "tvdb-movie-55573",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The House (2011)"
+  },
+  {
+    "malId": 17849,
+    "key": "tvdb-series-268575",
+    "verdict": "match",
+    "evidence": "animation art of this title: Sparrow's Hotel (2013)"
+  },
+  {
+    "malId": 17895,
+    "key": "tvdb-series-260394",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 골든타임 2012 (2012)"
+  },
+  {
+    "malId": 18627,
+    "key": "tvdb-series-75564",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Visitor (1997)"
+  },
+  {
+    "malId": 19233,
+    "key": "tvdb-movie-221646",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of ...Around (2008)"
+  },
+  {
+    "malId": 21427,
+    "key": "tmdb-tv-108944",
+    "verdict": "match",
+    "evidence": "animation art of this title: Everyone Assemble! Falcom Academy (2014)"
+  },
+  {
+    "malId": 22175,
+    "key": "tvdb-movie-92912",
+    "verdict": "match",
+    "evidence": "animation art of this title: The Harmonic Gleam Vibration (2005)"
+  },
+  {
+    "malId": 23351,
+    "key": "tvdb-series-456129",
+    "verdict": "match",
+    "evidence": "animation art of this title: 妖怪伝・猫目小僧 (1976)"
+  },
+  {
+    "malId": 25871,
+    "key": "tvdb-series-271840",
+    "verdict": "match",
+    "evidence": "animation art of this title: Growing Up With Hello Kitty (1994)"
+  },
+  {
+    "malId": 25999,
+    "key": "tmdb-tv-108944",
+    "verdict": "match",
+    "evidence": "animation art of this title: Everyone Assemble! Falcom Academy (2014)"
+  },
+  {
+    "malId": 28211,
+    "key": "tmdb-movie-507910",
+    "verdict": "match",
+    "evidence": "animation art of this title: Harmony (2015)"
+  },
+  {
+    "malId": 28687,
+    "key": "tvdb-series-82369",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Poker (no year)"
+  },
+  {
+    "malId": 29649,
+    "key": "tvdb-movie-12002",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Chase (1966)"
+  },
+  {
+    "malId": 29657,
+    "key": "tvdb-movie-25242",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Stone (1974)"
+  },
+  {
+    "malId": 29727,
+    "key": "tvdb-movie-27727",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Paradise (2013)"
+  },
+  {
+    "malId": 30193,
+    "key": "tvdb-movie-122413",
+    "verdict": "match",
+    "evidence": "animation art of this title: The Dearest (2011)"
+  },
+  {
+    "malId": 30814,
+    "key": "tvdb-movie-56453",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Landscape (2003)"
+  },
+  {
+    "malId": 31258,
+    "key": "tvdb-movie-111123",
+    "verdict": "match",
+    "evidence": "animation art of this title: Box (1982)"
+  },
+  {
+    "malId": 31261,
+    "key": "tvdb-movie-110971",
+    "verdict": "match",
+    "evidence": "animation art of this title: Drill (1983)"
+  },
+  {
+    "malId": 31510,
+    "key": "tvdb-movie-23401",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Guitar (2008)"
+  },
+  {
+    "malId": 31511,
+    "key": "tvdb-movie-60406",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Holiday (2010)"
+  },
+  {
+    "malId": 32084,
+    "key": "tvdb-series-351140",
+    "verdict": "match",
+    "evidence": "animation art of this title: Watashitachi, Luck Logic-bu! (2016)"
+  },
+  {
+    "malId": 32860,
+    "key": "tmdb-tv-48936",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Wonderland (2013)"
+  },
+  {
+    "malId": 32860,
+    "key": "tvdb-series-271984",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Wonderland (2013) (2013)"
+  },
+  {
+    "malId": 34167,
+    "key": "tvdb-movie-118493",
+    "verdict": "match",
+    "evidence": "animation art of this title: Cocolors (2017)"
+  },
+  {
+    "malId": 34934,
+    "key": "tvdb-series-348461",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Love and Lies (2017) (2017)"
+  },
+  {
+    "malId": 35432,
+    "key": "tvdb-movie-134559",
+    "verdict": "match",
+    "evidence": "animation art of this title: 10000 Years Later (2015)"
+  },
+  {
+    "malId": 35981,
+    "key": "tvdb-series-300335",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Kino+ (2014)"
+  },
+  {
+    "malId": 36288,
+    "key": "tmdb-tv-90579",
+    "verdict": "match",
+    "evidence": "animation art of this title: Glamorous Heroes (2017)"
+  },
+  {
+    "malId": 36606,
+    "key": "tvdb-series-340523",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Trust (2018) (2018)"
+  },
+  {
+    "malId": 37086,
+    "key": "tmdb-tv-76409",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Kakegurui (2018)"
+  },
+  {
+    "malId": 37086,
+    "key": "tvdb-series-339656",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 賭ケグルイ (2018)"
+  },
+  {
+    "malId": 37532,
+    "key": "tvdb-series-302250",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of RANDOM (2015)"
+  },
+  {
+    "malId": 37604,
+    "key": "tmdb-tv-57097",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of So Long! (2013)"
+  },
+  {
+    "malId": 37604,
+    "key": "tvdb-series-317632",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of So long ! (2013)"
+  },
+  {
+    "malId": 37618,
+    "key": "tvdb-series-346952",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 萌妻食神 (2018)"
+  },
+  {
+    "malId": 37620,
+    "key": "tvdb-series-471789",
+    "verdict": "match",
+    "evidence": "animation art of this title: CMFU学院-绅士击击剑 (2017)"
+  },
+  {
+    "malId": 37915,
+    "key": "tvdb-movie-22257",
+    "verdict": "match",
+    "evidence": "animation art of this title: The Laws of the Universe: Part 1 (2018)"
+  },
+  {
+    "malId": 37937,
+    "key": "tvdb-series-442091",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Wonderland (no year)"
+  },
+  {
+    "malId": 38175,
+    "key": "tmdb-tv-110960",
+    "verdict": "match",
+    "evidence": "animation art of this title: Never Give Up! Magical Girl Kurumi (2017)"
+  },
+  {
+    "malId": 38196,
+    "key": "tvdb-series-453885",
+    "verdict": "match",
+    "evidence": "animation art of this title: 超越世界 (1991)"
+  },
+  {
+    "malId": 38313,
+    "key": "tvdb-movie-132184",
+    "verdict": "match",
+    "evidence": "animation art of this title: The Royal Tutor Movie (2019)"
+  },
+  {
+    "malId": 38729,
+    "key": "tvdb-movie-92395",
+    "verdict": "match",
+    "evidence": "animation art of this title: Piercing I (2009)"
+  },
+  {
+    "malId": 39541,
+    "key": "tvdb-movie-27498",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Mountain (2017)"
+  },
+  {
+    "malId": 39753,
+    "key": "tvdb-movie-30455",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Love Me Not (2019)"
+  },
+  {
+    "malId": 39978,
+    "key": "tmdb-tv-90733",
+    "verdict": "match",
+    "evidence": "animation art of this title: Waresho! Warera! Shodobutsu Aigo Iinkai (2019)"
+  },
+  {
+    "malId": 40499,
+    "key": "tvdb-movie-10661",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Feed (2017)"
+  },
+  {
+    "malId": 40730,
+    "key": "tvdb-series-422720",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 吉星高照 (no year)"
+  },
+  {
+    "malId": 40850,
+    "key": "tvdb-series-397537",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Breakers (2019)"
+  },
+  {
+    "malId": 41051,
+    "key": "tvdb-series-394814",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Antidote (2021)"
+  },
+  {
+    "malId": 41768,
+    "key": "tvdb-series-316238",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Night Journey (no year)"
+  },
+  {
+    "malId": 41919,
+    "key": "tvdb-series-431261",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 光渊 (2023)"
+  },
+  {
+    "malId": 42082,
+    "key": "tvdb-series-388386",
+    "verdict": "match",
+    "evidence": "animation art of this title: 异世界中药铺 (2020)"
+  },
+  {
+    "malId": 42268,
+    "key": "tvdb-series-385236",
+    "verdict": "match",
+    "evidence": "animation art of this title: 首席御灵师 (2020)"
+  },
+  {
+    "malId": 43755,
+    "key": "tvdb-movie-199391",
+    "verdict": "match",
+    "evidence": "animation art of this title: 岬のマヨイガ (2021)"
+  },
+  {
+    "malId": 44196,
+    "key": "tvdb-series-396395",
+    "verdict": "match",
+    "evidence": "animation art of this title: 山河剑心 (2021)"
+  },
+  {
+    "malId": 44429,
+    "key": "tmdb-tv-106525",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Connected (2020)"
+  },
+  {
+    "malId": 44429,
+    "key": "tvdb-series-385705",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Connected (2020) (2020)"
+  },
+  {
+    "malId": 44787,
+    "key": "tvdb-movie-260161",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Zhi qu wei hu shan (no year)"
+  },
+  {
+    "malId": 44963,
+    "key": "tvdb-movie-81738",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Four Warriors (2015)"
+  },
+  {
+    "malId": 45068,
+    "key": "tvdb-movie-23005",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Aurora (2018)"
+  },
+  {
+    "malId": 45773,
+    "key": "tvdb-series-194681",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 红楼梦 (2010)"
+  },
+  {
+    "malId": 46447,
+    "key": "tvdb-series-351694",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 三国演义 (2017)"
+  },
+  {
+    "malId": 46821,
+    "key": "tvdb-series-402405",
+    "verdict": "match",
+    "evidence": "animation art of this title: I Am The Only God (2021)"
+  },
+  {
+    "malId": 48420,
+    "key": "tvdb-movie-62369",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of She (2018)"
+  },
+  {
+    "malId": 48633,
+    "key": "tvdb-series-415839",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Liar (2022)"
+  },
+  {
+    "malId": 48969,
+    "key": "tvdb-movie-59635",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Tosca (2009)"
+  },
+  {
+    "malId": 48971,
+    "key": "tvdb-movie-90032",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Waiter! (no year)"
+  },
+  {
+    "malId": 49275,
+    "key": "tvdb-series-415023",
+    "verdict": "match",
+    "evidence": "animation art of this title: 精灵学院 (2021)"
+  },
+  {
+    "malId": 49830,
+    "key": "tvdb-series-377670",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Romance (2020)"
+  },
+  {
+    "malId": 49909,
+    "key": "tvdb-series-401703",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of コタローは1人暮らし (2021)"
+  },
+  {
+    "malId": 50280,
+    "key": "tvdb-series-387800",
+    "verdict": "match",
+    "evidence": "animation art of this title: 镜·双城 (2021)"
+  },
+  {
+    "malId": 50439,
+    "key": "tvdb-series-430547",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Swarm (2023)"
+  },
+  {
+    "malId": 50914,
+    "key": "tvdb-movie-34322",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Hide and Seek (2013)"
+  },
+  {
+    "malId": 51596,
+    "key": "tvdb-movie-207841",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Jintian mingtian (2013)"
+  },
+  {
+    "malId": 52092,
+    "key": "tvdb-series-438594",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of マイホームヒーロー (2023)"
+  },
+  {
+    "malId": 52539,
+    "key": "tvdb-series-430703",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Blueprint (2022)"
+  },
+  {
+    "malId": 52631,
+    "key": "tvdb-movie-24493",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Lighthouse (2019)"
+  },
+  {
+    "malId": 52691,
+    "key": "tvdb-movie-21948",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Stray (2017)"
+  },
+  {
+    "malId": 52909,
+    "key": "tvdb-movie-99279",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Orange (2018)"
+  },
+  {
+    "malId": 53092,
+    "key": "tvdb-movie-166961",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Bloom (2008)"
+  },
+  {
+    "malId": 53118,
+    "key": "tvdb-movie-318231",
+    "verdict": "match",
+    "evidence": "animation art of this title: True North (no year)"
+  },
+  {
+    "malId": 53262,
+    "key": "tvdb-series-447736",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 星屑テレパス (2024) (2024)"
+  },
+  {
+    "malId": 54197,
+    "key": "tvdb-series-443355",
+    "verdict": "match",
+    "evidence": "animation art of this title: 超普通県チバ伝説 (2024)"
+  },
+  {
+    "malId": 54300,
+    "key": "tvdb-movie-32765",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Dawn (2018)"
+  },
+  {
+    "malId": 54846,
+    "key": "tvdb-series-423987",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 이두나! (2023)"
+  },
+  {
+    "malId": 54899,
+    "key": "tvdb-series-430986",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Wanderer (2022)"
+  },
+  {
+    "malId": 55164,
+    "key": "tvdb-series-315831",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The First Time (no year)"
+  },
+  {
+    "malId": 55204,
+    "key": "tmdb-tv-104649",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 1985 (2023)"
+  },
+  {
+    "malId": 55204,
+    "key": "tvdb-series-404709",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 1985 (2023)"
+  },
+  {
+    "malId": 55481,
+    "key": "tvdb-series-390957",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Voice + (2021)"
+  },
+  {
+    "malId": 55559,
+    "key": "tvdb-movie-338458",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 이공삼칠 (2022)"
+  },
+  {
+    "malId": 55766,
+    "key": "tmdb-tv-106035",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Réplica (2019)"
+  },
+  {
+    "malId": 55766,
+    "key": "tvdb-series-392138",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Réplica (2019)"
+  },
+  {
+    "malId": 55822,
+    "key": "tmdb-tv-248345",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Destiny (2024)"
+  },
+  {
+    "malId": 55822,
+    "key": "tvdb-series-446970",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Destiny (2024)"
+  },
+  {
+    "malId": 56502,
+    "key": "tvdb-movie-356826",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Refuge (2023)"
+  },
+  {
+    "malId": 56570,
+    "key": "tvdb-series-374977",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Stranger (2020)"
+  },
+  {
+    "malId": 56591,
+    "key": "tvdb-movie-201221",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Devil (2023)"
+  },
+  {
+    "malId": 56863,
+    "key": "tvdb-series-438115",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Better Things (2023) (2023)"
+  },
+  {
+    "malId": 57073,
+    "key": "tvdb-movie-199235",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Umbrella (2016)"
+  },
+  {
+    "malId": 57509,
+    "key": "tvdb-series-436900",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of La Cage (2024)"
+  },
+  {
+    "malId": 57753,
+    "key": "tvdb-series-449718",
+    "verdict": "match",
+    "evidence": "animation art of this title: じゃんたま カン!! (2024)"
+  },
+  {
+    "malId": 58274,
+    "key": "tmdb-movie-421471",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Flower (2017)"
+  },
+  {
+    "malId": 58274,
+    "key": "tvdb-movie-3702",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Flower (2018)"
+  },
+  {
+    "malId": 58313,
+    "key": "tmdb-tv-157226",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Sunny (2024)"
+  },
+  {
+    "malId": 58313,
+    "key": "tvdb-series-415975",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Sunny (2024)"
+  },
+  {
+    "malId": 59030,
+    "key": "tmdb-tv-242102",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Insomnia (2024)"
+  },
+  {
+    "malId": 59030,
+    "key": "tvdb-series-439876",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Insomnia (2024) (2024)"
+  },
+  {
+    "malId": 59035,
+    "key": "tmdb-tv-82700",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Baby (2018)"
+  },
+  {
+    "malId": 59035,
+    "key": "tvdb-series-351911",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Baby (2018)"
+  },
+  {
+    "malId": 59224,
+    "key": "tvdb-movie-368800",
+    "verdict": "match",
+    "evidence": "animation art of this title: シノアリス 一番最後のモノガタリ (2024)"
+  },
+  {
+    "malId": 59270,
+    "key": "tmdb-tv-157972",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Great Expectations (2023)"
+  },
+  {
+    "malId": 59270,
+    "key": "tvdb-series-411028",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Great Expectations (2023) (2023)"
+  },
+  {
+    "malId": 59420,
+    "key": "tmdb-tv-72488",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Sailor Zombie (2014)"
+  },
+  {
+    "malId": 59420,
+    "key": "tvdb-series-281427",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Sailor Zombie (2014)"
+  },
+  {
+    "malId": 59875,
+    "key": "tvdb-series-443457",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 白月梵星 (2025)"
+  },
+  {
+    "malId": 60665,
+    "key": "tvdb-series-456436",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of ふたりソロキャンプ (2025)"
+  },
+  {
+    "malId": 61157,
+    "key": "tmdb-tv-232812",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Boyhood (2023)"
+  },
+  {
+    "malId": 61157,
+    "key": "tvdb-series-434172",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of 소년시대 (2023)"
+  },
+  {
+    "malId": 61302,
+    "key": "tvdb-series-440566",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Nemesis (2024)"
+  },
+  {
+    "malId": 62404,
+    "key": "tvdb-series-445876",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Queens (2024) (2024)"
+  },
+  {
+    "malId": 62521,
+    "key": "tvdb-series-467328",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of #神奈川に住んでるエルフの どきどき！エルフどき (2025)"
+  },
+  {
+    "malId": 62909,
+    "key": "tvdb-series-440566",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Nemesis (2024)"
+  },
+  {
+    "malId": 63010,
+    "key": "tvdb-movie-358487",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of The Return (2024)"
+  },
+  {
+    "malId": 63012,
+    "key": "tvdb-series-110771",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of Atlantis (2009)"
+  },
+  {
+    "malId": 63304,
+    "key": "tvdb-series-472764",
+    "verdict": "match",
+    "evidence": "animation art of this title: 魔物喰らいの冒険者～俺だけ魔物を喰らって強くなる～ (2026)"
+  },
+  {
+    "malId": 63709,
+    "key": "tvdb-series-476071",
+    "verdict": "match",
+    "evidence": "animation art of this title: こめかみっ! ガールズ (2026)"
+  },
+  {
+    "malId": 63887,
+    "key": "tvdb-series-461444",
+    "verdict": "foreign",
+    "evidence": "live-action or unrelated art of MADDER (2025)"
+  }
+]

@@ -27,7 +27,9 @@ export interface Owner {
   genres: string[]
   language: string | null
   malIds: number[]
-  links: { tvdb?: number; tmdb?: number; imdb?: string }
+  links: { tvdb?: number; tmdb?: number; imdb?: string; anidb?: string }
+  /** Image paths the title lists (TMDB). */
+  files?: string[]
   overview?: string
 }
 

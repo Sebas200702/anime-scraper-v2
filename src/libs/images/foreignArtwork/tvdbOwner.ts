@@ -5,7 +5,7 @@ import type { OwnerRecord } from './ownerCache.js'
 import type { OwnerKind } from './types.js'
 import { parseArtworkUrl } from './urls.js'
 
-export const TVDB_CONCURRENCY = 4
+export const TVDB_CONCURRENCY = 3
 
 const get = createClient('TVDB', TVDB_CONCURRENCY, async () => ({
   Authorization: `Bearer ${await authenticate()}`,
@@ -69,6 +69,7 @@ export const loadTvdbOwner = async (
       links: {
         tmdb: Number(remote(/themoviedb/i)[0]?.id) || undefined,
         imdb: remote(/imdb/i)[0]?.id,
+        anidb: remote(/anidb/i)[0]?.id,
       },
       overview: data.overview?.slice(0, 240),
     },

@@ -74,7 +74,8 @@ export const writeReport = async (
   findings: Finding[],
   causes: Map<Finding, Cause>,
   failedKeys: string[],
-  episodes?: { summary: object; rows: object[] }
+  episodes?: { summary: object; rows: object[] },
+  outDir = CACHE_DIR
 ) => {
   const entries = findings
     .map((finding) => entryOf(catalogue, finding, causes.get(finding)))
@@ -109,9 +110,9 @@ export const writeReport = async (
     episodeContamination: episodes?.summary ?? null,
     failedLookups: failedKeys,
   }
-  await mkdir(CACHE_DIR, { recursive: true })
+  await mkdir(outDir, { recursive: true })
   await writeFile(
-    `${CACHE_DIR}/report.json`,
+    `${outDir}/report.json`,
     JSON.stringify(
       { summary, entries, episodes: episodes?.rows ?? [] },
       null,
@@ -139,7 +140,7 @@ export const writeReport = async (
   ] as const
   const cell = (value: unknown) => String(value ?? '').replace(/\s+/g, ' ')
   await writeFile(
-    `${CACHE_DIR}/report.tsv`,
+    `${outDir}/report.tsv`,
     [
       columns.join('\t'),
       ...entries.map((e) => columns.map((c) => cell(e[c])).join('\t')),

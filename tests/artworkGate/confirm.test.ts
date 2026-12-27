@@ -49,6 +49,22 @@ describe('ani.zip confirmation', () => {
     expect(none).toEqual({ items: [], rejected: 1 })
   })
 
+  test('keeps a TMDB image only when the confirmed title lists it', async () => {
+    const listed = gateOf(
+      [bebop],
+      [owner('tmdb-tv-30991', 'Cowboy Bebop', { files: ['/a.jpg'] })]
+    )
+    const tmdb = 'https://image.tmdb.org/t/p/original'
+    const result = await confirmImages(
+      listed,
+      1,
+      [image(`${tmdb}/a.jpg`), image(`${tmdb}/b.jpg`)],
+      { themoviedb_id: 30991 }
+    )
+    expect(result.items.map((i) => i.src)).toEqual([`${tmdb}/a.jpg`])
+    expect(result.rejected).toBe(1)
+  })
+
   test('nulls the ids the gate does not confirm', async () => {
     expect(
       await confirmIds(gate(), 1, { tvdbId: 367234, tmdbId: 30991 })

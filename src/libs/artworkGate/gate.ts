@@ -68,7 +68,7 @@ export const createArtworkGate = (deps: GateDeps): ArtworkGate => {
       if (!owner) continue
       const judged = judge(context.anime, owner, context.related)
       if (judged.verdict === 'match' || judged.verdict === 'franchise')
-        return { ok: true, kind, owner }
+        return { ok: true, kind, owner, verdict: judged.verdict }
       if (!rejected.owner)
         rejected = {
           ok: false,

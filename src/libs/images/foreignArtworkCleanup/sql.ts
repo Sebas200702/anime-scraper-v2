@@ -1,7 +1,8 @@
-/** The two self-contained files. */
+/** The self-contained files. */
 import { cleanupEpisodes, undoEpisodes } from './sqlEpisodes.js'
 import { cleanupIds, idTable, undoIds } from './sqlIds.js'
 import { cleanupMedia, undoMedia } from './sqlMedia.js'
+import { pruneRestored } from './sqlPrune.js'
 import { cleanupTasks, undoTasks } from './sqlTasks.js'
 import { transaction } from './sqlText.js'
 import type { CleanupPlan } from './types.js'
@@ -11,19 +12,26 @@ const run = (file: string) =>
 -- Run: psql "$DATABASE_URL" -v ON_ERROR_STOP=1 -f ${file}
 -- One transaction, safe to run twice.`
 
+const cleanupParts = (plan: CleanupPlan) => [
+  cleanupMedia(plan.media),
+  idTable(plan.ids),
+  cleanupIds(),
+  cleanupTasks(),
+  cleanupEpisodes(plan.thumbs, plan.titles),
+]
+
+const undoParts = () => [undoMedia(), undoIds(), undoTasks(), undoEpisodes()]
+
 export const buildCleanupSql = (plan: CleanupPlan): string =>
-  transaction(run('cleanup.sql'), [
-    cleanupMedia(plan.media),
-    idTable(plan.ids),
-    cleanupIds(),
-    cleanupTasks(),
-    cleanupEpisodes(plan.thumbs, plan.titles),
-  ])
+  transaction(run('cleanup.sql'), cleanupParts(plan))
 
 export const buildUndoSql = (): string =>
-  transaction(run('undo.sql'), [
-    undoMedia(),
-    undoIds(),
-    undoTasks(),
-    undoEpisodes(),
+  transaction(run('undo.sql'), undoParts())
+
+/** For a database an earlier plan already cleaned: undo, then clean again. */
+export const buildLocalFixSql = (plan: CleanupPlan): string =>
+  transaction(run('local-fix.sql'), [
+    ...undoParts(),
+    pruneRestored(),
+    ...cleanupParts(plan),
   ])

@@ -1,4 +1,7 @@
-/** Queue tasks that would hydrate a removed number again. */
+/**
+ * Queue tasks that would hydrate a removed number again. A skipped one keeps the
+ * `identity:` reason that `notIdentitySkip` never re-arms.
+ */
 import { SUFFIX, TAG } from './sqlText.js'
 
 const BACKUP = `ingest.task_${SUFFIX}`
@@ -67,7 +70,8 @@ LOOP
       AND o.entity_id = r.prefix || r.new_id AND o.id <> t.id);
 END LOOP;
 UPDATE ingest.task t
-  SET status = 'skipped', skip_reason = f.provider || ':foreign-artwork',
+  SET status = 'skipped',
+      skip_reason = 'identity:' || f.provider || ':foreign-artwork',
       payload = t.payload - k.id_key, leased_until = NULL, updated_at = now()
   FROM fa_kind k JOIN fa_ids f ON f.provider = k.provider
   WHERE ${HOLDS};

@@ -1,3 +1,4 @@
+import { extendsName, shownAnimated, startGap } from './animationHints.js'
 import {
   animeNames,
   isWordPrefix,
@@ -21,9 +22,6 @@ const yearGap = (anime: AnimeInfo, owner: Owner): number => {
   if (anime.year < owner.year) return owner.year - anime.year
   return Math.max(0, anime.year - Math.max(owner.endYear ?? 0, owner.year))
 }
-
-const startGap = (anime: AnimeInfo, owner: Owner): number =>
-  !anime.year || !owner.year ? 0 : Math.abs(anime.year - owner.year)
 
 const sharedName = (names: readonly string[], keys: Set<string>) =>
   names.find((name) => keys.has(titleKey(name)))
@@ -77,22 +75,6 @@ const nearName = (anime: AnimeInfo, owner: Owner): string | null => {
   return null
 }
 
-/**
- * An East Asian title without the Animation genre that the anime's name only
- * extends ("X" for "X SC"): providers miss that genre.
- */
-const extendsName = (anime: AnimeInfo, owner: Owner): string | null => {
-  if (!/^(ja|jpn|zh|zho|ko|kor|cn)$/.test(owner.language ?? '')) return null
-  if (startGap(anime, owner) > 1) return null
-  for (const mine of animeNames(anime))
-    for (const theirs of owner.names) {
-      const b = titleKey(theirs)
-      if (b.length >= 8 && titleKey(mine) !== b && titleKey(mine).startsWith(b))
-        return `no animation genre, but "${theirs}" opens "${mine}"`
-    }
-  return null
-}
-
 export const judge = (
   anime: AnimeInfo,
   owner: Owner,
@@ -117,9 +99,17 @@ export const judge = (
       evidence: `${label} genres ${owner.genres.join('/')}`,
     }
   }
-  if (same) return { verdict: 'match', evidence: `same title: ${label}` }
-  const franchise = franchiseEvidence(anime, owner, related)
-  if (franchise) return { verdict: 'franchise', evidence: franchise }
+  const franchise = same ? null : franchiseEvidence(anime, owner, related)
+  if (same || franchise) {
+    if (animated === null && !shownAnimated(anime, owner, related))
+      return {
+        verdict: 'review',
+        evidence: `no genres, nothing shows it is animation: ${label}`,
+      }
+    return franchise
+      ? { verdict: 'franchise', evidence: franchise }
+      : { verdict: 'match', evidence: `same title: ${label}` }
+  }
   if (keysOf(owner.names).size === 0)
     return { verdict: 'review', evidence: 'no comparable name' }
   if (sharedName(animeNames(anime), keysOf(owner.names))) {

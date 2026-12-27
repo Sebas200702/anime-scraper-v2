@@ -181,3 +181,40 @@ describe('judge', () => {
     expect(judge(anime(), owner({ year: 2009 }), []).verdict).toBe('review')
   })
 })
+
+describe('a title without genres', () => {
+  const tosca = anime({
+    malId: 48969,
+    title: 'Tosca',
+    titleEnglish: null,
+    titleJapanese: null,
+    type: 'TV',
+    year: 2021,
+  })
+  const bare = owner({
+    kind: 'series',
+    id: 59635,
+    names: ['Tosca'],
+    year: 2021,
+    genres: [],
+  })
+
+  test('is not a match on title and year alone', () => {
+    expect(judge(tosca, bare, []).verdict).toBe('review')
+  })
+
+  test('is a match when something shows it is animation', () => {
+    expect(judge(tosca, { ...bare, malIds: [1] }, []).verdict).toBe('match')
+    expect(judge(tosca, { ...bare, links: { anidb: '1' } }, []).verdict).toBe(
+      'match'
+    )
+    expect(judge({ ...tosca, refTvdbId: 59635 }, bare, []).verdict).toBe(
+      'match'
+    )
+  })
+
+  test('is not a franchise on a name alone', () => {
+    const season = { ...tosca, title: 'Tosca 2nd Season', year: 2022 }
+    expect(judge(season, bare, []).verdict).toBe('review')
+  })
+})
