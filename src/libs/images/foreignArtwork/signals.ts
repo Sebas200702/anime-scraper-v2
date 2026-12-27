@@ -51,9 +51,6 @@ export const addReferenceSignal = async (
         refClass = second
     }
     finding.refClass = refClass
-    // A trusted mapping also settles a record that lists no genres.
-    if (refClass === 'confirmed' && finding.evidence.startsWith('no genres,'))
-      finding.verdict = 'match'
     // A trusted mapping naming this very id outweighs a title difference.
     if (refClass === 'confirmed' && finding.verdict === 'foreign') {
       finding.verdict = 'review'

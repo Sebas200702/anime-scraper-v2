@@ -36,6 +36,12 @@
     "evidence": "live-action or unrelated art of Once Upon a Time (1987)"
   },
   {
+    "malId": 1570,
+    "key": "tvdb-series-76340",
+    "verdict": "foreign",
+    "evidence": "live-action band art titled Happiness (2001)"
+  },
+  {
     "malId": 1657,
     "key": "tvdb-series-215701",
     "verdict": "match",
@@ -54,16 +60,58 @@
     "evidence": "animation art of this title: Government Crime Investigation Agent Zaizen Jotaro (2006)"
   },
   {
+    "malId": 2024,
+    "key": "tvdb-series-255275",
+    "verdict": "match",
+    "evidence": "Yoshimune anime art"
+  },
+  {
+    "malId": 2214,
+    "key": "tmdb-tv-5868",
+    "verdict": "foreign",
+    "evidence": "record is Shipman, a live-action drama; no art seen"
+  },
+  {
     "malId": 2391,
     "key": "tvdb-series-157211",
     "verdict": "match",
     "evidence": "animation art of this title: SDガンダムフォース (2003)"
   },
   {
+    "malId": 2467,
+    "key": "tvdb-series-70548",
+    "verdict": "match",
+    "evidence": "Tama and Friends animation art"
+  },
+  {
+    "malId": 2535,
+    "key": "tmdb-tv-35153",
+    "verdict": "match",
+    "evidence": "Angelique anime art"
+  },
+  {
+    "malId": 2536,
+    "key": "tmdb-tv-35153",
+    "verdict": "match",
+    "evidence": "Angelique anime art"
+  },
+  {
     "malId": 2757,
     "key": "tvdb-series-270861",
     "verdict": "match",
     "evidence": "animation art of this title: Twelve Warrior Explosive Eto Rangers (1995)"
+  },
+  {
+    "malId": 2777,
+    "key": "tmdb-movie-1126318",
+    "verdict": "match",
+    "evidence": "Generation of Chaos Next anime cover"
+  },
+  {
+    "malId": 2841,
+    "key": "tvdb-series-80682",
+    "verdict": "foreign",
+    "evidence": "live-action banner of The Dark Side of Modern Love"
   },
   {
     "malId": 2947,
@@ -114,6 +162,12 @@
     "evidence": "animation art of this title: Eightman (1963)"
   },
   {
+    "malId": 5353,
+    "key": "tmdb-tv-202646",
+    "verdict": "match",
+    "evidence": "Chameleon anime art"
+  },
+  {
     "malId": 5605,
     "key": "tvdb-series-431581",
     "verdict": "foreign",
@@ -130,6 +184,12 @@
     "key": "tvdb-movie-112808",
     "verdict": "match",
     "evidence": "animation art of this title: Aquarion Movie: Ippatsu Gyakuten-hen (2007)"
+  },
+  {
+    "malId": 6217,
+    "key": "tvdb-movie-14456",
+    "verdict": "match",
+    "evidence": "Crayon Shin-chan movie 3 art"
   },
   {
     "malId": 6412,
@@ -156,10 +216,28 @@
     "evidence": "animation art of this title: Goulart Knights: Evoked the Beginning Black (2010)"
   },
   {
+    "malId": 7597,
+    "key": "tvdb-series-265194",
+    "verdict": "match",
+    "evidence": "Boku Otaryman art"
+  },
+  {
     "malId": 7955,
     "key": "tvdb-series-295607",
     "verdict": "match",
     "evidence": "animation art of this title: The Marshmallow Times (2004)"
+  },
+  {
+    "malId": 8064,
+    "key": "tvdb-series-270843",
+    "verdict": "match",
+    "evidence": "Ashiaraiyashiki illustration"
+  },
+  {
+    "malId": 8285,
+    "key": "tvdb-series-227881",
+    "verdict": "foreign",
+    "evidence": "1972 tokusatsu Rainbowman, not the 1982 anime; no art seen"
   },
   {
     "malId": 8539,
@@ -180,16 +258,34 @@
     "evidence": "animation art of this title: ふたり暮らし (1998)"
   },
   {
+    "malId": 9404,
+    "key": "tmdb-tv-300128",
+    "verdict": "match",
+    "evidence": "Shiawase no Katachi anime art"
+  },
+  {
     "malId": 9500,
     "key": "tvdb-series-423804",
     "verdict": "match",
     "evidence": "animation art of this title: スターライトスクランブル 恋愛候補生  (1998)"
   },
   {
+    "malId": 9506,
+    "key": "tmdb-movie-959964",
+    "verdict": "match",
+    "evidence": "Prism Magical anime art"
+  },
+  {
     "malId": 11457,
     "key": "tvdb-series-260746",
     "verdict": "match",
     "evidence": "animation art of this title: Chibi Devi! (2011)"
+  },
+  {
+    "malId": 12355,
+    "key": "tvdb-movie-58093",
+    "verdict": "foreign",
+    "evidence": "live-action art of the German film Wolfskinder, not Wolf Children"
   },
   {
     "malId": 13281,
@@ -286,6 +382,12 @@
     "key": "tmdb-tv-108944",
     "verdict": "match",
     "evidence": "animation art of this title: Everyone Assemble! Falcom Academy (2014)"
+  },
+  {
+    "malId": 26085,
+    "key": "tvdb-series-276249",
+    "verdict": "foreign",
+    "evidence": "Military Motors vehicle programme art"
   },
   {
     "malId": 28211,
@@ -504,6 +606,18 @@
     "evidence": "animation art of this title: Waresho! Warera! Shodobutsu Aigo Iinkai (2019)"
   },
   {
+    "malId": 40423,
+    "key": "tmdb-tv-94299",
+    "verdict": "match",
+    "evidence": "Taeko no Nichijou drawn poster"
+  },
+  {
+    "malId": 40423,
+    "key": "tvdb-series-370501",
+    "verdict": "match",
+    "evidence": "Taeko no Nichijou drawn poster"
+  },
+  {
     "malId": 40499,
     "key": "tvdb-movie-10661",
     "verdict": "foreign",
@@ -550,6 +664,12 @@
     "key": "tvdb-series-385236",
     "verdict": "match",
     "evidence": "animation art of this title: 首席御灵师 (2020)"
+  },
+  {
+    "malId": 42832,
+    "key": "tmdb-movie-837495",
+    "verdict": "match",
+    "evidence": "Tales of Crestoria anime poster"
   },
   {
     "malId": 43755,

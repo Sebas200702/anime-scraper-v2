@@ -228,12 +228,6 @@ describe('a title without genres', () => {
     )
   })
 
-  test('does not word a doubt as one a reference mapping may settle', () => {
-    const elsewhere = { ...bare, names: ['Heat'] }
-    for (const judged of [judge(tosca, bare, []), judge(tosca, elsewhere, [])])
-      expect(judged.evidence.startsWith('no genres,')).toBe(false)
-  })
-
   test('is not a franchise on a name alone', () => {
     const season = { ...tosca, title: 'Tosca 2nd Season', year: 2022 }
     expect(judge(season, bare, []).verdict).toBe('review')
