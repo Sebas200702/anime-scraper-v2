@@ -634,6 +634,37 @@ for 180 days; they are not marked as `source='store'`. The matches of each run
 are written there for review; `--skip` leaves
 out song ids whose Apple link points to another track.
 
+## Enriquecimiento programado (`enrich:refresh`)
+
+Un comando que completa lo que les falta a las entidades nuevas o incompletas:
+biografías, hechos de Wikidata, hechos de entidades, datos de canciones (Apple)
+e imágenes de artistas, estudios y revistas.
+
+```bash
+bun dist/src/scripts/enrichRefresh.js --dry --allow-remote   # solo cuenta
+bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokploy
+```
+
+| Opción | Efecto |
+|---|---|
+| `--dry` | Cuenta lo pendiente; no llama a proveedores ni escribe |
+| `--allow-remote` | Obligatorio si la base no es local |
+| `--deadline S` | No empieza lotes pasado ese tiempo (por defecto 14400) |
+| `--limit N` | Máximo de ids por paso, para la primera corrida |
+| `--only a,b` | Solo esos pasos |
+
+- Solo rellena huecos. Correcciones, fusiones de artistas y borrados siguen
+  siendo manuales (`correct:entity-facts`, `artists:merge`).
+- No enlaza artista con persona (`artist.mal_id`). Lo que pide ser único
+  (perfiles, compañía de un estudio) se juzga contra todo el catálogo.
+- La memoria está en `ingest.task` (`source = 'enrichRefresh'`, un paso por
+  `task_type`): primero lo nunca intentado, después lo más antiguo pasado el
+  intervalo. Una fila de `ingest.task_policy` cambia el intervalo de un paso.
+- Un paso que falla no frena al resto; sale con código 1 y vuelve a intentar.
+- Dos corridas a la vez no: la segunda sale sin hacer nada.
+- Logos de revistas: solo los revisados a ojo (`reviewed.ts`).
+- Studios usa `TMDB_API_KEY`.
+
 ## Despliegue (Dokploy)
 
 - `Dockerfile`: Bun 1.4.2, build (`tsc` + `tsc-alias`) y runtime de producción.

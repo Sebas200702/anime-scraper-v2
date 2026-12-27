@@ -25,6 +25,8 @@ export interface ExtrasDeps {
   limit?: number
   fresh: boolean
   log?: (line: string) => void
+  /** Shared profiles known from a wider set than the one being written. */
+  blocked?: ReadonlySet<string>
 }
 
 /** Ids per query: every link is a row of its own, so chunks stay small. */
@@ -126,10 +128,12 @@ export const runExtras = async (
   kinds: ExtraKind[],
   deps: ExtrasDeps
 ): Promise<ExtrasReport> => {
-  const blocked = kinds.some((k) => k !== 'producer')
-    ? await findSharedProfiles(deps, (people, silent) =>
-        runPass(people, silent, new Set())
-      )
-    : new Set<string>()
+  const blocked =
+    deps.blocked ??
+    (kinds.some((k) => k !== 'producer')
+      ? await findSharedProfiles(deps, (people, silent) =>
+          runPass(people, silent, new Set())
+        )
+      : new Set<string>())
   return runPass(kinds, deps, blocked)
 }

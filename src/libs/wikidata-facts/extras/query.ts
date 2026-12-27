@@ -88,5 +88,15 @@ ${branches.join(' UNION\n')}
 }`
 }
 
+/** Every profile of every item that has the id, to see who shares one. */
+export const buildProfilesQuery = (
+  source: IdSource
+): string => `SELECT ?id ?prop ?value WHERE {
+  ?item wdt:${PROPERTIES.staff[source]} ?id .
+${LINKS.filter((l) => !l.includes('wikipedia'))
+  .map((b) => `  {\n      ${b}\n    }`)
+  .join(' UNION\n')}
+}`
+
 export const hasSource = (kind: ExtraKind, source: IdSource): boolean =>
   PROPERTIES[kind][source] !== undefined

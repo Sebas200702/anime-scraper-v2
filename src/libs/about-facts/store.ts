@@ -32,8 +32,15 @@ interface Row extends Record<string, unknown> {
   dateOfBirth: string | null
 }
 
-/** `also`: ids to load even without a biography (saved birth years). */
-export const createAboutStore = (db: Db, also: number[] = []): AboutStore => ({
+/**
+ * `also`: ids to load even without a biography (saved birth years).
+ * `only`: read these ids and no others.
+ */
+export const createAboutStore = (
+  db: Db,
+  also: number[] = [],
+  only?: number[]
+): AboutStore => ({
   async load(after, size) {
     const extra =
       also.length > 0
@@ -51,6 +58,14 @@ export const createAboutStore = (db: Db, also: number[] = []): AboutStore => ({
           AS "dateOfBirth"
       FROM character c
       WHERE c.mal_id > ${after} AND (c.about <> ''${extra})
+        ${
+          only
+            ? sql`AND c.mal_id IN (${sql.join(
+                only.map((id) => sql`${id}::int`),
+                sql`, `
+              )})`
+            : sql``
+        }
       ORDER BY c.mal_id LIMIT ${size}`)
     return (rows as Row[]).map(
       ({ id, name, about, dateOfBirth, ...current }) => ({

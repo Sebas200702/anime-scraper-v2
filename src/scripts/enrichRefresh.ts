@@ -1,0 +1,57 @@
+/**
+ * The scheduled enrichment: fills what new or incomplete entities lack.
+ *
+ * Usage: bun dist/src/scripts/enrichRefresh.js [--dry] [--allow-remote]
+ *        [--deadline SECONDS] [--limit N] [--only step,step]
+ *
+ * `--dry` only counts what is due: no provider is called, nothing is written.
+ * `--limit` is per step. Exit 1 when a step failed.
+ */
+import { CONFIG } from '../config/config.js'
+import { parseRefreshArgs } from '../libs/enrich-refresh/args.js'
+import { withRefreshLock } from '../libs/enrich-refresh/lock.js'
+import { exitCode, runRefresh } from '../libs/enrich-refresh/runner.js'
+import { createState } from '../libs/enrich-refresh/state.js'
+import { refreshSteps } from '../libs/enrich-refresh/steps/index.js'
+import { createThemesPages } from '../libs/enrich-refresh/themes.js'
+import { assertLocalDatabase } from '../libs/wikidata-facts/args.js'
+
+const main = async () => {
+  const args = parseRefreshArgs(process.argv.slice(2))
+  assertLocalDatabase(CONFIG.DATABASE_URL, args.allowRemote)
+  const { db, pool, closeDb } = await import('../libs/db.js')
+  const themes = createThemesPages()
+  try {
+    const all = refreshSteps(db, themes)
+    const unknown = args.only?.filter((n) => !all.some((s) => s.name === n))
+    if (unknown?.length) throw new Error(`Unknown step: ${unknown.join(',')}`)
+    const ran = await withRefreshLock(pool, () =>
+      runRefresh(
+        all.filter((s) => args.only?.includes(s.name) ?? true),
+        {
+          state: createState(db),
+          dry: args.dry,
+          limit: args.limit,
+          deadline: Date.now() + args.deadlineSeconds * 1_000,
+        }
+      )
+    )
+    if (!ran) {
+      console.log('another enrich:refresh is running; nothing done')
+      return
+    }
+    console.log(args.dry ? 'DRY RUN (nothing asked or written)' : 'RUN')
+    console.table(ran.value)
+    process.exitCode = exitCode(ran.value)
+  } finally {
+    await themes.remove()
+    await closeDb()
+  }
+}
+
+if (import.meta.main) {
+  main().catch((error) => {
+    console.error(error instanceof Error ? error.message : error)
+    process.exitCode = 1
+  })
+}
