@@ -246,6 +246,7 @@ export const animeThemesRepository = {
           -- diferir en mayúsculas o espacios ("Beat Crusaders" vs
           -- "BEAT CRUSADERS").
           WHERE lower(trim(a.name)) = lower(trim(v.name))
+            AND a.merged_into IS NULL
             AND a.mal_id IS DISTINCT FROM v.mal_id
             AND EXISTS (SELECT 1 FROM staff s WHERE s.mal_id = v.mal_id)
         `)

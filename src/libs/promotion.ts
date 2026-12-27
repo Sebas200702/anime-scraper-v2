@@ -381,6 +381,17 @@ const readTable = async (
   return rows
 }
 
+/** A merged artist takes no new credits: the kept row does. */
+const visibleId = async (
+  target: { query: Pool['query'] },
+  table: string
+): Promise<string> => {
+  if (table !== 'artist') return 'id'
+  const { rows } = await target.query(`SELECT 1 FROM information_schema.columns
+    WHERE table_name = 'artist' AND column_name = 'merged_into'`)
+  return rows.length > 0 ? 'coalesce(merged_into, id)' : 'id'
+}
+
 /**
  * Mapa `id origen → id destino` de una tabla padre, emparejando por su clave
  * natural (los ids surrogate no coinciden entre DBs).
@@ -396,7 +407,8 @@ const buildIdMap = async (
     source.query(`SELECT id, ${keys} FROM ${quote(parent)}`),
     // Ojo: se lee por la MISMA sesión de la transacción; con el pool no se ven
     // las filas recién insertadas en esta promoción.
-    target.query(`SELECT id, ${keys} FROM ${quote(parent)}`),
+    target.query(`SELECT ${await visibleId(target, parent)} AS id, ${keys}
+      FROM ${quote(parent)}`),
   ])
 
   const encode = (row: Record<string, unknown>) =>
@@ -594,7 +606,10 @@ export const promote = async ({
     for (const entry of plan) {
       log(`▶ ${entry.table}`)
       const columns = (await columnsOf(target, entry.table)).filter(
-        (column) => !(entry.surrogateId && column === 'id')
+        (column) =>
+          !(entry.surrogateId && column === 'id') &&
+          // An id of the source database: merges are applied on each one.
+          !(entry.table === 'artist' && column === 'merged_into')
       )
 
       // La DB de prod puede ser anterior al esquema local (p. ej. aún sin
