@@ -540,6 +540,14 @@ duplicaría. Si una persona ya existe como personaje solo de AniList en ese
 manga, la carga agrega también al personaje de MAL (no se busca por nombre):
 antes de promover, unificá esos duplicados en la base local.
 
+## Character facts from `about`
+
+`bun run enrich:about-facts [--dry] [--limit N] [--allow-remote]` reads the
+labelled lines of `character.about` (`Age:`, `Height:`, `Weight:`,
+`Blood type:`) and fills only empty columns. No network. Several different,
+approximate, qualified or spoiler-only values are skipped and counted.
+Birthdays are only counted; `date_of_birth` is never written.
+
 ## Despliegue (Dokploy)
 
 - `Dockerfile`: Bun 1.4.2, build (`tsc` + `tsc-alias`) y runtime de producción.

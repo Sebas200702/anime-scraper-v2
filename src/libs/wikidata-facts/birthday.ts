@@ -13,7 +13,7 @@ const LABELS =
 /** Postgres/JS pattern whose group is the value of a birth line of `about`. */
 export const ABOUT_BIRTHDAY_PATTERN = `(?:^|\\n)${MARKS}${LABELS}[ \\t*_]*:[ \\t*_]*([^\\n\\r]*)`
 
-interface Parts {
+export interface Parts {
   year?: number
   month?: number
   day?: number
@@ -38,7 +38,7 @@ const month = (name: string) =>
   MONTHS.indexOf(name.slice(0, 3).toLowerCase()) + 1
 
 /** Null when the text is not one of the known shapes. */
-const parse = (text: string): Parts | null => {
+export const parseBirthText = (text: string): Parts | null => {
   const iso = ISO.exec(text)
   if (iso) return { year: num(iso[1]), month: num(iso[2]), day: num(iso[3]) }
   const first = MONTH_FIRST.exec(text)
@@ -58,7 +58,7 @@ const agreesWithLine = (
   [year, monthNumber, day]: number[],
   line: string
 ): boolean => {
-  const parts = parse(line.replace(/^[*_\s]+|[*_\s]+$/g, ''))
+  const parts = parseBirthText(line.replace(/^[*_\s]+|[*_\s]+$/g, ''))
   return (
     parts !== null &&
     (parts.year ?? year) === year &&
