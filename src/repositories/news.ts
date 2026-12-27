@@ -2,7 +2,7 @@
  * Guardado de señales. Una transacción con lock propio: dos workers a la vez no
  * duplican una URL ni abren dos historias del mismo hecho. No escribe artículos.
  */
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
 import { capFacts } from '../libs/news/facts.js'
 import { newsFeed } from '../libs/news/feeds.js'
@@ -22,31 +22,44 @@ import type { Tx } from './news/tx.js'
 import { invalidItem } from './news/validate.js'
 import { taskRepository } from './tasks.js'
 
+/**
+ * Labels of two readings are never mixed. A page's reading beats the feed's;
+ * an outlet without pages is always its feed, read again.
+ */
+const factsAfter = (
+  before: NewsFacts,
+  item: NewsItem,
+  feed: string
+): NewsFacts => {
+  const { malIds, candidates } = before
+  const { reader } = item.facts
+  const isFeedOnly = !!reader && !newsFeed(feed)?.articlePages
+  if (!item.enriched && !isFeedOnly && before.labelled === true)
+    return { ...before, ...(reader && { reader }) }
+  return {
+    ...item.facts,
+    ...(malIds && { malIds }),
+    ...(candidates && { candidates }),
+  }
+}
+
 /** Una URL conocida se actualiza: no se reagrupa ni se duplica. */
-const update = async (tx: Tx, item: NewsItem): Promise<boolean> => {
+const update = async (
+  tx: Tx,
+  feed: string,
+  item: NewsItem
+): Promise<boolean> => {
   const [old] = await tx
     .select({ id: newsSignal.id, facts: newsSignal.facts })
     .from(newsSignal)
     .where(eq(newsSignal.url, item.url))
   if (!old) return false
-  const before = old.facts as NewsFacts
-  const { malIds, candidates } = before
-  // Las etiquetas de una lectura no se mezclan con las de otra: vale entera la
-  // de la página, y sin releerla, la que ya había.
-  const isKept = !item.enriched && before.labelled === true
-  const facts = isKept
-    ? before
-    : {
-        ...item.facts,
-        ...(malIds && { malIds }),
-        ...(candidates && { candidates }),
-      }
   await tx
     .update(newsSignal)
     .set({
       title: item.title,
       publishedAt: sql`coalesce(${item.publishedAt?.toISOString() ?? null}::timestamptz, published_at)`,
-      facts: capFacts(facts),
+      facts: capFacts(factsAfter(old.facts as NewsFacts, item, feed)),
     })
     .where(eq(newsSignal.id, old.id))
   return true
@@ -98,6 +111,21 @@ const oldestFirst = (a: NewsItem, b: NewsItem) =>
   (a.publishedAt?.getTime() || 0) - (b.publishedAt?.getTime() || 0)
 
 export const newsRepository = {
+  /** URLs whose text this reader already saw: their page is not asked again. */
+  async readUrls(urls: string[], reader: number): Promise<Set<string>> {
+    if (urls.length === 0) return new Set()
+    const rows = await db
+      .select({ url: newsSignal.url })
+      .from(newsSignal)
+      .where(
+        and(
+          inArray(newsSignal.url, urls),
+          sql`${newsSignal.facts} -> 'reader' = to_jsonb(${reader}::int)`
+        )
+      )
+    return new Set(rows.map((r) => r.url))
+  },
+
   async saveNewsFeed(results: NewsFeedResult[]): Promise<number> {
     const index = results.some((r) => r.items.length)
       ? await catalogIndex()
@@ -115,7 +143,7 @@ export const newsRepository = {
             // Savepoint propio: un item que falle no arrastra al resto.
             await tx
               .transaction(async (point) => {
-                if (!(await update(point, item)))
+                if (!(await update(point, result.feed, item)))
                   await insert(point, result.feed, item, index)
               })
               .then(() => saved++)
