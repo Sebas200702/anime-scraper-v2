@@ -367,3 +367,39 @@ por título donde **cada hit se acepta solo si sus mappings de Kitsu vuelven al
 mismo MAL id**. El fallback TVDB exige que el candidato declare ese MAL id en
 sus `remote_ids`. Sin confirmación, `null`. `tvdb:seed-ids` solo rellena
 huecos (`COALESCE`): nunca pisa un `tvdb_id` ya guardado con un match por título.
+
+## Wikidata facts (staff, characters, anime companies)
+
+Fills empty columns from Wikidata, matched by exact id only (staff
+P4084/P11227, characters P4085/P11736, companies P11490):
+
+| Table | Columns |
+|---|---|
+| `staff` | `gender`, `date_of_birth`, `birthday` |
+| `character` | `gender`, `date_of_birth`, `blood_type`, `height` (cm) |
+| `producer` | `established` (only ids present in `anime_producer`) |
+
+```bash
+bun run enrich:wikidata-facts --dry --limit 200   # report, writes nothing
+bun run enrich:wikidata-facts                     # full run, resumable
+```
+
+| Option | Effect |
+|---|---|
+| `--dry` | Count what would be filled; no writes, no resume marks |
+| `--limit N` | First N rows per kind by id (repeating it does not advance) |
+| `--only staff,character,producer` | Restrict the kinds |
+| `--fresh` | Ignore resume marks (writes stay fill-only) |
+| `--gap-ms N` | Minimum pause between queries (default 1000) |
+| `--allow-remote` | Required for a `DATABASE_URL` that is not on this machine |
+
+- Values already stored are never overwritten (the `UPDATE` itself checks).
+- A year or month never becomes a full date: `date_of_birth` needs day
+  precision; `birthday` and `established` keep the precision they get.
+- `date_of_birth` is written only when it agrees with the stored birthday
+  (`staff.birthday`, or the `Birthday:` line of `character.about`); an
+  unreadable birthday also skips. Counted as `conflict`.
+- MAL and AniList ids pointing to different items, or one id on several
+  items, are skipped and listed in the report (`conflicts`, `ambiguousIds`).
+- Query answers and resume marks live in `.cache/wikidata-facts/<database>/`.
+  Delete that directory to ask Wikidata again.
