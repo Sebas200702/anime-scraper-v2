@@ -1,4 +1,5 @@
 /** Event details read from the body: short names, never sentences. */
+import { isEarlier } from './previous.js'
 
 /** Publishers and companies that do announce. An outlet never announces. */
 const COMPANY =
@@ -15,6 +16,9 @@ const SITE =
 
 export const announcerIn = (sentences: string[]): string | undefined => {
   for (const sentence of sentences) {
+    // Who announced an earlier season, or something long ago, is context.
+    if (isEarlier(sentence) || /\b(last year|in 20\d\d)\b/i.test(sentence))
+      continue
     if (SITE.test(sentence)) return `the official ${SITE.exec(sentence)![1]}`
     const name = SAID.exec(sentence)?.[1]
     if (name && name.length <= 60 && COMPANY.test(name) && !OUTLET.test(name))
@@ -36,7 +40,17 @@ export const newTitleIn = (sentences: string[], work: string) => {
   for (const sentence of sentences) {
     const suffixed = before.exec(sentence)?.[1]
     if (suffixed) return suffixed
-    const name = TITLED.exec(sentence)?.[1]?.replace(/\.$/, '')
+    // "Bar (Bar Side)" is Bar; a date or a place is a clause, not a title.
+    const name = TITLED.exec(sentence)?.[1]
+      ?.replace(/\s*\([^)]*\)?.*$/, '')
+      .replace(/\.$/, '')
+    if (
+      name &&
+      /\bon the\b|\b(january|february|march|april|may|june|july|august|september|october|november|december) \d/i.test(
+        name
+      )
+    )
+      continue
     if (name && name !== work && name.split(' ').length <= 14) return name
   }
   return undefined

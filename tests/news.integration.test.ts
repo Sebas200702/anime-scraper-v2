@@ -2,6 +2,7 @@ import { afterAll, beforeAll, describe, expect, spyOn, test } from 'bun:test'
 import { sql } from 'drizzle-orm'
 import { db, pool } from '../src/libs/db.js'
 import { newsRepository } from '../src/repositories/news.js'
+import { catalogIndex } from '../src/repositories/news/catalog.js'
 import { initializeNewsTasks } from '../src/scripts/initializeNewsTasks.js'
 import { fetchNewsFeed } from '../src/services/news.js'
 import type { ScrapingTask } from '../src/types/index.js'
@@ -18,6 +19,14 @@ const clean = async () => {
     (SELECT story_id FROM news_signal WHERE url LIKE ${`${host}%`})`)
   await db.execute(sql`DELETE FROM news_signal WHERE url LIKE ${`${host}%`}`)
   await db.execute(sql`DELETE FROM anime WHERE mal_id IN (${SHOW}, ${ADULT})`)
+}
+
+/** These specs write and delete: never on a database that holds real news. */
+const refuseRealData = async () => {
+  const real = await db.execute(sql`SELECT 1 FROM news_signal
+    WHERE url NOT LIKE ${`${host}%`} LIMIT 1`)
+  if (real.rows.length)
+    throw new Error('This database holds real news: use a scratch one')
 }
 
 const item = (path: string, extra: Partial<NewsItem> = {}): NewsItem => ({
@@ -50,14 +59,22 @@ const entities = async (story: number) =>
   ).rows
 
 describe.skipIf(!RUN)('news (Postgres)', () => {
+  // The first link loads every catalog title: too slow for a test's 5 s.
+  const WARM_MS = 60_000
   beforeAll(async () => {
+    await refuseRealData()
     await clean()
     await db.execute(sql`INSERT INTO anime (mal_id, title, members, rating)
       VALUES (${SHOW}, 'Zzyzx Lighthouse Chronicle', 5000, null)`)
     await db.execute(sql`INSERT INTO anime (mal_id, title, members, rating)
       VALUES (${ADULT}, 'Qwerty Night Parlor', 5000, 'Rx - Hentai')`)
+    await catalogIndex()
+  }, WARM_MS)
+  // Nothing to clean when the database was refused.
+  afterAll(async () => {
+    await refuseRealData()
+    await clean()
   })
-  afterAll(clean)
 
   test('dos workers a la vez: una historia, sin duplicar URL', async () => {
     await Promise.all([
@@ -114,7 +131,9 @@ describe.skipIf(!RUN)('news (Postgres)', () => {
   test.each(['published', 'discarded', 'approved'])(
     'una historia con artículo %s no recibe señales nuevas',
     async (state) => {
-      await db.execute(sql`DELETE FROM news_article`)
+      await db.execute(
+        sql`DELETE FROM news_article WHERE slug LIKE 'news-test%'`
+      )
       await db.execute(
         sql`DELETE FROM news_signal WHERE url LIKE ${`${host}%`}`
       )
@@ -137,7 +156,7 @@ describe.skipIf(!RUN)('news (Postgres)', () => {
   )
 
   test('una aprobación en curso no se salta', async () => {
-    await db.execute(sql`DELETE FROM news_article`)
+    await db.execute(sql`DELETE FROM news_article WHERE slug LIKE 'news-test%'`)
     await db.execute(sql`DELETE FROM news_signal WHERE url LIKE ${`${host}%`}`)
     await save('ann', item('r1'))
     const old = await storyOf('r1')

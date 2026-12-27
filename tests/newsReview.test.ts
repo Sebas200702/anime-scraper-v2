@@ -14,7 +14,6 @@ import type { ScrapingTask } from '../src/types/index.js'
 import { item, row, rss } from './newsFixtures.js'
 
 const ann = newsFeed('ann')!
-const mal = newsFeed('mal')!
 const day = new Date('2026-12-26T10:00:00Z')
 const robots = { fetchedAt: Date.now(), body: '' }
 const task = (feed: string, extra = {}) =>
@@ -47,15 +46,15 @@ describe('news: fallos transitorios', () => {
     }
   })
 
-  test('MAL: guarda lo leído y falla con el Retry-After de la página', async () => {
+  test('guarda lo leído y falla con el Retry-After de la página', async () => {
     const [one, two] = ['1', '2'].map(
-      (n) => `https://myanimelist.net/news/${n}`
+      (n) => `https://www.animenewsnetwork.com/news/${n}`
     )
     const fetch = async (url: string) =>
-      url === mal.url
+      url === ann.url
         ? new Response(rss(item(one!, 'A') + item(two!, 'B')))
         : url === one
-          ? new Response('<div></div>')
+          ? new Response('<div class="meat"></div>')
           : new Response('', { status: 503, headers: { 'retry-after': '60' } })
     const saved: string[] = []
     const deps = {
@@ -63,17 +62,18 @@ describe('news: fallos transitorios', () => {
       sleep: async () => {},
       known: async () => new Set<string>(),
       ready: async () => true,
+      isPublic: async () => true,
       save: async (raw: { entries: { title: string }[] }) => {
         saved.push(...raw.entries.map((e) => e.title))
       },
     }
     await expect(
-      fetchNewsFeed(task('mal'), undefined, deps)
+      fetchNewsFeed(task('ann'), undefined, deps)
     ).rejects.toMatchObject({ retryAfterMs: 60_000 })
     expect(saved).toEqual(['A'])
     // En el último intento no muere: sigue sin lo que faltó.
     const last = await fetchNewsFeed(
-      task('mal', { attempts: 3 }),
+      task('ann', { attempts: 3 }),
       undefined,
       deps
     )

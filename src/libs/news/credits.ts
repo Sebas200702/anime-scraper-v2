@@ -2,6 +2,8 @@
  * Reparto y equipo: solo etiquetas de puesto conocidas y líneas bajo un título
  * de reparto, con tope por valor, para no guardar frases de la fuente.
  */
+import { isEarlier } from './previous.js'
+
 const MAX_PART = 40
 const PERSON = "\\p{Lu}[\\p{L}'’.-]*(?: \\p{Lu}[\\p{L}'’.-]*){0,3}"
 const ROLE = "\\p{Lu}[\\p{L}'’.-]*(?: [\\p{L}'’.-]+){0,3}"
@@ -20,7 +22,11 @@ export const credits = (lines: string[]) => {
   const cast: string[] = []
   const staff: string[] = []
   let inCast = false
+  let isOld = false
   for (const line of lines) {
+    // Credits listed under an earlier season's heading are not these.
+    if (line.endsWith(':')) isOld = isEarlier(line)
+    if (isOld) continue
     if (CAST_HEADING.test(line)) {
       inCast = true
       continue

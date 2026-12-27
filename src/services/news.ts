@@ -1,6 +1,6 @@
 /**
  * Lectura de un feed de noticias: una petición condicional por corrida y, solo
- * donde el feed no trae ids de MAL, la página de cada artículo nuevo, espaciada
+ * donde la fuente lo permite, la página de cada artículo nuevo, espaciada
  * y con robots.txt. Un bloqueo o challenge no se reintenta ni se rodea.
  */
 import { newsReady } from '../libs/news/enabled.js'

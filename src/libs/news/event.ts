@@ -3,6 +3,7 @@
  * news. Without an event, the story waits for a person.
  */
 import type { NewsEvent } from '../../types/news.js'
+import { businessOf, licenseOf } from './publishers.js'
 import { designator } from './titles.js'
 import { workOf } from './work.js'
 
@@ -75,6 +76,8 @@ export interface HeadlineEvent {
 
 export const eventsOf = (title: string): HeadlineEvent => {
   const work = workOf(title)
+  if (work && licenseOf(title)) return { events: ['license'], work }
+  if (work && businessOf(title)) return { events: ['business'], work }
   // Without the work, its words ("Love", "License") trigger no rule; and what
   // follows "Ahead of" is context.
   const rest = (work ? title.replace(work, ' ') : title).replace(

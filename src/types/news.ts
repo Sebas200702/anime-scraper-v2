@@ -20,6 +20,8 @@ export type NewsEvent =
   | 'music'
   | 'cast'
   | 'staff'
+  | 'license'
+  | 'business'
 
 /** What a date is, in `facts.dated` (`role|value|subject`). */
 export type NewsDateRole =
@@ -44,7 +46,7 @@ export interface NewsFeed {
   language: 'en' | 'es'
   /** Interruptor de la fuente (`NEWS_FEED_<ID>=on|off` lo pisa). */
   enabled: boolean
-  /** El feed no trae ids de MAL: se lee la página de cada artículo nuevo. */
+  /** Its robots.txt and terms let us read each new article's page once. */
   articlePages?: boolean
 }
 

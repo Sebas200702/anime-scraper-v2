@@ -1,4 +1,6 @@
 /** Which work a headline is about: the name only, never the sentence. */
+import { businessOf, licenseOf } from './publishers.js'
+
 const QUOTED = /(?:^|\s)['‘"“](.{2,120}?)['’"”](?=\s|$|[,.:;!?])/g
 const SEASON_ONLY = /^(the )?(final|\d+(st|nd|rd|th)|second|third) season$/i
 
@@ -41,6 +43,8 @@ const clean = (name: string | undefined): string | undefined => {
 export const workOf = (title: string): string | undefined => {
   const quoted = quotedIn(title)[0]
   if (quoted) return clean(quoted)
+  const own = licenseOf(title)?.work ?? businessOf(title)
+  if (own) return clean(own)
   for (const re of PERSON) {
     const person = re.exec(title)?.[1]
     if (person) return clean(person)

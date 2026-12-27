@@ -54,8 +54,13 @@ const DATE_LEAD = /^(?:(?:on|in|starting|from|beginning) )?DATE,? /i
 
 const prepared = (sentence: string, mention: Mention, work: string) => {
   const marked = `${sentence.slice(0, mention.start)}DATE${sentence.slice(mention.end)}`
+  // "on MBS, CBC, and BS-TBS on DATE": the list is not a new clause.
+  const listed = marked.replace(
+    /\bon (?:[A-Z][\w+-]*(?: [A-Z][\w+-]*)*, )+and (?=[A-Z])/g,
+    'on '
+  )
   const clause =
-    marked
+    listed
       .split(/;|\bbut\b|\bwhile\b|\bas the\b|, and (?!on )|, with /i)
       .find((part) => part.includes('DATE')) ?? ''
   return clause

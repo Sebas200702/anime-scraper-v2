@@ -14,7 +14,7 @@ const RULES: [NewsStoryType, RegExp][] = [
   ],
   [
     'industry',
-    /\b(sales|circulation|copies|lawsuit|court|arrest(ed|s)?|police|piracy|pirate|acqui(res?|red|sition)|revenue|earnings|layoffs|bankrupt\w*|licens(es|ed)|box office|demanda|arrestad[oa]|ventas|taquilla|recaud\w+)\b/i,
+    /\b(sales|circulation|copies|lawsuit|court|arrest(ed|s)?|police|piracy|pirate|acqui(res?|red|sition)|revenue|earnings|layoffs|bankrupt\w*|licens(es|ed)|establishes|subsidiary|capital (alliance|tie-up)|box office|demanda|arrestad[oa]|ventas|taquilla|recaud\w+)\b/i,
   ],
   // Una producción nueva pesa más que el video o la fecha que la acompañan.
   [

@@ -13,6 +13,7 @@ const FEEDS: NewsFeed[] = [
     url: 'https://www.animenewsnetwork.com/news/rss.xml',
     language: 'en',
     enabled: true,
+    articlePages: true,
   },
   {
     id: 'mal',
@@ -20,7 +21,7 @@ const FEEDS: NewsFeed[] = [
     url: 'https://myanimelist.net/rss/news.xml',
     language: 'en',
     enabled: true,
-    articlePages: true,
+    // Terms of use, section 4(E), forbid bots on its pages (2026-12-27).
   },
   {
     id: 'animeCorner',
@@ -28,6 +29,7 @@ const FEEDS: NewsFeed[] = [
     url: 'https://animecorner.me/feed/',
     language: 'en',
     enabled: true,
+    articlePages: true,
   },
   {
     id: 'animeHunch',
@@ -44,6 +46,7 @@ const FEEDS: NewsFeed[] = [
     url: 'https://anmosugoi.com/feed/',
     language: 'es',
     enabled: true,
+    articlePages: true,
   },
   {
     id: 'animeUk',

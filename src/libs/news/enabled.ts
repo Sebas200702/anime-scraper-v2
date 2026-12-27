@@ -11,6 +11,10 @@ const off = (reason: string): false => {
   return false
 }
 
+/** `NEWS_PAGES=off` leaves every outlet on its feed. */
+export const pagesEnabled = (): boolean =>
+  process.env.NEWS_PAGES?.toLowerCase() !== 'off'
+
 export const newsReady = async (): Promise<boolean> => {
   if (process.env.NEWS?.toLowerCase() === 'off') return off('NEWS=off')
   const found = await db.execute(

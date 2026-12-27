@@ -4,13 +4,14 @@
  */
 import type { NewsEvent } from '../../types/news.js'
 import { mentionsIn } from './dates.js'
+import { lateNight } from './lateNight.js'
 import { BOOK, roleOf } from './roles.js'
 import { STARTS, aboutAnime } from './subject.js'
 import { designator, norm } from './titles.js'
 import { quotedIn } from './work.js'
 
 const WEEK = 7 * 86_400_000
-const BOOK_EVENTS: NewsEvent[] = ['new-manga', 'ending']
+const BOOK_EVENTS: NewsEvent[] = ['new-manga', 'ending', 'license']
 
 /** "the anime", "this season", "the third season", "it". */
 const REFERS =
@@ -22,8 +23,11 @@ export interface About {
   season?: string
 }
 
+const isNamed = (sentence: string, work: string) =>
+  ` ${norm(sentence)} `.includes(` ${norm(work)} `)
+
 const aboutWork = (sentence: string, about: About) => {
-  const named = ` ${norm(sentence)} `.includes(` ${norm(about.work)} `)
+  const named = isNamed(sentence, about.work)
   if (/\bfirst (season|installment)\b/i.test(sentence)) return false
   // "on January 7." ends in a number that is no season.
   const undated = mentionsIn(sentence, null).reduceRight(
@@ -48,6 +52,15 @@ const subjectOf = (sentence: string, about: About, role: string) => {
   return subject.replace(/\|/g, ' ')
 }
 
+const TIME =
+  /\b(\d{1,2}(?::\d\d)?(?: ?[ap]\.?m\.)? (?:JST|EST|EDT|PST|PDT|GMT|UTC|CET))\b/g
+
+/** One hour with its zone; with two, neither is this date's for sure. */
+const timeIn = (sentence: string) => {
+  const found = [...sentence.matchAll(TIME)]
+  return found.length === 1 ? found[0]![1] : undefined
+}
+
 /** The headline goes first: it is about the work by definition. */
 export const datedFacts = (
   headline: string,
@@ -67,16 +80,41 @@ export const datedFacts = (
       const role = roleOf(sentence, mention)
       if (!role) continue
       // A headline without the work's words is about it all the same.
+      // "the manga" may be another one on the page: a book needs the name.
+      if (role === 'release' && index > 0 && !isNamed(sentence, about.work))
+        continue
       if (
         STARTS.includes(role) &&
         !aboutAnime(sentence, mention, about.work, index === 0)
       )
         continue
-      const fact = `${role}|${mention.date}|${subjectOf(sentence, about, role)}`
-      found.set(`${role}|${mention.date}`, fact)
+      const { date, time: early } = lateNight(sentence, mention, publishedAt)
+      const fact = `${role}|${date}|${subjectOf(sentence, about, role)}`
+      const key = `${role}|${date}`
+      const time = role === 'release' ? undefined : (early ?? timeIn(sentence))
+      // A later sentence without the hour does not take it away.
+      if (time) found.set(key, `${fact}|${time}`)
+      else if (!found.has(key)) found.set(key, fact)
     }
   }
-  return coarsest([...found.values()]).slice(0, 8)
+  return firstStart(coarsest([...found.values()])).slice(0, 8)
+}
+
+/** Other channels air it later: a series starts once, on its first day. */
+const firstStart = (facts: string[]) => {
+  const dayOf = (fact: string) => {
+    const [role, date = '', subject] = fact.split('|')
+    const isStart = role === 'premiere' || role === 'broadcast'
+    const isDay = /^(\d{4}|-)-\d\d-\d\d$/.test(date)
+    return isStart && isDay ? { date, subject } : undefined
+  }
+  return facts.filter((fact) => {
+    const own = dayOf(fact)
+    return !facts.some((other) => {
+      const its = dayOf(other)
+      return own && its && own.subject === its.subject && its.date < own.date
+    })
+  })
 }
 
 /** "April 2027" is redundant next to a day of that month with the same role. */

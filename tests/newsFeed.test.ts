@@ -141,49 +141,55 @@ describe('news: feeds', () => {
     ).rejects.toMatchObject({ retryAfterMs: 120_000 })
   })
 
-  const mal = newsFeed('mal')!
-  const page = 'https://myanimelist.net/news/1'
-  const malRoutes = (pageResponse: () => Response) => ({
-    'https://myanimelist.net/robots.txt': () => new Response(''),
-    [mal.url]: () =>
-      new Response(
-        rss(item(page, 'A') + item('https://myanimelist.net/news/2', 'B')),
-        { headers: { etag: '"m"' } }
-      ),
+  const page = `${HOST}/news/1`
+  const routes = (pageResponse: () => Response) => ({
+    [`${HOST}/robots.txt`]: () => new Response(''),
+    [ann.url]: () =>
+      new Response(rss(item(page, 'A') + item(`${HOST}/news/2`, 'B')), {
+        headers: { etag: '"m"' },
+      }),
     [page]: pageResponse,
   })
   const deps = {
     ready,
     save: async () => {},
     sleep: async () => {},
-    known: async () => new Set(['https://myanimelist.net/news/2']),
+    isPublic: async () => true,
+    known: async () => new Set([`${HOST}/news/2`]),
   }
 
-  test('MAL: lee solo la página de lo nuevo, con sus ids', async () => {
+  test('MAL: su página no se lee, queda lo del feed', async () => {
+    const mal = newsFeed('mal')!
+    const { fetch, calls } = fake({
+      'https://myanimelist.net/robots.txt': () => new Response(''),
+      [mal.url]: () =>
+        new Response(rss(item('https://myanimelist.net/news/1', 'A'))),
+    })
+    const raw = await fetchNewsFeed(task('mal'), undefined, { ...deps, fetch })
+    expect(calls).toHaveLength(2)
+    expect(raw!.entries).toHaveLength(1)
+  })
+
+  test('lee solo la página de lo nuevo', async () => {
     const { fetch, calls } = fake(
-      malRoutes(
+      routes(
         () =>
-          new Response(`<table class="news-related-database"><tr><td>
-            <a href="https://myanimelist.net/anime/5/x">x</a></td></tr></table>
-            <div class="news-container"><div class="content">Official site:
-            <a href="https://show.test/">https://show.test/</a></div></div>`)
+          new Response(`<div class="meat">Official site:
+            <a href="https://show.test/">https://show.test/</a></div>`)
       )
     )
-    const raw = await fetchNewsFeed(task('mal'), undefined, { ...deps, fetch })
-    const result = processNewsFeed(raw, task('mal'))!
-    expect(calls.map((c) => c.url)).not.toContain(
-      'https://myanimelist.net/news/2'
-    )
+    const raw = await fetchNewsFeed(task('ann'), undefined, { ...deps, fetch })
+    const result = processNewsFeed(raw, task('ann'))!
+    expect(calls.map((c) => c.url)).not.toContain(`${HOST}/news/2`)
     expect(result.items[0]).toMatchObject({
-      refs: [{ type: 'anime', id: 5 }],
       facts: { officialSite: 'https://show.test/' },
     })
     expect(result.state.etag).toBe('"m"')
   })
 
-  test('MAL: una página que falla se reintenta: sin item ni validadores', async () => {
-    const { fetch } = fake(malRoutes(() => new Response('', { status: 503 })))
-    const raw = await fetchNewsFeed(task('mal'), undefined, { ...deps, fetch })
+  test('una página que falla se reintenta: sin item ni validadores', async () => {
+    const { fetch } = fake(routes(() => new Response('', { status: 503 })))
+    const raw = await fetchNewsFeed(task('ann'), undefined, { ...deps, fetch })
     expect(raw!.entries.map((e) => e.title)).toEqual(['B'])
     expect(raw!.state.etag).toBe('')
   })

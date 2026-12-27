@@ -572,9 +572,23 @@ pasada suelta.
 Cada variable acepta `on` u `off`. Como lector: User-Agent `AnimeNewsReader`,
 sin proxies, `ETag`/`Last-Modified`, robots.txt (cacheado 24 h en la tarea) y
 `Retry-After`; ante un bloqueo o challenge la tarea queda `skipped`, y con un
-`Crawl-delay` de más de 30 s la fuente se salta. Solo MAL
-necesita además la página de cada artículo nuevo (ids del catálogo), de a una
-cada 3 s.
+`Crawl-delay` de más de 30 s la fuente se salta.
+
+**Página del artículo** (`NEWS_PAGES=off` la apaga): solo para historias nuevas,
+de a una cada 3 s, máximo 1,5 MB, sin redirigir a otro host ni ir a una
+dirección privada. Se sacan hechos con las mismas reglas y el texto se descarta.
+Un bloqueo o challenge deja la fuente en su feed.
+
+| Fuente | Página | Qué lo decide |
+|--------|--------|---------------|
+| Anime News Network | sí | robots sin `Disallow` en `/news/`, `Crawl-delay: 2` |
+| Anime Corner | sí | robots solo niega `/wp/wp-admin/`; sin términos publicados |
+| Anmo Sugoi | sí | robots solo niega búsquedas; solo política de privacidad |
+| MyAnimeList | no | Términos 4(E) prohíben bots en sus páginas |
+
+Una hora 24:00–29:59 cuenta como la madrugada del día siguiente.
+
+Sin página de MAL no hay ids de catálogo: sus noticias enlazan por título.
 
 ## Despliegue (Dokploy)
 
