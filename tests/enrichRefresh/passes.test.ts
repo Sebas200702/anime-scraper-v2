@@ -1,4 +1,4 @@
-import { afterEach, describe, expect, spyOn, test } from 'bun:test'
+import { afterAll, afterEach, describe, expect, spyOn, test } from 'bun:test'
 import { parseRefreshArgs } from '../../src/libs/enrich-refresh/args.js'
 import { askInPasses } from '../../src/libs/enrich-refresh/steps/authorPasses.js'
 import {
@@ -77,6 +77,7 @@ describe('passes over a backlog', () => {
 describe('request rate', () => {
   const spy = spyOn(globalThis, 'fetch')
   afterEach(() => spy.mockReset())
+  afterAll(() => spy.mockRestore())
 
   const client = (rate: number) => {
     let clock = 0

@@ -80,6 +80,7 @@ export const taskRepository = {
       .set({
         status: 'completed',
         leasedUntil: null,
+        lastError: null,
         lastScrapedAt: sql`now()`,
         refreshAfter: refreshSeconds
           ? sql`now() + (${refreshSeconds} * interval '1 second')`
@@ -113,6 +114,7 @@ export const taskRepository = {
           .set({
             status: 'completed',
             leasedUntil: null,
+            lastError: null,
             lastScrapedAt: sql`now()`,
             refreshAfter: seconds
               ? sql`now() + (${seconds} * interval '1 second')`
@@ -265,6 +267,7 @@ export const taskRepository = {
         status: 'skipped',
         skipReason: reason,
         leasedUntil: null,
+        lastError: null,
         updatedAt: sql`now()`,
       })
       .where(inArray(ingestTask.id, taskIds))

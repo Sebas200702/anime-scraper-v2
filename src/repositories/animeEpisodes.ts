@@ -19,6 +19,23 @@ import { unique } from '../utils/deduplicate.js'
 import { episode } from './../schemas/episode.js'
 import { mediaRepository } from './media.js'
 
+/**
+ * Junta las entradas repetidas de un (anime, número) campo a campo: un valor
+ * vacío no reemplaza a uno lleno; entre dos llenos gana el último.
+ */
+const mergeRepeated = (entries: NewEpisode[]): NewEpisode[] => {
+  const byKey = new Map<string, NewEpisode>()
+  for (const entry of entries) {
+    const key = `${entry.animeId}:${entry.number}`
+    const previous = byKey.get(key)
+    const filled = Object.fromEntries(
+      Object.entries(entry).filter(([, v]) => v !== '' && v != null)
+    )
+    byKey.set(key, previous ? { ...previous, ...filled } : entry)
+  }
+  return [...byKey.values()]
+}
+
 /** Par (anime, número) → id surrogate del episodio en la DB. */
 const resolveEpisodeIds = async (
   pairs: { animeId: number; number: number }[]
@@ -106,13 +123,17 @@ const filterKitsuLists = async (
 
 export const animeEpisodesRepository = {
   async upsertAnimeEpisodesBatch(
-    episodeEntries: NewEpisode[]
+    episodeEntries: NewEpisode[],
+    database: Pick<typeof db, 'transaction'> = db
   ): Promise<number> {
+    // Kitsu puede repetir un número y Postgres rechaza entero el statement que
+    // toca dos veces la misma fila: caían las 80 tareas del lote.
+    const rows = mergeRepeated(episodeEntries)
     try {
       // episode table has ~10 columns, use conservative batch size
       const batchSize = Math.floor(MAX_PARAMS_PER_STATEMENT / 10)
-      const chunks = chunk(episodeEntries, batchSize)
-      await db.transaction(async (tx) => {
+      const chunks = chunk(rows, batchSize)
+      await database.transaction(async (tx) => {
         for (const batch of chunks) {
           // Refresh real: un airing estrena capítulos y Kitsu corrige títulos,
           // sinopsis y fechas. La identidad es `(anime_id, number)` — el `id`
@@ -121,10 +142,11 @@ export const animeEpisodesRepository = {
             update: true,
             conflictTarget: ['anime_id', 'number'],
             omitFromUpdate: ['id'],
+            emptyAsMissing: true,
           })
         }
       })
-      return episodeEntries.length
+      return rows.length
     } catch (e) {
       // Re-lanzar para que el manager marque la tarea `failed` y no
       // `completed`: devolver 0 en silencio equivale a perder episodios.

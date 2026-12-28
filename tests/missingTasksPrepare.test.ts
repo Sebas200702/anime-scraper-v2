@@ -1,8 +1,16 @@
-import { beforeEach, describe, expect, mock, test } from 'bun:test'
+import { afterAll, beforeEach, describe, expect, mock, test } from 'bun:test'
 import type { MissingTarget } from '../src/libs/missingTasks/types.js'
 
 const executed: string[] = []
 const created: unknown[] = []
+// `mock.module` dura toda la corrida: sin devolver los módulos reales, los
+// archivos siguientes reciben estos dobles.
+const realDb = { ...(await import('../src/libs/db.js')) }
+const realTasks = { ...(await import('../src/repositories/tasks.js')) }
+afterAll(() => {
+  mock.module('../src/libs/db.js', () => realDb)
+  mock.module('../src/repositories/tasks.js', () => realTasks)
+})
 mock.module('../src/libs/db.js', () => ({
   db: {
     execute: async (query: { queryChunks?: unknown[] }) => {

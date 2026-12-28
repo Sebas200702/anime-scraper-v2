@@ -177,6 +177,14 @@ const toFetchError = (
     })
   }
 
+  // Bun >= 1.5 no devuelve el 407 del CONNECT como respuesta: lanza esto.
+  if (
+    candidate?.code === 'ERR_PROXY_TUNNEL' &&
+    /: 407\b/.test(candidate.message ?? '')
+  ) {
+    return new FetchError({ kind: 'blocked', url, status: 407, cause: error })
+  }
+
   // El mensaje del transporte suele ser lo único que identifica al proxy caído.
   return new FetchError({
     kind: 'network',
@@ -299,7 +307,13 @@ export const fetcher = async <T>(options: FetcherOptions): Promise<T> => {
       )
       lastError = fetchError
 
-      if (!fetchError.retryable || attempt === policy.maxAttempts) {
+      // Un 407 se repite igual por el mismo proxy: que el llamador cambie.
+      const refusedByProxy = fetchError.status === 407 && options.agent
+      if (
+        !fetchError.retryable ||
+        refusedByProxy ||
+        attempt === policy.maxAttempts
+      ) {
         throw fetchError
       }
 

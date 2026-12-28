@@ -25,7 +25,9 @@ export const processAnimeEpisodes = (
         '',
       number: episode.attributes.number,
       synopsis: episode.attributes.synopsis || '',
-      duration: `${episode.attributes.length} min`,
+      duration: episode.attributes.length
+        ? `${episode.attributes.length} min`
+        : '',
       aired: episode.attributes.airdate,
     })),
     // Las miniaturas se guardan aparte: la tabla `episode_media` necesita el

@@ -4,6 +4,8 @@ import { CONFIG } from '../config/config.js'
 import { normalizeProxy } from '../libs/transport.js'
 
 const PROXIES_FILE = './proxies.json'
+/** Cuánto queda fuera un proxy que respondió 407. */
+const REFUSED_COOLDOWN_MS = 10 * 60_000
 
 const loadRawProxies = async (): Promise<string[]> => {
   try {
@@ -91,9 +93,25 @@ export const proxyManager = {
     const healthy = slice
       .filter((p) => p.failures < 10 && now >= p.cooldownUntil)
       .sort((a, b) => a.lastUsed - b.lastUsed)
-    const proxy = healthy[0] ?? slice.sort((a, b) => a.lastUsed - b.lastUsed)[0]
-    if (proxy) proxy.lastUsed = Date.now()
+    const proxy = healthy[0]
+    if (!proxy) return this.acquire()
+    proxy.lastUsed = Date.now()
     return proxy
+  },
+
+  /**
+   * IP para una tarea que va por el pool: `undefined` si no hay pool (sale
+   * directo) y `null` si lo hay pero nadie sirve ahora (no debe salir).
+   */
+  acquireFor(shard?: {
+    index: number
+    count: number
+  }): ProxyState | null | undefined {
+    const proxy = shard
+      ? this.acquireShard(shard.index, shard.count)
+      : this.acquire()
+    if (proxy) return proxy
+    return rawProxies.length > 0 || this.proxies.length > 0 ? null : undefined
   },
 
   allocateForWorkers(workerCount: number) {
@@ -115,16 +133,22 @@ export const proxyManager = {
    * atribuible al proxy (`FetchError.proxyFault`): un 404, un 429 o credenciales
    * inválidas son de la fuente (decisión H-07).
    */
-  reportFailure(proxyUrl: string) {
+  reportFailure(proxyUrl: string, status?: number) {
     const proxy = this.proxies.find((p) => p.url === proxyUrl)
     if (!proxy) return
+    // Un 407 no dice nada de la salud de la IP (credenciales, lista cambiada):
+    // queda fuera un rato y vuelve, sin acercarse a darse por muerta.
+    if (status === 407) {
+      proxy.cooldownUntil = Date.now() + REFUSED_COOLDOWN_MS
+      return
+    }
     proxy.failures++
     // El cooldown era exponencial (2^n s): con un 8 % de timeouts, las IPs
     // buena quedaban fuera minutos y el pool se encogía (espiral mortal:
     // menos IPs → más tráfico cada una → más 429 → más timeouts). 5 s y el
     // LRU ya rotates las IPs; las que mueren de verdad se descartan por el
     // filtro de salud.
-    proxy.cooldownUntil = Date.now() + 5_000
+    proxy.cooldownUntil = Math.max(proxy.cooldownUntil, Date.now() + 5_000)
   },
 
   reportSuccess(proxyUrl: string) {
