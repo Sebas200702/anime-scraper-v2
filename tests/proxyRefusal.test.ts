@@ -1,6 +1,6 @@
-import { describe, expect, test } from 'bun:test'
+import { describe, expect, setSystemTime, test } from 'bun:test'
 import { createServer } from 'node:http'
-import type { AddressInfo } from 'node:net'
+import { type AddressInfo, createServer as createTcpServer } from 'node:net'
 import { proxyManager } from '../src/core/proxyManager.js'
 import { RateGate } from '../src/core/rateGate.js'
 import { TaskDispatcher } from '../src/core/taskDispatcher.js'
@@ -19,7 +19,7 @@ const state = (url: string): ProxyState => ({
 const refused = () =>
   new FetchError({ kind: 'blocked', url: 'https://x/1', status: 407 })
 
-const setup = (urls: (string | undefined)[]) => {
+const setup = (urls: (string | null)[]) => {
   const reported: (string | undefined)[] = []
   let next = 0
   const dispatcher = new TaskDispatcher({
@@ -28,7 +28,7 @@ const setup = (urls: (string | undefined)[]) => {
     gate: new RateGate({ now: () => 0, sleep: async () => {} }),
     acquireProxy: () => {
       const url = urls[Math.min(next++, urls.length - 1)]
-      return url ? state(url) : undefined
+      return url ? state(url) : null
     },
     limitsFor: () => ({
       host: 'kitsu.io',
@@ -94,13 +94,18 @@ describe('TaskDispatcher: a proxy answering 407', () => {
   })
 
   test('never goes direct when no other proxy is left', async () => {
-    const { dispatcher } = setup(['http://a:1', undefined])
+    const { dispatcher } = setup(['http://a:1', null])
 
     const { summary, used, errors } = await drain(dispatcher, onlyB)
 
     expect(used).toEqual(['http://a:1'])
-    expect(errors).toHaveLength(1)
-    expect(summary.byKind).toEqual({ proxy_auth: 1 })
+    expect(errors).toHaveLength(0)
+    expect(summary).toMatchObject({
+      failed: 0,
+      unprocessedIds: [1],
+      aborted: true,
+      noProxy: true,
+    })
   })
 
   test('gives up after a few proxies', async () => {
@@ -115,13 +120,66 @@ describe('TaskDispatcher: a proxy answering 407', () => {
 })
 
 describe('proxyManager: a 407', () => {
-  test('sets the proxy aside at once', () => {
+  test('sets the proxy aside for a while, not for good', () => {
+    proxyManager.proxies = [state('http://a:1')]
+    setSystemTime(new Date('2026-01-01T00:00:00Z'))
+    try {
+      for (let i = 0; i < 20; i++) proxyManager.reportFailure('http://a:1', 407)
+      proxyManager.reportFailure('http://a:1')
+      setSystemTime(new Date('2026-01-01T00:01:00Z'))
+      expect(proxyManager.acquireFor()).toBeNull()
+      setSystemTime(new Date('2026-01-01T00:11:00Z'))
+      expect(proxyManager.acquireFor()?.url).toBe('http://a:1')
+    } finally {
+      setSystemTime()
+    }
+  })
+
+  test('a shard never hands out a refused proxy', () => {
     proxyManager.proxies = [state('http://a:1'), state('http://b:1')]
 
     proxyManager.reportFailure('http://a:1', 407)
 
-    expect(proxyManager.getHealthSummary()).toMatchObject({ dead: 1 })
-    expect(proxyManager.acquire()?.url).toBe('http://b:1')
+    expect(proxyManager.acquireFor({ index: 0, count: 2 })?.url).toBe(
+      'http://b:1'
+    )
+  })
+
+  test('without a configured pool the request goes direct', () => {
+    proxyManager.proxies = []
+
+    expect(proxyManager.acquireFor()).toBeUndefined()
+  })
+
+  test('with every proxy refused, no task leaves without one', async () => {
+    proxyManager.proxies = [state('http://a:1'), state('http://b:1')]
+    const used: (string | undefined)[] = []
+    const dispatcher = new TaskDispatcher({
+      maxInFlight: 1,
+      gate: new RateGate({ now: () => 0, sleep: async () => {} }),
+      acquireProxy: () => proxyManager.acquireFor(),
+      limitsFor: () => ({
+        host: 'kitsu.io',
+        limits: { perSecond: 0, perMinute: 1e9 },
+      }),
+      reportProxy: (url, error) => {
+        if (url && error) proxyManager.reportFailure(url, error.status)
+      },
+    })
+    const tasks = Array.from({ length: 20 }, (_, id) => ({ id, taskType: 't' }))
+
+    const summary = await dispatcher.drain(tasks, {
+      run: async (_task, proxy) => {
+        used.push(proxy)
+        throw refused()
+      },
+      onDone: () => {},
+      onError: () => {},
+    })
+
+    expect(used).toEqual(['http://a:1', 'http://b:1'])
+    expect(summary.failed).toBe(0)
+    expect(summary.unprocessedIds).toHaveLength(20)
   })
 })
 
@@ -152,4 +210,31 @@ describe('fetcher: a 407 from the proxy', () => {
       }
     }
   )
+})
+
+describe('fetcher: a 407 to CONNECT', () => {
+  test.skipIf(!process.versions.bun)('is read as a 407', async () => {
+    const proxy = createTcpServer((socket) => {
+      socket.on('error', () => {})
+      socket.once('data', () =>
+        socket.end(
+          'HTTP/1.1 407 Proxy Authentication Required\r\nContent-Length: 0\r\nConnection: close\r\n\r\n'
+        )
+      )
+    })
+    await new Promise<void>((done) => proxy.listen(0, '127.0.0.1', done))
+    const { port } = proxy.address() as AddressInfo
+
+    try {
+      await expect(
+        fetcher({
+          url: 'https://ingest-proxy-check.invalid/ok',
+          agent: `http://127.0.0.1:${port}`,
+          retry: { baseDelayMs: 0 },
+        })
+      ).rejects.toMatchObject({ status: 407, kind: 'blocked' })
+    } finally {
+      proxy.close()
+    }
+  })
 })

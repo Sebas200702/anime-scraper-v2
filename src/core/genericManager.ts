@@ -331,14 +331,7 @@ export class GenericManager {
       // Un tipo de medio por request (L21): ANIME y MANGA no se mezclan.
       batchKeyFor: (task) => batchKeyOf(task as ScrapingTask),
       acquireProxy: () =>
-        singleIp
-          ? undefined
-          : this.proxyShard
-            ? proxyManager.acquireShard(
-                this.proxyShard.index,
-                this.proxyShard.count
-              )
-            : proxyManager.acquire(),
+        singleIp ? undefined : proxyManager.acquireFor(this.proxyShard),
       limitsFor: () => hostLimits,
       // Fuentes con cuota por API key (TVDB): una sola clave global, aunque el
       // fetch salga por una IP distinta.
@@ -437,13 +430,13 @@ export class GenericManager {
           }
         }
 
-        // El deadline corta el lote: lo claimado y no ejecutado vuelve a
+        // Deadline o corte: lo claimado y no ejecutado vuelve a
         // `pending` (sin consumir intento) en vez de quedar con lease vivo.
         if (summary.unprocessedIds.length > 0) {
           const released = await taskRepository.releaseTasks(
             summary.unprocessedIds
           )
-          console.log(`↩️  ${released} tareas devueltas a pending (deadline)`)
+          console.log(`↩️  ${released} tareas devueltas a pending sin ejecutar`)
         }
 
         console.log(
@@ -452,6 +445,12 @@ export class GenericManager {
 
         // La fuente está caída (circuit breaker): no se piden más lotes en esta
         // corrida. Lo pendiente lo toma el próximo tick o la recuperación.
+        if (summary.noProxy) {
+          console.error(
+            `🛑 ${source}: ningún proxy del pool está disponible; no se sale directo y se corta la fuente`
+          )
+          break
+        }
         if (summary.aborted) {
           console.log(
             `⚡ ${source}: fuente cortada por fallos transitorios; se pasa a la siguiente`

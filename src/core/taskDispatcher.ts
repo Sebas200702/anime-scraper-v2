@@ -57,15 +57,18 @@ export interface DispatchSummary {
    * deadline. Quien llama las devuelve a `pending` (no se pierden con un lease).
    */
   unprocessedIds: number[]
-  /** El circuit breaker cortó la fuente en esta corrida. */
+  /** El circuit breaker (o la falta de proxy) cortó la fuente. */
   aborted: boolean
+  /** Se cortó porque el pool no tenía ningún proxy usable. */
+  noProxy?: boolean
 }
 
 export interface TaskDispatcherOptions {
   /** Cuántas tareas pueden estar en vuelo a la vez. */
   maxInFlight: number
   gate: RateGate
-  acquireProxy: () => ProxyState | undefined
+  /** `undefined`: sale directo. `null`: hay pool sin proxy usable, no sale. */
+  acquireProxy: () => ProxyState | null | undefined
   /** Host y cuota de la tarea (la clave del gate añade la IP de salida). */
   limitsFor: (task: DispatcherTask) => { host: string; limits: RateLimits }
   /**
@@ -167,7 +170,7 @@ export class TaskDispatcher {
 
     await Promise.all(runners)
     summary.proxiesUsed = usedProxies.size
-    summary.unprocessedIds = queue.map((task) => task.id)
+    summary.unprocessedIds.push(...queue.map((task) => task.id))
     summary.aborted = this.aborted
     return summary
   }
@@ -175,6 +178,7 @@ export class TaskDispatcher {
   /** IP de salida, cuota y clave del gate de una tarea. */
   private route(task: DispatcherTask, usedProxies: Set<string>) {
     const proxy = this.options.acquireProxy()
+    if (proxy === null) return null
     const proxyUrl = proxy?.url
     if (proxyUrl) usedProxies.add(proxyUrl)
 
@@ -198,20 +202,22 @@ export class TaskDispatcher {
 
   /**
    * Request con su cuota. Un 407 aparta el proxy y repite por otro (cada IP
-   * paga su cupo); sin otro proxy se devuelve el error, nunca se sale directo.
+   * paga su cupo). `null`: no queda proxy y no se sale directo.
    */
   private async request<R>(
     task: DispatcherTask,
     usedProxies: Set<string>,
     call: (proxyUrl: string | undefined) => Promise<R>
-  ): Promise<Attempt<R>> {
+  ): Promise<Attempt<R> | null> {
     let route = this.route(task, usedProxies)
+    if (!route) return null
     const refused = new Set<string>()
     for (;;) {
       // Cuota por (host, IP): con una IP por tarea, cada una va a su cuota.
       await this.options.gate.acquire(route.key, route.limits)
       try {
-        const value = await this.fetching(() => call(route.proxyUrl))
+        const { proxyUrl } = route
+        const value = await this.fetching(() => call(proxyUrl))
         return { ...route, ok: true, value }
       } catch (error) {
         const failed = { ...route, ok: false as const, error }
@@ -220,6 +226,7 @@ export class TaskDispatcher {
         refused.add(route.proxyUrl)
         this.options.reportProxy?.(route.proxyUrl, error)
         route = this.route(task, usedProxies)
+        if (!route) return null
         if (!route.proxyUrl || refused.has(route.proxyUrl)) return failed
       }
     }
@@ -236,6 +243,7 @@ export class TaskDispatcher {
     const attempt = await this.request(task, usedProxies, (proxyUrl) =>
       hooks.run(task, proxyUrl)
     )
+    if (!attempt) return this.holdBack([task], summary)
     const { proxyUrl, key } = attempt
 
     try {
@@ -268,6 +276,7 @@ export class TaskDispatcher {
     const attempt = await this.request(group[0]!, usedProxies, (url) =>
       hooks.runBatch!(group, url)
     )
+    if (!attempt) return this.holdBack(group, summary)
     const { proxyUrl, key } = attempt
     const outcome: BatchOutcome<T> = {}
     if (attempt.ok) {
@@ -292,6 +301,13 @@ export class TaskDispatcher {
       }
       this.options.onProgress?.(summary)
     }
+  }
+
+  /** Sin proxy: las tareas quedan sin ejecutar y la fuente se corta. */
+  private holdBack(tasks: DispatcherTask[], summary: DispatchSummary) {
+    summary.unprocessedIds.push(...tasks.map((task) => task.id))
+    summary.noProxy = true
+    this.aborted = true
   }
 
   /** Efectos de un request fallido sobre el proxy, el gate y el breaker. */

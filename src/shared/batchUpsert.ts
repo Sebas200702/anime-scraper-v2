@@ -23,6 +23,8 @@ export interface BatchUpsertOptions {
   conflictTarget?: string[]
   /** Columnas que no deben sobrescribirse nunca (además de la clave). */
   omitFromUpdate?: string[]
+  /** En columnas `text`, un `''` entrante tampoco pisa el valor guardado. */
+  emptyAsMissing?: boolean
 }
 
 /** Nombre de columna en la DB → propiedad de la tabla en TypeScript. */
@@ -46,7 +48,8 @@ const quote = (identifier: string) => `"${identifier.replace(/"/g, '""')}"`
 const buildUpdateSet = (
   table: PgTable,
   target: string[],
-  omit: string[]
+  omit: string[],
+  emptyAsMissing = false
 ): Record<string, SQL> => {
   const config = getTableConfig(table)
   const tsKeys = keyByColumnName(table)
@@ -57,8 +60,13 @@ const buildUpdateSet = (
     if (skip.has(column.name)) continue
     const key = tsKeys.get(column.name)
     if (!key) continue
+    const excluded = `excluded.${quote(column.name)}`
+    const incoming =
+      emptyAsMissing && column.getSQLType() === 'text'
+        ? `nullif(${excluded}, '')`
+        : excluded
     set[key] = sql.raw(
-      `coalesce(excluded.${quote(column.name)}, ${quote(config.name)}.${quote(column.name)})`
+      `coalesce(${incoming}, ${quote(config.name)}.${quote(column.name)})`
     )
   }
 
@@ -109,7 +117,12 @@ export async function batchUpsert<T extends Record<string, unknown>>(
 
   const updateSet =
     options.update && target.length > 0
-      ? buildUpdateSet(table, targetNames, options.omitFromUpdate ?? [])
+      ? buildUpdateSet(
+          table,
+          targetNames,
+          options.omitFromUpdate ?? [],
+          options.emptyAsMissing
+        )
       : null
 
   try {
