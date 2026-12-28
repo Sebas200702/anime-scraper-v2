@@ -1,6 +1,6 @@
 import { describe, expect, test } from 'bun:test'
 import { newArtistPhotos } from '../../src/libs/enrich-refresh/steps/artistPhotos.js'
-import type { NewMedia } from '../../src/repositories/media.js'
+import type { NewMedia } from '../../src/types/index.js'
 
 const uri = (name: string) =>
   `http://commons.wikimedia.org/wiki/Special:FilePath/${name}`
