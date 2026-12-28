@@ -3,7 +3,8 @@
  * their stored MusicBrainz id (only confirmed matches have one).
  */
 import { sql } from 'drizzle-orm'
-import { type NewMedia, mediaRepository } from '../../../repositories/media.js'
+import { mediaRepository } from '../../../repositories/media.js'
+import type { NewMedia } from '../../../types/index.js'
 import type { db as Database } from '../../db.js'
 import type { SparqlClient } from '../../images/wikidata/client.js'
 import { createCommonsPost } from '../../images/wikidata/photos/commons.js'
