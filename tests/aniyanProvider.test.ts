@@ -489,3 +489,31 @@ describe('AniyanProvider', () => {
     ).toEqual({ sources: [], subtitles: [] })
   })
 })
+
+describe('AniyanProvider skipTimes', () => {
+  test('sends the intro and outro of the file on that source only', async () => {
+    const routes = await buildFullRoutes()
+    routes[GET_SOURCES_SUB_1] = JSON.stringify({
+      ...JSON.parse(routes[GET_SOURCES_SUB_1] as string),
+      intro: { start: 58, end: 148 },
+      outro: { start: 1290, end: 1379 },
+    })
+    routes[GET_SOURCES_DUB_1] = JSON.stringify({
+      ...JSON.parse(routes[GET_SOURCES_DUB_1] as string),
+      intro: { start: 0, end: 0 },
+      outro: 'bad',
+    })
+    const { fetchImpl } = createMockFetch(routes)
+
+    const result = await new AniyanProvider({ fetchImpl }).resolveEpisode(
+      baseLookup
+    )
+
+    expect(result.sources).toHaveLength(2)
+    expect(result.sources[0]?.skipTimes).toEqual([
+      { kind: 'Opening', startSeconds: 58, endSeconds: 148 },
+      { kind: 'Ending', startSeconds: 1290, endSeconds: 1379 },
+    ])
+    expect('skipTimes' in (result.sources[1] as object)).toBe(false)
+  })
+})

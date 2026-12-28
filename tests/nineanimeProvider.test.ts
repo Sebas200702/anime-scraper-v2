@@ -497,3 +497,60 @@ describe('NineAnimeProvider', () => {
     expect(urls.some((u) => u.includes('/api/search'))).toBe(false)
   })
 })
+
+describe('NineAnimeProvider skipTimes', () => {
+  const resolve = async (
+    payloads: Record<'sub' | 'dub', Record<string, unknown>>
+  ) => {
+    const fetchImpl = (async (input: string | URL | Request) => {
+      const url = String(input)
+      const embed = /\/stream\/mal\/52991\/1\/(sub|dub)$/.exec(url)
+      if (embed) return htmlResponse(`<div data-id="mp-${embed[1]}"></div>`)
+      const id = /getSources\?id=mp-(sub|dub)$/.exec(url)?.[1]
+      if (id === 'sub' || id === 'dub') {
+        return jsonResponse({
+          sources: { file: `https://cdn.megaplay.buzz/${id}/master.m3u8` },
+          ...payloads[id],
+        })
+      }
+      return new Response('Not found', { status: 404 })
+    }) as unknown as typeof fetch
+    const provider = new NineAnimeProvider({ fetchImpl })
+    const result = await provider.resolveEpisode({
+      malId: 52991,
+      episodeNumber: 1,
+    })
+    return result.sources
+  }
+
+  it('sends the intro and outro of each file on that source only', async () => {
+    const sources = await resolve({
+      sub: {
+        intro: { start: 58, end: 148 },
+        outro: { start: 1290, end: 1379 },
+      },
+      dub: { intro: { start: 57, end: 88 }, outro: { start: 0, end: 0 } },
+    })
+
+    expect(sources.map((s) => [s.audio, s.skipTimes])).toEqual([
+      [
+        'sub',
+        [
+          { kind: 'Opening', startSeconds: 58, endSeconds: 148 },
+          { kind: 'Ending', startSeconds: 1290, endSeconds: 1379 },
+        ],
+      ],
+      ['dub', [{ kind: 'Opening', startSeconds: 57, endSeconds: 88 }]],
+    ])
+  })
+
+  it('keeps the source and omits the field for absent or malformed values', async () => {
+    const sources = await resolve({
+      sub: { intro: 'bad', outro: null },
+      dub: { intro: { start: 0, end: 0 } },
+    })
+
+    expect(sources).toHaveLength(2)
+    for (const source of sources) expect('skipTimes' in source).toBe(false)
+  })
+})

@@ -1,4 +1,5 @@
 import { createRoutedFetch } from './provider-routes.js'
+import { parseSkipTimes } from './skip-times.js'
 import { type SlugCandidate, pickSeries } from './spanish-slug-match.js'
 import type {
   NormalizedSubtitleTrack,
@@ -118,6 +119,22 @@ const sanitizeHeaders = (
     }
   }
   return count > 0 ? out : null
+}
+
+/**
+ * Momo's `intro` / `outro` are MegaPlay's values for its file, so they only
+ * apply when the stream is that file: the one that demands MegaPlay's referer.
+ */
+const isMegaPlayStream = (
+  server: string,
+  headers: Readonly<Record<string, string>> | null
+): boolean => {
+  const referer = parseHttpUrl(headers?.Referer)
+  return (
+    server === 'momo' &&
+    referer !== null &&
+    new URL(referer).hostname === 'megaplay.buzz'
+  )
 }
 
 const detectFormat = (source: RawSource): VideoStreamFormat => {
@@ -410,6 +427,11 @@ export class JustAnimeProvider implements VideoSourceProvider {
     const best = pickBestSource(parseRawSources(block.sources))
     if (best === null) return null
 
+    const headers = sanitizeHeaders(block.headers)
+    const skipTimes = isMegaPlayStream(serverName, headers)
+      ? parseSkipTimes(block.intro, block.outro)
+      : undefined
+
     const source: NormalizedVideoSource = {
       provider: 'justanime',
       serverName: formatServerName(serverName, audio),
@@ -417,10 +439,11 @@ export class JustAnimeProvider implements VideoSourceProvider {
       format: best.format,
       quality: best.quality,
       src: best.url,
-      headers: sanitizeHeaders(block.headers),
+      headers,
       priority: JUSTANIME_PRIORITY,
       audioLanguage: audio === 'sub' ? 'ja' : 'en',
       hardsubLanguage: null,
+      ...(skipTimes && { skipTimes }),
     }
 
     const subtitles: NormalizedSubtitleTrack[] = parseSubtitles(

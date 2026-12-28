@@ -1,5 +1,6 @@
 import { decryptMegaPlayEnc } from './nineanime-provider.js'
 import { createRoutedFetch } from './provider-routes.js'
+import { parseSkipTimes } from './skip-times.js'
 import { type SlugCandidate, pickSeries } from './spanish-slug-match.js'
 import type {
   NormalizedSubtitleTrack,
@@ -445,6 +446,7 @@ export class AniyanProvider implements VideoSourceProvider {
     const best = pickBestSource(rawSources)
     if (best === null) return null
 
+    const skipTimes = parseSkipTimes(record.intro, record.outro)
     const source: NormalizedVideoSource = {
       provider: 'aniyan',
       serverName: `Aniyan ${server.name} (${audio.toUpperCase()})`,
@@ -456,6 +458,7 @@ export class AniyanProvider implements VideoSourceProvider {
       priority: ANIYAN_PRIORITY,
       audioLanguage: audio === 'sub' ? 'ja' : 'en',
       hardsubLanguage: null,
+      ...(skipTimes && { skipTimes }),
     }
 
     const subtitles: NormalizedSubtitleTrack[] = parseSubtitleTracks(

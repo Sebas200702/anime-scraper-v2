@@ -19,6 +19,12 @@ export interface VideoProviderLookup {
   readonly preferredAudio?: readonly VideoAudioTrack[]
 }
 
+export interface SkipTime {
+  readonly kind: 'Opening' | 'Ending'
+  readonly startSeconds: number
+  readonly endSeconds: number
+}
+
 export interface NormalizedVideoSource {
   readonly provider: string
   readonly serverName: string | null
@@ -45,6 +51,11 @@ export interface NormalizedVideoSource {
     readonly url: string
     readonly headers?: Readonly<Record<string, string>>
   }
+  /**
+   * OP/ED segments of this exact file, as its provider reported them; omitted
+   * when absent. Never valid for another source.
+   */
+  readonly skipTimes?: readonly SkipTime[]
 }
 
 export interface NormalizedSubtitleTrack {

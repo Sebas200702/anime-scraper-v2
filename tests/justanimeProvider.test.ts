@@ -344,3 +344,78 @@ describe('JustAnimeProvider', () => {
     ).toEqual({ sources: [], subtitles: [] })
   })
 })
+
+describe('JustAnimeProvider skipTimes', () => {
+  const resolve = async (
+    server: 'momo' | 'gigi',
+    blocks: Record<'sub' | 'dub', Record<string, unknown>>
+  ) => {
+    const block = (audio: 'sub' | 'dub') => ({
+      sources: [{ url: audio === 'sub' ? SUB_M3U8 : DUB_M3U8, isM3U8: true }],
+      ...blocks[audio],
+    })
+    const fetchImpl = createMockFetch(
+      {
+        [SERVERS_EP1_URL]: {
+          body: JSON.stringify({
+            servers: { [server]: { sub: true, dub: true } },
+          }),
+        },
+        [`${API_ORIGIN}/watch/${FRIEREN_ANILIST_ID}/episode/1/${server}`]: {
+          body: JSON.stringify({ sub: block('sub'), dub: block('dub') }),
+        },
+      },
+      []
+    )
+    const result = await new JustAnimeProvider({ fetchImpl }).resolveEpisode({
+      anilistId: FRIEREN_ANILIST_ID,
+      episodeNumber: 1,
+    })
+    return result.sources
+  }
+  const megaplay = { headers: { Referer: 'https://megaplay.buzz/' } }
+
+  test('sends each audio its own momo MegaPlay values', async () => {
+    const sources = await resolve('momo', {
+      sub: {
+        ...megaplay,
+        intro: { start: 58, end: 148 },
+        outro: { start: 1290, end: 1379 },
+      },
+      dub: { ...megaplay, intro: { start: 57, end: 88 } },
+    })
+
+    expect(sources.map((s) => [s.audio, s.skipTimes])).toEqual([
+      [
+        'sub',
+        [
+          { kind: 'Opening', startSeconds: 58, endSeconds: 148 },
+          { kind: 'Ending', startSeconds: 1290, endSeconds: 1379 },
+        ],
+      ],
+      ['dub', [{ kind: 'Opening', startSeconds: 57, endSeconds: 88 }]],
+    ])
+  })
+
+  test('omits values when the momo stream is not a MegaPlay file', async () => {
+    const intro = { start: 58, end: 148 }
+    const sources = await resolve('momo', {
+      sub: { intro, headers: { Referer: 'https://other.example/' } },
+      dub: { intro },
+    })
+
+    expect(sources).toHaveLength(2)
+    for (const source of sources) expect('skipTimes' in source).toBe(false)
+  })
+
+  test('omits values from other servers', async () => {
+    const intro = { start: 58, end: 148 }
+    const sources = await resolve('gigi', {
+      sub: { ...megaplay, intro },
+      dub: { ...megaplay, intro },
+    })
+
+    expect(sources).toHaveLength(2)
+    for (const source of sources) expect('skipTimes' in source).toBe(false)
+  })
+})
