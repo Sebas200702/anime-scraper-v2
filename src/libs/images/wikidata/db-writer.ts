@@ -1,6 +1,9 @@
 import { inArray } from 'drizzle-orm'
 import type { NewMedia } from '../../../types/index.js'
 import { type MediaWriter, mediaKey } from './media.js'
+import { createCommonsPost } from './photos/commons.js'
+import { saveCredited, staffPictures } from './photos/credit.js'
+import { hasCreditColumns, insertCredited } from './photos/store.js'
 
 /** Real DB writer; imported lazily by scripts so unit tests never touch Postgres. */
 export const createDbWriter = async (): Promise<MediaWriter> => {
@@ -44,6 +47,22 @@ export const createDbWriter = async (): Promise<MediaWriter> => {
       }
       return keys
     },
-    save: (items, source) => mediaRepository.saveMedia(items, source),
+    async save(items, source) {
+      const save = (rows: NewMedia[]) => mediaRepository.saveMedia(rows, source)
+      const staff = items.filter((item) => item.entityType === 'staff')
+      const others = items.filter((item) => item.entityType !== 'staff')
+      const saved = others.length ? await save(others) : 0
+      if (source !== 'wikidata' || !staff.length)
+        return saved + (staff.length ? await save(staff) : 0)
+      const pictures = await staffPictures(staff, createCommonsPost())
+      return (
+        saved +
+        (await saveCredited(pictures, {
+          columns: () => hasCreditColumns(db, 'staff_media'),
+          plain: save,
+          credited: (rows) => insertCredited(db, 'staff_media', rows),
+        }))
+      )
+    },
   }
 }

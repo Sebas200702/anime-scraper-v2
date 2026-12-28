@@ -5,7 +5,12 @@ import type { NewMedia } from '../../src/types/index.js'
 const uri = (name: string) =>
   `http://commons.wikimedia.org/wiki/Special:FilePath/${name}`
 
-const deps = (saved: NewMedia[]) => ({
+const deps = (saved: NewMedia[], columns = false) => ({
+  columns: async () => columns,
+  credited: async (rows: NewMedia[]) => {
+    saved.push(...rows)
+    return rows.length
+  },
   subjects: async () => [
     { id: 1, name: 'A', item: 'mbid-a' },
     { id: 2, name: 'B', item: 'mbid-b' },
@@ -62,6 +67,14 @@ describe('daily artist pictures from Wikidata', () => {
         priority: 50,
       },
     ])
+  })
+
+  test('with credit columns stores CC BY too, with its licence', async () => {
+    const saved: NewMedia[] = []
+    expect(await newArtistPhotos([1, 2], deps(saved, true))).toMatchObject({
+      filled: 2,
+    })
+    expect(saved[1]).toMatchObject({ entityId: 2, license: 'CC BY 4.0' })
   })
 
   test('leaves unasked artists for the next run past the deadline', async () => {

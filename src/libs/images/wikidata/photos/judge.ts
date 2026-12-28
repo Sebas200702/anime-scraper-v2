@@ -61,26 +61,15 @@ const wrongDate = (date: string | null, { born, died, began }: Years) => {
   return !born && !!began && year < began - 1
 }
 
-export const judge = (name: string, info: FileInfo, years: Years): Verdict => {
-  const meta = (key: string, max?: number) =>
-    plain(info.extmetadata?.[key]?.value, max)
-  if (
-    !/\.(jpe?g|png|webp)$/i.test(name) ||
-    !/^image\/(jpeg|png|webp)$/.test(info.mime ?? '')
-  )
-    return { skipped: 'format' }
+const metaOf = (info: FileInfo) => (key: string, max?: number) =>
+  plain(info.extmetadata?.[key]?.value, max)
+
+/** The credit of a free file; `null` when its licence is not free. */
+export const creditOf = (info: FileInfo): Credit | null => {
+  const meta = metaOf(info)
   const license = meta('LicenseShortName', 40) ?? ''
   const needsCredit = BY.test(license)
-  if (!needsCredit && !OPEN.test(license)) return { skipped: 'licence' }
-  const about = [name, meta('ObjectName'), meta('Categories', 2_000)].join(
-    ' | '
-  )
-  if (NOT_THEM.test(about.replace(/_/g, ' '))) return { skipped: 'subject' }
-  if (wrongDate(meta('DateTimeOriginal'), years)) return { skipped: 'date' }
-  const { width = 0, height = 0 } = info
-  // Too small to show, or a banner a portrait frame would cut to nothing.
-  if (Math.min(width, height) < 200 || width / height > 2.2)
-    return { skipped: 'shape' }
+  if (!needsCredit && !OPEN.test(license)) return null
   const url = meta('LicenseUrl', 300)
   return {
     license,
@@ -91,4 +80,25 @@ export const judge = (name: string, info: FileInfo, years: Years): Verdict => {
     filePageUrl: info.descriptionurl ?? '',
     needsCredit,
   }
+}
+
+export const judge = (name: string, info: FileInfo, years: Years): Verdict => {
+  const meta = metaOf(info)
+  if (
+    !/\.(jpe?g|png|webp)$/i.test(name) ||
+    !/^image\/(jpeg|png|webp)$/.test(info.mime ?? '')
+  )
+    return { skipped: 'format' }
+  const credit = creditOf(info)
+  if (!credit) return { skipped: 'licence' }
+  const about = [name, meta('ObjectName'), meta('Categories', 2_000)].join(
+    ' | '
+  )
+  if (NOT_THEM.test(about.replace(/_/g, ' '))) return { skipped: 'subject' }
+  if (wrongDate(meta('DateTimeOriginal'), years)) return { skipped: 'date' }
+  const { width = 0, height = 0 } = info
+  // Too small to show, or a banner a portrait frame would cut to nothing.
+  if (Math.min(width, height) < 200 || width / height > 2.2)
+    return { skipped: 'shape' }
+  return credit
 }

@@ -27,25 +27,43 @@ const TITLES = 50
 interface Pages {
   query?: {
     normalized?: { from: string; to: string }[]
+    redirects?: { from: string; to: string }[]
     pages?: { title: string; imageinfo?: FileInfo[] }[]
   }
 }
 
-const fileInfos = async (files: string[], post: CommonsPost) => {
+/** The Commons file a stored picture URL points at. */
+export const fileOfSrc = (src: string): string | null => {
+  const found = /\/wiki\/Special:FilePath\/([^?#]+)/.exec(src)?.[1]
+  try {
+    return found ? decodeURIComponent(found) : null
+  } catch {
+    return null
+  }
+}
+
+/** By file name asked for; a file that is gone has no entry. */
+export const fileInfos = async (files: string[], post: CommonsPost) => {
   const out = new Map<string, FileInfo>()
   for (const part of chunk(files, TITLES)) {
     const { query } = (await post({
       action: 'query',
       prop: 'imageinfo',
       iiprop: 'url|size|mime|extmetadata',
+      // A renamed file is still served at its old URL.
+      redirects: '1',
       titles: part.map((f) => `File:${f}`).join('|'),
     })) as Pages
     if (!query?.pages) throw new Error('Commons answered without pages')
-    const asked = new Map(query.normalized?.map((n) => [n.to, n.from]))
-    for (const page of query.pages) {
-      const info = page.imageinfo?.[0]
-      const title = asked.get(page.title) ?? page.title
-      if (info) out.set(title.replace(/^File:/, ''), info)
+    const to = (moves?: { from: string; to: string }[]) =>
+      new Map(moves?.map((m) => [m.from, m.to]))
+    const normalized = to(query.normalized)
+    const redirected = to(query.redirects)
+    const pages = new Map(query.pages.map((p) => [p.title, p.imageinfo?.[0]]))
+    for (const file of part) {
+      const title = normalized.get(`File:${file}`) ?? `File:${file}`
+      const info = pages.get(redirected.get(title) ?? title)
+      if (info) out.set(file, info)
     }
   }
   return out

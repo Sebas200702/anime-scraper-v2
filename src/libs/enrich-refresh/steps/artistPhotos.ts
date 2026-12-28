@@ -9,12 +9,21 @@ import type { db as Database } from '../../db.js'
 import type { SparqlClient } from '../../images/wikidata/client.js'
 import { createCommonsPost } from '../../images/wikidata/photos/commons.js'
 import {
+  type CreditSink,
+  type CreditedMedia,
+  saveCredited,
+} from '../../images/wikidata/photos/credit.js'
+import {
   type CommonsPost,
   type Subject,
   findPhotos,
 } from '../../images/wikidata/photos/find.js'
+import {
+  hasCreditColumns,
+  insertCredited,
+} from '../../images/wikidata/photos/store.js'
 
-export interface PhotoDeps {
+export interface PhotoDeps extends Omit<CreditSink, 'plain'> {
   subjects: (ids: number[]) => Promise<Subject[]>
   sparql: Pick<SparqlClient, 'query'>
   post: CommonsPost
@@ -23,7 +32,7 @@ export interface PhotoDeps {
 
 export const newArtistPhotos = async (
   ids: number[],
-  { subjects, sparql, post, save }: PhotoDeps,
+  { subjects, sparql, post, save, columns, credited }: PhotoDeps,
   deadline?: number
 ) => {
   const open = await subjects(ids)
@@ -32,21 +41,18 @@ export const newArtistPhotos = async (
     { sparql, post, by: 'P434' },
     deadline
   )
-  // Nothing stores or shows a credit yet: CC BY and BY-SA have to wait.
-  const rows: NewMedia[] = photos
-    .filter((p) => !p.needsCredit)
-    .map((p) => ({
-      entityType: 'artist',
-      entityId: p.id,
-      mediaType: 'poster',
-      src: p.src,
-      size: null,
-      source: 'wikidata',
-      priority: 50,
-    }))
+  const rows: CreditedMedia[] = photos.map(({ id, name, ...photo }) => ({
+    ...photo,
+    entityType: 'artist',
+    entityId: id,
+    mediaType: 'poster',
+    size: null,
+    source: 'wikidata',
+    priority: 50,
+  }))
   const done = new Set(asked)
   return {
-    filled: rows.length ? await save(rows) : 0,
+    filled: await saveCredited(rows, { columns, plain: save, credited }),
     again: open.map((s) => s.id).filter((id) => !done.has(id)),
   }
 }
@@ -72,4 +78,6 @@ export const photoDeps = (
   sparql,
   post: createCommonsPost(),
   save: (rows) => mediaRepository.saveMedia(rows, 'wikidata'),
+  columns: () => hasCreditColumns(db, 'artist_media'),
+  credited: (rows) => insertCredited(db, 'artist_media', rows),
 })
