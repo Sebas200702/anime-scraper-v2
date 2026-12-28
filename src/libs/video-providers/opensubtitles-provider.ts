@@ -1,4 +1,5 @@
 import { ISO639_2_TO_BCP47 } from '../languages/canonical.js'
+import { AniZipMappingCache } from './opensubtitles-mapping.js'
 import { createRoutedFetch } from './provider-routes.js'
 import type {
   NormalizedSubtitleTrack,
@@ -8,20 +9,14 @@ import type {
 
 const DEFAULT_ANIZIP_BASE_URL = 'https://api.ani.zip'
 const DEFAULT_OPENSUBTITLES_BASE_URL = 'https://opensubtitles-v3.strem.io'
-const ANIZIP_TIMEOUT_MS = 6_000
 const OPENSUBTITLES_TIMEOUT_MS = 8_000
-const IMDB_ID_PATTERN = /^tt\d+$/
 
 export interface OpenSubtitlesProviderOptions {
   readonly fetchImpl?: typeof fetch
   readonly aniZipBaseUrl?: string
   readonly openSubtitlesBaseUrl?: string
-}
-
-interface AniZipMappingsResponse {
-  readonly mappings?: {
-    readonly imdb_id?: unknown
-  } | null
+  /** Clock in milliseconds, for tests. */
+  readonly now?: () => number
 }
 
 interface StremioSubtitleEntry {
@@ -46,66 +41,49 @@ export class OpenSubtitlesProvider implements SubtitleProvider {
   readonly id = 'opensubtitles'
 
   private readonly fetchImpl: typeof fetch
-  private readonly aniZipBaseUrl: string
   private readonly openSubtitlesBaseUrl: string
-  private readonly imdbIdCache = new Map<number, string | null>()
+  private readonly mappingCache: AniZipMappingCache
 
   constructor(options: OpenSubtitlesProviderOptions = {}) {
     this.fetchImpl = options.fetchImpl ?? createRoutedFetch('opensubtitles')
-    this.aniZipBaseUrl = stripTrailingSlashes(
-      options.aniZipBaseUrl ?? DEFAULT_ANIZIP_BASE_URL
-    )
+    this.mappingCache = new AniZipMappingCache({
+      fetchImpl: this.fetchImpl,
+      baseUrl: stripTrailingSlashes(
+        options.aniZipBaseUrl ?? DEFAULT_ANIZIP_BASE_URL
+      ),
+      now: options.now ?? Date.now,
+    })
     this.openSubtitlesBaseUrl = stripTrailingSlashes(
       options.openSubtitlesBaseUrl ?? DEFAULT_OPENSUBTITLES_BASE_URL
     )
   }
 
   async resolveImdbId(malId: number): Promise<string | null> {
-    if (this.imdbIdCache.has(malId)) {
-      return this.imdbIdCache.get(malId) ?? null
-    }
-
-    try {
-      const response = await this.fetchImpl(
-        `${this.aniZipBaseUrl}/mappings?mal_id=${malId}`,
-        {
-          headers: { accept: 'application/json' },
-          signal: AbortSignal.timeout(ANIZIP_TIMEOUT_MS),
-        }
-      )
-
-      if (!response.ok) {
-        if (response.status === 404) {
-          this.imdbIdCache.set(malId, null)
-        }
-        return null
-      }
-
-      const data = (await response.json()) as AniZipMappingsResponse
-      const rawImdbId = data?.mappings?.imdb_id
-      const imdbId =
-        typeof rawImdbId === 'string' && IMDB_ID_PATTERN.test(rawImdbId)
-          ? rawImdbId
-          : null
-
-      this.imdbIdCache.set(malId, imdbId)
-      return imdbId
-    } catch {
-      return null
-    }
+    return (await this.mappingCache.get(malId))?.imdbId ?? null
   }
 
   async resolveSubtitles(
     lookup: SubtitleProviderLookup
   ): Promise<readonly NormalizedSubtitleTrack[]> {
     try {
-      const imdbId = await this.resolveImdbId(lookup.malId)
-      if (imdbId === null) {
+      const mapping = await this.mappingCache.get(
+        lookup.malId,
+        lookup.season === undefined ? lookup.episodeNumber : undefined
+      )
+      if (!mapping?.imdbId) {
         return []
       }
 
-      const season = lookup.season ?? 1
-      const url = `${this.openSubtitlesBaseUrl}/subtitles/series/${imdbId}:${season}:${lookup.episodeNumber}.json`
+      // Never guess the season: no track is better than another episode's.
+      const numbering =
+        lookup.season === undefined
+          ? mapping.episodes.get(String(lookup.episodeNumber))
+          : { season: lookup.season, episodeNumber: lookup.episodeNumber }
+      if (numbering === undefined) {
+        return []
+      }
+
+      const url = `${this.openSubtitlesBaseUrl}/subtitles/series/${mapping.imdbId}:${numbering.season}:${numbering.episodeNumber}.json`
 
       const response = await this.fetchImpl(url, {
         headers: { accept: 'application/json' },

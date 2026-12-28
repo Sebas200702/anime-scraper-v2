@@ -45,6 +45,10 @@ describe('OpenSubtitlesProvider', () => {
         new Response(
           JSON.stringify({
             mappings: { imdb_id: 'tt22248376', mal_id: 52991 },
+            episodes: {
+              '1': { seasonNumber: 1, episodeNumber: 1 },
+              '2': { seasonNumber: 1, episodeNumber: 2 },
+            },
           }),
           { status: 200, headers: { 'content-type': 'application/json' } }
         ),
@@ -307,10 +311,16 @@ describe('OpenSubtitlesProvider', () => {
         }),
       // Valid imdb_id, but OpenSubtitles returns 404
       'https://ani.test/mappings?mal_id=102': () =>
-        new Response(JSON.stringify({ mappings: { imdb_id: 'tt1234567' } }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
+        new Response(
+          JSON.stringify({
+            mappings: { imdb_id: 'tt1234567' },
+            episodes: { '1': { seasonNumber: 1, episodeNumber: 1 } },
+          }),
+          {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }
+        ),
       'https://os.test/subtitles/series/tt1234567:1:1.json': () =>
         new Response('Not Found', { status: 404 }),
       // Network error on AniZip
@@ -319,10 +329,16 @@ describe('OpenSubtitlesProvider', () => {
       },
       // Valid imdb_id, network error on OpenSubtitles
       'https://ani.test/mappings?mal_id=104': () =>
-        new Response(JSON.stringify({ mappings: { imdb_id: 'tt7654321' } }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
+        new Response(
+          JSON.stringify({
+            mappings: { imdb_id: 'tt7654321' },
+            episodes: { '1': { seasonNumber: 1, episodeNumber: 1 } },
+          }),
+          {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }
+        ),
       'https://os.test/subtitles/series/tt7654321:1:1.json': () => {
         throw new Error('ETIMEDOUT')
       },
@@ -394,10 +410,16 @@ describe('ProviderRegistry with SubtitleProvider', () => {
 
     const { fetchImpl } = createMockFetch({
       'https://ani.test/mappings?mal_id=52991': () =>
-        new Response(JSON.stringify({ mappings: { imdb_id: 'tt22248376' } }), {
-          status: 200,
-          headers: { 'content-type': 'application/json' },
-        }),
+        new Response(
+          JSON.stringify({
+            mappings: { imdb_id: 'tt22248376' },
+            episodes: { '1': { seasonNumber: 1, episodeNumber: 1 } },
+          }),
+          {
+            status: 200,
+            headers: { 'content-type': 'application/json' },
+          }
+        ),
       'https://os.test/subtitles/series/tt22248376:1:1.json': () =>
         new Response(
           JSON.stringify({
