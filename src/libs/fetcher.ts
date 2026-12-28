@@ -299,7 +299,13 @@ export const fetcher = async <T>(options: FetcherOptions): Promise<T> => {
       )
       lastError = fetchError
 
-      if (!fetchError.retryable || attempt === policy.maxAttempts) {
+      // Un 407 se repite igual por el mismo proxy: que el llamador cambie.
+      const refusedByProxy = fetchError.status === 407 && options.agent
+      if (
+        !fetchError.retryable ||
+        refusedByProxy ||
+        attempt === policy.maxAttempts
+      ) {
         throw fetchError
       }
 

@@ -107,6 +107,19 @@ export interface TaskDispatcherOptions {
   onProgress?: (summary: DispatchSummary) => void
 }
 
+/** Otras IPs que prueba una tarea cuando su proxy responde 407. */
+const MAX_PROXY_SWAPS = 3
+
+/** 407: el proxy rechaza las credenciales; la fuente ni vio la petición. */
+const isProxyRefusal = (error: unknown): error is FetchError =>
+  error instanceof FetchError && error.status === 407
+
+/** Cómo acabó el request y por qué IP salió al final. */
+type Attempt<R> = { proxyUrl: string | undefined; key: string } & (
+  | { ok: true; value: R }
+  | { ok: false; error: unknown }
+)
+
 export class TaskDispatcher {
   private consecutiveFailures = 0
   private aborted = false
@@ -183,30 +196,52 @@ export class TaskDispatcher {
     }
   }
 
+  /**
+   * Request con su cuota. Un 407 aparta el proxy y repite por otro (cada IP
+   * paga su cupo); sin otro proxy se devuelve el error, nunca se sale directo.
+   */
+  private async request<R>(
+    task: DispatcherTask,
+    usedProxies: Set<string>,
+    call: (proxyUrl: string | undefined) => Promise<R>
+  ): Promise<Attempt<R>> {
+    let route = this.route(task, usedProxies)
+    const refused = new Set<string>()
+    for (;;) {
+      // Cuota por (host, IP): con una IP por tarea, cada una va a su cuota.
+      await this.options.gate.acquire(route.key, route.limits)
+      try {
+        const value = await this.fetching(() => call(route.proxyUrl))
+        return { ...route, ok: true, value }
+      } catch (error) {
+        const failed = { ...route, ok: false as const, error }
+        if (!isProxyRefusal(error) || !route.proxyUrl) return failed
+        if (refused.size >= MAX_PROXY_SWAPS) return failed
+        refused.add(route.proxyUrl)
+        this.options.reportProxy?.(route.proxyUrl, error)
+        route = this.route(task, usedProxies)
+        if (!route.proxyUrl || refused.has(route.proxyUrl)) return failed
+      }
+    }
+  }
+
   private async dispatchOne<T>(
     task: DispatcherTask,
     hooks: DispatchHooks<T>,
     summary: DispatchSummary,
     usedProxies: Set<string>
   ): Promise<void> {
-    const { proxyUrl, key, limits } = this.route(task, usedProxies)
-
-    // Cuota por (host, IP): con una IP por tarea, cada una va a su cuota.
-    await this.options.gate.acquire(key, limits)
+    // La conexión se toma para el fetch y se suelta al volver: el mapeo y el
+    // guardado no consumen cupo del proveedor.
+    const attempt = await this.request(task, usedProxies, (proxyUrl) =>
+      hooks.run(task, proxyUrl)
+    )
+    const { proxyUrl, key } = attempt
 
     try {
-      // La conexión se toma para el fetch y se suelta al volver: el mapeo y el
-      // guardado no consumen cupo del proveedor.
-      const budget = this.options.budget
-      if (budget) await budget.acquire()
-      let data: T
-      try {
-        data = await hooks.run(task, proxyUrl)
-      } finally {
-        budget?.release()
-      }
+      if (!attempt.ok) throw attempt.error
       this.options.reportProxy?.(proxyUrl)
-      await hooks.onDone(task, data, proxyUrl)
+      await hooks.onDone(task, attempt.value, proxyUrl)
       summary.processed++
       this.consecutiveFailures = 0
     } catch (error) {
@@ -229,19 +264,19 @@ export class TaskDispatcher {
     summary: DispatchSummary,
     usedProxies: Set<string>
   ): Promise<void> {
-    const { proxyUrl, key, limits } = this.route(group[0]!, usedProxies)
     // Un cupo del gate para todo el grupo: es un solo request.
-    await this.options.gate.acquire(key, limits)
+    const attempt = await this.request(group[0]!, usedProxies, (url) =>
+      hooks.runBatch!(group, url)
+    )
+    const { proxyUrl, key } = attempt
     const outcome: BatchOutcome<T> = {}
-    try {
-      outcome.results = await this.fetching(() =>
-        hooks.runBatch!(group, proxyUrl)
-      )
+    if (attempt.ok) {
+      outcome.results = attempt.value
       this.options.reportProxy?.(proxyUrl)
       this.consecutiveFailures = 0
-    } catch (error) {
-      outcome.failure = { error }
-      this.requestFailed(error, proxyUrl, key)
+    } else {
+      outcome.failure = { error: attempt.error }
+      this.requestFailed(attempt.error, proxyUrl, key)
     }
 
     for (const task of group) {
@@ -299,6 +334,8 @@ export class TaskDispatcher {
 const kindOf = (error: unknown): string =>
   error instanceof SkippedTaskError
     ? 'skipped'
-    : error instanceof FetchError
-      ? error.kind
-      : 'unknown'
+    : isProxyRefusal(error)
+      ? 'proxy_auth'
+      : error instanceof FetchError
+        ? error.kind
+        : 'unknown'

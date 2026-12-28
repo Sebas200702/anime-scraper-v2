@@ -347,7 +347,7 @@ export class GenericManager {
       budget: this.budget,
       reportProxy: (proxyUrl, error) => {
         if (!proxyUrl) return
-        if (error) proxyManager.reportFailure(proxyUrl)
+        if (error) proxyManager.reportFailure(proxyUrl, error.status)
         else proxyManager.reportSuccess(proxyUrl)
       },
     })

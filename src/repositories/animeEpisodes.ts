@@ -108,10 +108,13 @@ export const animeEpisodesRepository = {
   async upsertAnimeEpisodesBatch(
     episodeEntries: NewEpisode[]
   ): Promise<number> {
+    // Kitsu puede repetir un número y Postgres rechaza entero el statement que
+    // toca dos veces la misma fila: caían las 80 tareas del lote.
+    const rows = unique(episodeEntries, (e) => `${e.animeId}:${e.number}`)
     try {
       // episode table has ~10 columns, use conservative batch size
       const batchSize = Math.floor(MAX_PARAMS_PER_STATEMENT / 10)
-      const chunks = chunk(episodeEntries, batchSize)
+      const chunks = chunk(rows, batchSize)
       await db.transaction(async (tx) => {
         for (const batch of chunks) {
           // Refresh real: un airing estrena capítulos y Kitsu corrige títulos,
@@ -124,7 +127,7 @@ export const animeEpisodesRepository = {
           })
         }
       })
-      return episodeEntries.length
+      return rows.length
     } catch (e) {
       // Re-lanzar para que el manager marque la tarea `failed` y no
       // `completed`: devolver 0 en silencio equivale a perder episodios.

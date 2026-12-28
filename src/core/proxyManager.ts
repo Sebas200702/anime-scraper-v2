@@ -115,10 +115,11 @@ export const proxyManager = {
    * atribuible al proxy (`FetchError.proxyFault`): un 404, un 429 o credenciales
    * inválidas son de la fuente (decisión H-07).
    */
-  reportFailure(proxyUrl: string) {
+  reportFailure(proxyUrl: string, status?: number) {
     const proxy = this.proxies.find((p) => p.url === proxyUrl)
     if (!proxy) return
-    proxy.failures++
+    // Un 407 no se cura esperando: fuera por el resto del proceso.
+    proxy.failures = status === 407 ? 10 : proxy.failures + 1
     // El cooldown era exponencial (2^n s): con un 8 % de timeouts, las IPs
     // buena quedaban fuera minutos y el pool se encogía (espiral mortal:
     // menos IPs → más tráfico cada una → más 429 → más timeouts). 5 s y el
