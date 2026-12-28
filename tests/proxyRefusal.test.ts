@@ -1,4 +1,4 @@
-import { describe, expect, setSystemTime, test } from 'bun:test'
+import { afterAll, describe, expect, setSystemTime, test } from 'bun:test'
 import { createServer } from 'node:http'
 import { type AddressInfo, createServer as createTcpServer } from 'node:net'
 import { proxyManager } from '../src/core/proxyManager.js'
@@ -7,6 +7,11 @@ import { TaskDispatcher } from '../src/core/taskDispatcher.js'
 import { fetcher } from '../src/libs/fetcher.js'
 import { FetchError } from '../src/libs/httpError.js'
 import type { ProxyState } from '../src/types/index.js'
+
+const originalProxies = proxyManager.proxies
+afterAll(() => {
+  proxyManager.proxies = originalProxies
+})
 
 const state = (url: string): ProxyState => ({
   url,
