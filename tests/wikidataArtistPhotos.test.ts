@@ -26,9 +26,11 @@ const info = (meta: Record<string, string> = {}, extra = {}) => ({
   descriptionurl: 'https://commons.wikimedia.org/wiki/File:A.jpg',
   url: 'https://upload.wikimedia.org/a.jpg',
   extmetadata: Object.fromEntries(
-    Object.entries({ LicenseShortName: 'CC BY-SA 4.0', ...meta }).map(
-      ([k, value]) => [k, { value }]
-    )
+    Object.entries({
+      LicenseShortName: 'CC BY-SA 4.0',
+      LicenseUrl: 'https://creativecommons.org/licenses/by-sa/4.0',
+      ...meta,
+    }).map(([k, value]) => [k, { value }])
   ),
   ...extra,
 })

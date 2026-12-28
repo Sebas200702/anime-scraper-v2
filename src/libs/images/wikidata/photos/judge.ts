@@ -14,7 +14,7 @@ export interface Credit {
   license: string
   licenseUrl: string | null
   author: string | null
-  filePageUrl: string
+  filePageUrl: string | null
   /** CC BY and BY-SA: may only be shown with author and licence. */
   needsCredit: boolean
 }
@@ -31,14 +31,36 @@ const ENTITIES: Record<string, string> = {
   nbsp: ' ',
 }
 
+const decode = (text: string) =>
+  text.replace(/&(#x[\da-f]+|#\d+|[a-z]+);/gi, (all, name: string) => {
+    if (!name.startsWith('#')) return ENTITIES[name] ?? all
+    const hex = name[1]?.toLowerCase() === 'x'
+    const code = Number.parseInt(name.slice(hex ? 2 : 1), hex ? 16 : 10)
+    return code <= 0x10ffff ? String.fromCodePoint(code) : ' '
+  })
+
+/** Decoded before tags are cut, so an encoded tag is cut too. */
 export const plain = (value: unknown, max = 200): string | null =>
-  String(value ?? '')
-    .slice(0, 5_000)
+  decode(decode(String(value ?? '').slice(0, 5_000)))
     .replace(/<[^>]*>/g, ' ')
-    .replace(/&(amp|lt|gt|quot|#39|nbsp);/g, (_, e: string) => ENTITIES[e]!)
-    .replace(/[\p{Cc}\s]+/gu, ' ')
+    .replace(/[<>\p{Cc}\s]+/gu, ' ')
     .trim()
     .slice(0, max) || null
+
+/** https on the hosts a credit may link to, or nothing. */
+export const safeUrl = (value: unknown): string | null => {
+  const text = String(value ?? '').trim()
+  if (text.length > 2_000 || /[\s<>"']/.test(text) || !URL.canParse(text))
+    return null
+  const url = new URL(text)
+  const host = url.hostname.replace(/^www\./, '')
+  if (url.username || url.password || url.port) return null
+  if (host === 'creativecommons.org' && url.protocol === 'http:')
+    return text.replace(/^http:/i, 'https:')
+  const known =
+    host === 'creativecommons.org' || url.hostname === 'commons.wikimedia.org'
+  return known && url.protocol === 'https:' ? text : null
+}
 
 const OPEN = /^(public domain|cc0( 1\.0)?)$/i
 const BY = /^cc[ -]by([ -]sa)?[ -]\d(\.\d)?( [a-z]{2,3})?$/i
@@ -70,14 +92,16 @@ export const creditOf = (info: FileInfo): Credit | null => {
   const license = meta('LicenseShortName', 40) ?? ''
   const needsCredit = BY.test(license)
   if (!needsCredit && !OPEN.test(license)) return null
-  const url = meta('LicenseUrl', 300)
+  const licenseUrl = safeUrl(info.extmetadata?.LicenseUrl?.value)
+  // CC BY and BY-SA must link their licence.
+  if (needsCredit && !licenseUrl) return null
   return {
     license,
-    licenseUrl: url?.startsWith('http') ? url : null,
+    licenseUrl,
     // Commons writes "Unknown author" twice, once for screen readers.
     author:
       (meta('Artist') ?? meta('Credit'))?.replace(/^(.{3,}) \1$/, '$1') ?? null,
-    filePageUrl: info.descriptionurl ?? '',
+    filePageUrl: safeUrl(info.descriptionurl),
     needsCredit,
   }
 }

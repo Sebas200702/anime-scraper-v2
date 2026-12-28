@@ -59,7 +59,8 @@ export const newArtistPhotos = async (
 
 export const photoDeps = (
   db: typeof Database,
-  sparql: Pick<SparqlClient, 'query'>
+  sparql: Pick<SparqlClient, 'query'>,
+  until?: () => number
 ): PhotoDeps => ({
   async subjects(ids) {
     if (!ids.length) return []
@@ -76,7 +77,7 @@ export const photoDeps = (
     }))
   },
   sparql,
-  post: createCommonsPost(),
+  post: createCommonsPost(undefined, until),
   save: (rows) => mediaRepository.saveMedia(rows, 'wikidata'),
   columns: () => hasCreditColumns(db, 'artist_media'),
   credited: (rows) => insertCredited(db, 'artist_media', rows),

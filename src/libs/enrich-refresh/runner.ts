@@ -1,4 +1,5 @@
 import { chunk } from '../../utils/chunk.js'
+import { DeferredError } from '../images/wikidata/deferred.js'
 import type { State, Step, StepReport } from './types.js'
 
 export interface RunnerDeps {
@@ -53,12 +54,14 @@ const runStep = async (step: Step, deps: RunnerDeps): Promise<StepReport> => {
         report.filled += out.filled
         report.failed += failed.size
       } catch (error) {
+        // Not a failure: the next run takes it from here.
+        if (error instanceof DeferredError) break
         report.failed += part.length
         report.error = messageOf(error)
       }
     }
   } catch (error) {
-    report.error = messageOf(error)
+    if (!(error instanceof DeferredError)) report.error = messageOf(error)
   }
   report.left = due - report.tried - report.failed
   return report

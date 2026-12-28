@@ -36,7 +36,12 @@ const post = async () => ({
           mime: 'image/jpeg',
           width: 500,
           height: 600,
-          extmetadata: { LicenseShortName: { value: licence } },
+          extmetadata: {
+            LicenseShortName: { value: licence },
+            LicenseUrl: {
+              value: 'https://creativecommons.org/licenses/by/4.0',
+            },
+          },
         },
       ],
     })),

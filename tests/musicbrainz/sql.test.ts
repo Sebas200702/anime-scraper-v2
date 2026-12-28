@@ -1,5 +1,5 @@
 import { expect, test } from 'bun:test'
-import type { Row } from '../../src/libs/musicbrainz/resolve.js'
+import type { Row } from '../../src/libs/musicbrainz/decide.js'
 import { loadSql } from '../../src/libs/musicbrainz/sql.js'
 import { undoSql } from '../../src/libs/musicbrainz/undoSql.js'
 

@@ -1,6 +1,7 @@
 /** Wikidata then Commons, in batches, one request at a time. */
 import { chunk } from '../../../../utils/chunk.js'
 import type { SparqlClient } from '../client.js'
+import { DeferredError } from '../deferred.js'
 import { toCommonsUrl } from '../sparql.js'
 import { type Credit, type FileInfo, type Reason, judge } from './judge.js'
 import { type Candidate, parsePhotos, photoQuery } from './query.js'
@@ -87,14 +88,22 @@ export const findPhotos = async (
   const asked: number[] = []
   for (const part of chunk(subjects, ITEMS)) {
     if (Date.now() >= deadline) break
-    const json = await sparql.query(
-      photoQuery(by, [...new Set(part.map((s) => s.item))])
-    )
-    const found = parsePhotos(json)
-    const infos = await fileInfos(
-      [...new Set([...found.values()].flatMap((c) => c.files))],
-      post
-    )
+    let found: Map<string, Candidate>
+    let infos: Map<string, FileInfo>
+    try {
+      const json = await sparql.query(
+        photoQuery(by, [...new Set(part.map((s) => s.item))])
+      )
+      found = parsePhotos(json)
+      infos = await fileInfos(
+        [...new Set([...found.values()].flatMap((c) => c.files))],
+        post
+      )
+    } catch (error) {
+      // What was found so far is kept; the rest is not marked as asked.
+      if (error instanceof DeferredError) break
+      throw error
+    }
     for (const { id, name, item } of part) {
       asked.push(id)
       const candidate: Candidate | undefined = found.get(item)

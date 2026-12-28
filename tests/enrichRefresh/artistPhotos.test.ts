@@ -37,6 +37,9 @@ const deps = (saved: NewMedia[], columns = false) => ({
             height: 600,
             extmetadata: {
               LicenseShortName: { value: k === 'a' ? 'CC0' : 'CC BY 4.0' },
+              LicenseUrl: {
+                value: 'https://creativecommons.org/licenses/by/4.0',
+              },
             },
           },
         ],
