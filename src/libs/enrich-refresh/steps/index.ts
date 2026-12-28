@@ -7,6 +7,7 @@ import { createAppleGet } from '../../music/apple/http.js'
 import type { createThemesPages } from '../themes.js'
 import type { Step } from '../types.js'
 import { aboutStep } from './about.js'
+import { photoDeps } from './artistPhotos.js'
 import { artistImagesStep } from './artists.js'
 import { type AuthorOptions, authorSteps } from './authors.js'
 import { entityStep } from './entity.js'
@@ -20,6 +21,8 @@ export const refreshSteps = (
   { rate, ...authors }: AuthorOptions & { rate?: number } = {}
 ): Step[] => {
   const cache = new Map<string, unknown>()
+  /** The deadline of the batch being run. */
+  let until = Number.POSITIVE_INFINITY
   // Query answers live for this run only.
   const client = createSparqlClient({
     http: transportGet,
@@ -29,8 +32,9 @@ export const refreshSteps = (
     },
     maxAttempts: 5,
     requireBindings: true,
+    deadline: () => until,
   })
-  return [
+  const steps = [
     aboutStep(db),
     ...(['staff', 'character', 'producer', 'artist'] as const).map((kind) =>
       wikidataStep(db, client, kind)
@@ -39,7 +43,11 @@ export const refreshSteps = (
       (kind) => entityStep(db, client, kind, themes.artists)
     ),
     musicStep(createAppleGet()),
-    artistImagesStep(db, themes.pages),
+    artistImagesStep(
+      db,
+      themes.pages,
+      photoDeps(db, client, () => until)
+    ),
     studioLogosStep(),
     magazineLogosStep(),
     ...authorSteps(db, createProfiles({ rate }), {
@@ -47,4 +55,11 @@ export const refreshSteps = (
       ...authors,
     }),
   ]
+  return steps.map((step) => ({
+    ...step,
+    run: (ids, deadline = Number.POSITIVE_INFINITY) => {
+      until = deadline
+      return step.run(ids, deadline)
+    },
+  }))
 }

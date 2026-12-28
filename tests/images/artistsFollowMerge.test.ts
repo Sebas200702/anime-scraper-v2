@@ -17,3 +17,11 @@ describe('follow-merge SQL', () => {
     expect(sql.match(/a\.name = l\.name/g)).toHaveLength(3)
   })
 })
+
+describe('follow-merge credits', () => {
+  test('a copied picture keeps its credit when the columns exist', () => {
+    const sql = buildFollowSql()
+    expect(sql).toContain("column_name IN ('license', 'license_url'")
+    expect(sql).toContain('author = m.author')
+  })
+})

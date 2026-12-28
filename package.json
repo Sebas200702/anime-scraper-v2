@@ -39,6 +39,7 @@
     "taxonomy:cleanup": "bun src/scripts/cleanupMisclassifiedGenres.ts",
     "kitsu:crossmap": "bun src/scripts/buildKitsuCrossmap.ts",
     "ann:seed-ids": "bun src/scripts/seedAnnIds.ts",
+    "artists:musicbrainz": "bun src/scripts/musicbrainz/dryRun.ts",
     "artists:match-staff": "bun src/scripts/matchArtistsToStaff.ts",
     "artists:merge-duplicates": "bun src/scripts/mergeDuplicateArtists.ts",
     "tvdb:seed-ids": "bun src/scripts/seedTvdbIds.ts",

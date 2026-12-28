@@ -9,11 +9,13 @@ import { loadArtists } from '../../images/artists/animethemes.js'
 import { runArtists } from '../../images/artists/run.js'
 import * as store from '../../images/artists/store.js'
 import type { Step } from '../types.js'
+import { type PhotoDeps, newArtistPhotos } from './artistPhotos.js'
 import { idsOf } from './shared.js'
 
 export const artistImagesStep = (
   db: typeof Database,
-  pages: () => Promise<string>
+  pages: () => Promise<string>,
+  photos?: PhotoDeps
 ): Step => ({
   name: 'images:artists',
   intervalDays: 90,
@@ -26,7 +28,7 @@ export const artistImagesStep = (
           SELECT 1 FROM artist_media m WHERE m.artist_id = a.id)
         ORDER BY a.id`
     ),
-  async run(ids) {
+  async run(ids, deadline) {
     const due = new Set(ids)
     const dir = await pages()
     let filled = 0
@@ -64,6 +66,8 @@ export const artistImagesStep = (
         log: () => {},
       }
     )
-    return { filled }
+    if (!photos) return { filled }
+    const found = await newArtistPhotos(ids, photos, deadline)
+    return { filled: filled + found.filled, again: found.again }
   },
 })

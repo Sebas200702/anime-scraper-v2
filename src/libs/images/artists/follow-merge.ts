@@ -143,6 +143,20 @@ WITH pick AS (
 )
 INSERT INTO result SELECT 'pictures copied', count(*) FROM done;
 
+-- A copy keeps its credit where the app has the columns for one.
+DO $$ BEGIN
+  IF (SELECT count(*) FROM information_schema.columns
+      WHERE table_schema = 'public' AND table_name = 'artist_media'
+        AND column_name IN ('license', 'license_url', 'author', 'file_page_url')) = 4 THEN
+    UPDATE artist_media k SET license = m.license, license_url = m.license_url,
+      author = m.author, file_page_url = m.file_page_url
+    FROM ${LEDGER} l, pair p, artist_media m
+    WHERE l.kind = 'image' AND k.id = l.row_id AND p.kept_id = k.artist_id
+      AND m.artist_id = p.hidden_id AND m.media_type = k.media_type AND m.src = k.src
+      AND k.license IS NULL AND m.license IS NOT NULL;
+  END IF;
+END $$;
+
 SELECT step, applied FROM result;
 SELECT (SELECT count(DISTINCT kept_id) FROM pair) AS merge_groups,
   (SELECT count(*) FROM pair) AS hidden_rows,

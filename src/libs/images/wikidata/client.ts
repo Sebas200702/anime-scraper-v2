@@ -1,4 +1,5 @@
 import { createHash } from 'node:crypto'
+import { DeferredError, MAX_RETRY_AFTER_MS } from './deferred.js'
 import { type HttpGet, sleep } from './http.js'
 import { SPARQL_ENDPOINT, type SparqlJson } from './sparql.js'
 import type { JsonStore } from './state.js'
@@ -41,6 +42,8 @@ export interface SparqlClientOptions {
    * trace appended) is a transient failure and is never cached.
    */
   requireBindings?: boolean
+  /** Epoch ms no wait may reach. */
+  deadline?: () => number
 }
 
 const parseAnswer = (text: string): SparqlJson | null => {
@@ -62,6 +65,7 @@ export const createSparqlClient = ({
   maxAttempts = 3,
   wait = sleep,
   requireBindings = false,
+  deadline = () => Number.POSITIVE_INFINITY,
 }: SparqlClientOptions) => {
   let lastCall = 0
   const stats = { network: 0, cached: 0, retries: 0 }
@@ -125,6 +129,8 @@ export const createSparqlClient = ({
         Number.isFinite(retryAfter) && retryAfter > 0
           ? retryAfter * 1_000
           : Math.min(60_000, 2_000 * 2 ** (attempt - 1))
+      if (backoff > MAX_RETRY_AFTER_MS || Date.now() + backoff >= deadline())
+        throw new DeferredError()
       await wait(backoff)
     }
   }
