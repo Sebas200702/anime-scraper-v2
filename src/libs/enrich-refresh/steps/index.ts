@@ -7,6 +7,7 @@ import { createAppleGet } from '../../music/apple/http.js'
 import type { createThemesPages } from '../themes.js'
 import type { Step } from '../types.js'
 import { aboutStep } from './about.js'
+import { photoDeps } from './artistPhotos.js'
 import { artistImagesStep } from './artists.js'
 import { type AuthorOptions, authorSteps } from './authors.js'
 import { entityStep } from './entity.js'
@@ -39,7 +40,7 @@ export const refreshSteps = (
       (kind) => entityStep(db, client, kind, themes.artists)
     ),
     musicStep(createAppleGet()),
-    artistImagesStep(db, themes.pages),
+    artistImagesStep(db, themes.pages, photoDeps(db, client)),
     studioLogosStep(),
     magazineLogosStep(),
     ...authorSteps(db, createProfiles({ rate }), {

@@ -1,5 +1,9 @@
 # Artist images, ids and staff links (`images:artists`)
 
+`enrich:refresh` also fills artists left without a picture, by their
+MusicBrainz id, from Wikidata P18: public domain and CC0 files only, since no
+credit is stored or shown yet. See `src/libs/images/wikidata/photos/`.
+
 Source: the AnimeThemes artist catalog, cached in
 `.cache/images/animethemes/` (at most 60 requests/min, User-Agent
 `anime-image-backfill/1.0`).
