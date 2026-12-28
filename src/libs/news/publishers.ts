@@ -2,7 +2,7 @@
 const PUBLISHER =
   '(Seven Seas|Yen Press|VIZ Media|Kodansha USA|J-Novel Club|Square Enix|Dark Horse|One Peace Books|Titan Manga|Denpa)'
 const LICENSE = new RegExp(
-  `^${PUBLISHER}(?: Entertainment)? (?:licen[cs]es|announces licen[cs]es? for) (.{2,120}?)(?: manga| light novels?| novels?| webtoon)?(?: series)?$`,
+  `^${PUBLISHER}(?: Entertainment)? (?:licen[cs]es|announces licen[cs]es? for) (.{2,120}?)(?: manga| light novels?| novels?| webtoon)?(?: series)?(?:,| and| &)?(?: \\d+ more .*)?$`,
   'i'
 )
 const BUSINESS =

@@ -6,6 +6,7 @@ import type { NewsEvent } from '../../types/news.js'
 import type { Claim } from './claims.js'
 import { mentionsIn } from './dates.js'
 import { lateNight } from './lateNight.js'
+import { ORDINAL, numberOf } from './ordinals.js'
 import { BOOK, isMovedTo, roleOf } from './roles.js'
 import { STARTS, aboutAnime } from './subject.js'
 import { designator, norm } from './titles.js'
@@ -22,12 +23,14 @@ export interface About {
   events: NewsEvent[]
   work: string
   season?: string
+  /** The new work, when the headline names another one of its author. */
+  name?: string
 }
 
 const isNamed = (sentence: string, work: string) =>
   ` ${norm(sentence)} `.includes(` ${norm(work)} `)
 
-const aboutWork = (sentence: string, about: About) => {
+export const aboutWork = (sentence: string, about: About) => {
   const named = isNamed(sentence, about.work)
   if (/\bfirst (season|installment)\b/i.test(sentence)) return false
   // "on January 7." ends in a number that is no season.
@@ -42,14 +45,23 @@ const aboutWork = (sentence: string, about: About) => {
   return !others && REFERS.test(sentence)
 }
 
+/** "The 64th and final chapter", "The first volume": of the news' series. */
+const EDGE = /^The (?:first|\S+ and (?:final|last)) (?:volume|chapter)\b/i
+
+const PART = new RegExp(
+  `\\b(?<u1>volume|chapter) (?<n1>\\d{1,3})\\b|\\b(?<n2>${ORDINAL}) (?:and (?:final|last) )?(?<u2>volume|chapter)\\b`,
+  'i'
+)
+
 const subjectOf = (sentence: string, about: About, role: string) => {
-  const volume = /\bvolume (\d+)\b|\b(\d+)(?:st|nd|rd|th) volume\b/i.exec(
-    sentence
-  )
+  const part = PART.exec(sentence)?.groups
   const of = about.season ? `${about.work} season ${about.season}` : about.work
-  const number = volume?.[1] ?? volume?.[2]
+  const number = numberOf(part?.n1 ?? part?.n2)
+  const unit = (part?.u1 ?? part?.u2)?.toLowerCase()
   const subject =
-    role === 'release' && number ? `${about.work} volume ${number}` : of
+    role === 'release' && number
+      ? `${about.name ?? about.work} ${unit} ${number}`
+      : of
   return subject.replace(/\|/g, ' ')
 }
 
@@ -75,7 +87,8 @@ export const datedFacts = (
   const values = new Map<string, string>()
   const isBookNews = about.events.some((e) => BOOK_EVENTS.includes(e))
   for (const [index, sentence] of [headline, ...sentences].entries()) {
-    if (index > 0 && !aboutWork(sentence, about)) continue
+    const isOwnBook = isBookNews && EDGE.test(sentence)
+    if (index > 0 && !isOwnBook && !aboutWork(sentence, about)) continue
     if (BOOK.test(sentence) && !isBookNews) continue
     for (const mention of mentionsIn(sentence, publishedAt)) {
       if (since !== null && mention.until !== null && mention.until < since)
@@ -84,8 +97,8 @@ export const datedFacts = (
       if (!role) continue
       // A headline without the work's words is about it all the same.
       // "the manga" may be another one on the page: a book needs the name.
-      if (role === 'release' && index > 0 && !isNamed(sentence, about.work))
-        continue
+      const isNamedHere = index === 0 || isNamed(sentence, about.work)
+      if (role === 'release' && !isOwnBook && !isNamedHere) continue
       if (
         STARTS.includes(role) &&
         !(about.events[0] === 'delay' && isMovedTo(sentence, mention)) &&

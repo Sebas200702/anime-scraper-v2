@@ -48,6 +48,7 @@ const peopleIds = () =>
     ORDER BY EXISTS (
       SELECT 1 FROM staff_media m
       WHERE m.staff_id = s.mal_id AND m.media_type = 'poster'
+        AND m.source IS DISTINCT FROM 'x'
     ), s.mal_id`)
 
 /** Ordered MAL ids to visit for a gallery kind. */

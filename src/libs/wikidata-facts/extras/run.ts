@@ -10,10 +10,11 @@ import type { SparqlClient } from '../../images/wikidata/client.js'
 import { chunk } from '../../images/wikidata/sparql.js'
 import { runSplitting } from '../../images/wikidata/split.js'
 import type { ProcessedSet } from '../../images/wikidata/state.js'
+import { loadKnown } from '../known.js'
 import { matchEntity } from '../match.js'
 import type { IdSource } from '../sparql.js'
 import { parseExtras } from './parse.js'
-import { buildExtrasQuery, hasSource } from './query.js'
+import { PROPERTIES, buildExtrasQuery, hasSource } from './query.js'
 import { findSharedProfiles } from './shared.js'
 import { type Queued, emptyExtrasReport, tallyExtras } from './tally.js'
 
@@ -25,6 +26,8 @@ export interface ExtrasDeps {
   limit?: number
   fresh: boolean
   log?: (line: string) => void
+  /** Shared profiles known from a wider set than the one being written. */
+  blocked?: ReadonlySet<string>
 }
 
 /** Ids per query: every link is a row of its own, so chunks stay small. */
@@ -39,12 +42,10 @@ const runPass = async (
   const lookup = async (
     kind: ExtraKind,
     source: IdSource,
-    part: ExtraEntity[]
+    part: ExtraEntity[],
+    idOf: (source: IdSource, entity: ExtraEntity) => number[]
   ) => {
-    const ids = part.flatMap((e) => {
-      const id = source === 'mal' ? e.malId : e.anilistId
-      return id === null ? [] : [id]
-    })
+    const ids = part.flatMap((e) => idOf(source, e))
     if (ids.length === 0 || !hasSource(kind, source))
       return new Map<number, Map<string, ItemClaims>>()
     const json = await deps.client.query(buildExtrasQuery(kind, source, ids))
@@ -62,11 +63,14 @@ const runPass = async (
       : window.filter((e) => !deps.processed.has(mark(e)))
     report.targets = targets.length
 
-    for (const part of chunk(targets, CHUNK)) {
+    if (!targets.length) continue
+    const known = await loadKnown(deps.client, PROPERTIES[kind])
+    const parts = known.split(targets).flatMap((some) => chunk(some, CHUNK))
+    for (const part of parts) {
       await runSplitting(part, {
         run: async (entities) => ({
-          byMal: await lookup(kind, 'mal', entities),
-          byAnilist: await lookup(kind, 'anilist', entities),
+          byMal: await lookup(kind, 'mal', entities, known.idOf),
+          byAnilist: await lookup(kind, 'anilist', entities, known.idOf),
         }),
         onSplit: (p) => log(`${kind}+: ${p.length} rows failed, splitting`),
         onSkip: (p, error) => {
@@ -126,10 +130,12 @@ export const runExtras = async (
   kinds: ExtraKind[],
   deps: ExtrasDeps
 ): Promise<ExtrasReport> => {
-  const blocked = kinds.some((k) => k !== 'producer')
-    ? await findSharedProfiles(deps, (people, silent) =>
-        runPass(people, silent, new Set())
-      )
-    : new Set<string>()
+  const blocked =
+    deps.blocked ??
+    (kinds.some((k) => k !== 'producer')
+      ? await findSharedProfiles(deps, (people, silent) =>
+          runPass(people, silent, new Set())
+        )
+      : new Set<string>())
   return runPass(kinds, deps, blocked)
 }

@@ -2,13 +2,17 @@
  * Hechos de un item: valores cortos, nunca frases ni texto de la fuente.
  */
 import type { NewsFacts } from '../../types/news.js'
+import { aboutIn } from './about.js'
 import { aliasesIn } from './aliases.js'
 import type { Claim } from './claims.js'
 import { creditsIn } from './credits.js'
 import { datedFacts } from './dated.js'
+import { deceasedIn, withoutThem } from './deceased.js'
 import { announcerIn, castInHeadline, newTitleIn } from './details.js'
 import { eventsOf } from './event.js'
+import { inlineCreditsIn, pairedCastIn } from './inlineCredits.js'
 import { labelled } from './label.js'
+import { licensedAuthors, licensedRelease } from './licensed.js'
 import { boundedHtml } from './markup.js'
 import { nativeTitleIn } from './nativeTitle.js'
 import { officialSite } from './officialSite.js'
@@ -22,11 +26,10 @@ import { textLines } from './text.js'
 import { voicesIn } from './voices.js'
 import { quotedIn } from './work.js'
 
-/** Deja margen bajo el `CHECK` de 8192 bytes de `news_signal.facts`. */
+/** Bajo el `CHECK` de 8192 bytes de `news_signal.facts`. */
 const MAX_FACTS_BYTES = 7500
 
-/** Who announces the news is named at the start. */
-const LEAD = 3
+const LEAD = 3 // Who announces the news is named at the start.
 
 const YOUTUBE =
   /(?:youtube(?:-nocookie)?\.com\/(?:embed\/|watch\?v=)|youtu\.be\/)([\w-]{11})(?![\w-])/g
@@ -61,10 +64,19 @@ const eventFacts = (
 ): NewsFacts => {
   const { events, work = '', season } = eventsOf(title)
   const isRead = work !== '' && events.length > 0
-  const about = { events, work, season }
+  const [news] = events
+  const isLaunch = news === 'new-manga'
+  const name =
+    news === 'new-title' || isLaunch
+      ? (newTitleIn(sentences, work) ??
+        (isLaunch ? launchedName(title, work) : undefined))
+      : undefined
+  const about = { events, work, season, ...(isLaunch && { name }) }
   const story = { headline: title, sentences, events, season, publishedAt }
   const claims = [
     ...creditsIn(lines),
+    ...inlineCreditsIn(lines),
+    ...pairedCastIn(sentences),
     ...voicesIn([title, ...sentences]),
     ...castInHeadline(title),
     ...productionIn(sentences),
@@ -73,33 +85,36 @@ const eventFacts = (
       ? [
           ...datedFacts(title, sentences, about, publishedAt),
           ...songsIn(title, sentences, work),
-          ...streamingIn(sentences, work),
+          ...streamingIn(title, sentences, work),
+          ...licensedRelease(lines, work),
         ]
       : []),
   ]
-  const facts = labelled(story, claims)
+  const gone = news === 'death' ? [] : deceasedIn([title, ...sentences], claims)
+  const facts = labelled(story, withoutThem(claims, gone))
+  if (gone.length) facts.deceased = gone
   if (!isRead) return facts
-  const [news] = events
-  const isLaunch = news === 'new-manga'
-  const name =
-    news === 'new-title' || isLaunch
-      ? (newTitleIn(sentences, work) ??
-        (isLaunch ? launchedName(title, work) : undefined))
-      : undefined
   const said = announcerIn(sentences.slice(0, LEAD))
   const aliases = aliasesIn(sentences, work, title)
   const licensor = licenseOf(title)?.licensor
   const native = nativeTitleIn(lines, work)
+  const relation = relationOf(title, work, news!)
+  const own = aboutIn(
+    { ...about, headline: title, medium: relation.eventMedium, publishedAt },
+    sentences,
+    licensedAuthors(lines, work)
+  )
   return {
     events,
     eventWork: work,
     ...(licensor ? { licensor } : {}),
-    ...relationOf(title, work, news!),
+    ...relation,
     ...(native ? { nativeTitle: native } : {}),
     ...(aliases.length ? { eventAliases: aliases } : {}),
     ...(season ? { eventSeason: season } : {}),
     ...(name ? { eventName: name } : {}),
     ...(said ? { announcedBy: said } : {}),
+    ...(own.length ? { about: own } : {}),
     ...facts,
   }
 }

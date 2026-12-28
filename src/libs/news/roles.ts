@@ -13,7 +13,7 @@ export const BOOK =
 
 /** A volume or issue is dated only when the sentence says it is coming. */
 const AHEAD =
-  /\b(will|scheduled|slated|set to|releases|goes on sale|next (issue|chapter))\b/i
+  /\b(will|scheduled|slated|set to|releases|goes on sale|will publish|next (issue|chapter))\b/i
 
 const EVENT =
   /\b(event|festival|expo|stage|concert|screening|convention|evento)\b/i
@@ -66,7 +66,12 @@ export const roleOf = (
   const isPlain = !/^(in|for|en) /i.test(sentence.slice(mention.start))
   if (isPlain && /\bannounc\w+(?: on| el)?(?: \w+day,?)? $/i.test(lead))
     return 'announcement'
-  if (PAST.test(sentence) || /\bthat (year|month)\b/i.test(sentence))
+  // "Scheduled to be released" is still to come.
+  const done = sentence.replace(
+    /\b(?:to|will) be (?:released|published)\b/gi,
+    ''
+  )
+  if (PAST.test(done) || /\bthat (year|month)\b/i.test(sentence))
     return undefined
   if (BOOK.test(sentence)) return AHEAD.test(sentence) ? 'release' : undefined
   if (EVENT.test(sentence)) return 'event'

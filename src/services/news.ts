@@ -11,7 +11,7 @@ import { crawlDelayMs, robotsAllows } from '../libs/news/robots.js'
 import { parseFeed } from '../libs/news/rss.js'
 import { onHost } from '../libs/news/url.js'
 import { SkippedTaskError } from '../libs/skippedTaskError.js'
-import { processNewsFeed } from '../processors/news.js'
+import { READER, processNewsFeed } from '../processors/news.js'
 import { newsRepository } from '../repositories/news.js'
 import type { ScrapingTask } from '../types/index.js'
 import type { FeedEntry, FeedState, MalRef, NewsFeed } from '../types/news.js'
@@ -71,17 +71,19 @@ export const fetchNewsFeed = async (
     }
     if (!robotsAllows(robots.body, feed.url))
       throw new SkippedTaskError('robots:disallowed')
+    // New rules need the text a 304 would hide.
+    const seen = payload.reader === READER ? payload : {}
     const res = await newsGet(feed.url, {
       source: feed.url,
-      etag: payload.etag,
-      lastModified: payload.lastModified,
+      etag: seen.etag,
+      lastModified: seen.lastModified,
       fetch: deps.fetch,
     })
     const state: FeedState = {
-      etag: res.status === 304 ? payload.etag : res.etag,
-      lastModified:
-        res.status === 304 ? payload.lastModified : res.lastModified,
+      etag: res.status === 304 ? seen.etag : res.etag,
+      lastModified: res.status === 304 ? seen.lastModified : res.lastModified,
       robots,
+      reader: READER,
     }
     const entries =
       res.status === 304
@@ -93,7 +95,10 @@ export const fetchNewsFeed = async (
           }))
     const raw: RawFeed = { feed, entries, state }
     if (!feed.articlePages) return raw
-    const pages = await readPages(raw, robots.body, deps)
+    const pages = await readPages(raw, robots.body, {
+      known: (urls) => newsRepository.readUrls(urls, READER),
+      ...deps,
+    })
     if (!pages.complete) {
       // Sin validadores, la próxima corrida vuelve a ver lo que faltó.
       state.etag = ''

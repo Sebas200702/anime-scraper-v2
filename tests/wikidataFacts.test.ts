@@ -145,8 +145,9 @@ describe('runFacts', () => {
       () => [full('Q1', '90')]
     )
     r.stop()
-    expect(r.queries).toHaveLength(1)
-    expect(r.queries[0]).toContain('P11736')
+    const details = r.queries.filter((query) => query.includes('VALUES'))
+    expect(details).toHaveLength(1)
+    expect(details[0]).toContain('P11736')
     expect(r.writes).toContainEqual([
       'character.gender',
       1_000_000_090,
@@ -165,19 +166,22 @@ describe('runFacts', () => {
   })
 
   test('character: blood type, height in cm, month-day only reported', async () => {
-    const r = await run('character', [entity(5), entity(6)], (query): Record<string, string>[] =>
-      query.includes('P4085')
-        ? [
-            {
-              item: q('Q5'),
-              id: '5',
-              blood: 'blood type AB',
-              height: '1.8',
-              unit: q('Q11573'),
-            },
-            { item: q('Q6'), id: '6', monthDay: q('Q2550') },
-          ]
-        : []
+    const r = await run(
+      'character',
+      [entity(5), entity(6)],
+      (query): Record<string, string>[] =>
+        query.includes('P4085')
+          ? [
+              {
+                item: q('Q5'),
+                id: '5',
+                blood: 'blood type AB',
+                height: '1.8',
+                unit: q('Q11573'),
+              },
+              { item: q('Q6'), id: '6', monthDay: q('Q2550') },
+            ]
+          : []
     )
     r.stop()
     expect(r.writes).toEqual([

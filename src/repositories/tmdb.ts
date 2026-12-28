@@ -1,8 +1,8 @@
 import { sql } from 'drizzle-orm'
 import { db } from '../libs/db.js'
-import { mediaRepository } from './media.js'
-import { chunk } from '../utils/chunk.js'
 import type { TmdbProcessorResult } from '../types/index.js'
+import { chunk } from '../utils/chunk.js'
+import { mediaRepository } from './media.js'
 
 /**
  * Guarda el banner (backdrop) y las miniaturas de episodio de TMDB.
@@ -116,7 +116,8 @@ export const tmdbRepository = {
                 NULLIF(e.title, ''),
                 'Episode ' || lpad(e.number::text, 2, '0')
               ),
-              v.title
+              v.title,
+              e.title
             ),
             aired = COALESCE(NULLIF(e.aired, ''), v.aired)
         FROM (VALUES ${sql.join(values, sql`, `)}) AS v(id, title, aired)

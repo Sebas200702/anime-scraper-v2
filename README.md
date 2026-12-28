@@ -634,6 +634,60 @@ for 180 days; they are not marked as `source='store'`. The matches of each run
 are written there for review; `--skip` leaves
 out song ids whose Apple link points to another track.
 
+## Enriquecimiento programado (`enrich:refresh`)
+
+Un comando que completa lo que les falta a las entidades nuevas o incompletas:
+biografías, hechos de Wikidata, hechos de entidades, datos de canciones (Apple)
+imágenes de artistas, estudios y revistas, y la foto de perfil de X de los
+autores sin imagen.
+
+```bash
+bun dist/src/scripts/enrichRefresh.js --dry --allow-remote   # solo cuenta
+bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokploy
+```
+
+| Opción | Efecto |
+|---|---|
+| `--dry` | Cuenta lo pendiente; no llama a proveedores ni escribe |
+| `--allow-remote` | Obligatorio si la base no es local |
+| `--deadline S` | No empieza lotes ni reintentos pasado ese tiempo (por defecto 14400) |
+| `--limit N` | Máximo de ids por paso, para la primera corrida |
+| `--only a,b` | Solo esos pasos |
+| `--rate N` | Autores: peticiones por segundo (2; máximo 8). Un 429 vuelve a 2 |
+| `--daily-cap N` | Autores: peticiones a FxEmbed por día (3000) |
+| `--drain` | Autores: pasadas sobre todo lo pendiente hasta que una halle menos del 2% |
+| `--passes N` | Autores: como mucho N pasadas sobre todo lo pendiente |
+| `--min-yield P` | Autores: otra pasada solo si la anterior halló más del P% |
+| `--gap M` | Autores: minutos entre dos peticiones del mismo usuario (5) |
+
+- Solo rellena huecos. Correcciones, fusiones de artistas y borrados siguen
+  siendo manuales (`correct:entity-facts`, `artists:merge`).
+- No enlaza artista con persona (`artist.mal_id`). Lo que pide ser único
+  (perfiles, compañía de un estudio) se juzga contra todo el catálogo.
+- La memoria está en `ingest.task` (`source = 'enrichRefresh'`, un paso por
+  `task_type`): primero lo nunca intentado, después lo más antiguo pasado el
+  intervalo. Una fila de `ingest.task_policy` cambia el intervalo de un paso.
+- Un paso que falla no frena al resto; sale con código 1 y vuelve a intentar.
+- Dos corridas del mismo paso a la vez no: la segunda lo dice y sale con
+  código 3 sin hacer nada. Los dos pasos de autores comparten un candado.
+  Con `--only` y pasos distintos sí pueden ir juntas.
+- Logos de revistas: solo los revisados a ojo (`reviewed.ts`).
+- Studios usa `TMDB_API_KEY`.
+- Autores (`images:authors`): foto del perfil de X que ya está enlazado, por la
+  API de FxEmbed (nunca x.com), con `source = 'x'` y por detrás de cualquier
+  otra fuente. No guarda de qué enlace salió (haría falta una migración).
+  FxEmbed responde 404 a menudo en la primera petición: en la misma corrida se
+  reintenta hasta dos veces, con 5 minutos entre peticiones del mismo usuario;
+  lo que siga faltando vuelve a los 3 días y después cada 30. Máximo 3000
+  peticiones al día (reintentos incluidos, también tras un 429 o 503), 2 por
+  segundo. Un 429 se espera lo que diga `Retry-After` (mínimo 10 minutos) y
+  sigue a la mitad de velocidad; un 403, o un segundo rechazo, detiene el paso.
+  Cada rechazo queda en el log con su estado.
+- `images:authors:check`: retira o reemplaza una foto solo si su URL da 404/410
+  en dos días distintos (al menos 20 horas), y para retirar además el perfil debe responder sin
+  foto, o no existir en dos días distintos. El valor anterior queda en
+  `ingest.task.payload`.
+
 ## Despliegue (Dokploy)
 
 - `Dockerfile`: Bun 1.4.2, build (`tsc` + `tsc-alias`) y runtime de producción.

@@ -4,7 +4,7 @@ import { newsGet } from '../src/libs/news/http.js'
 import { robotsAllows } from '../src/libs/news/robots.js'
 import { parseFeed } from '../src/libs/news/rss.js'
 import { normalizeUrl } from '../src/libs/news/url.js'
-import { processNewsFeed } from '../src/processors/news.js'
+import { READER, processNewsFeed } from '../src/processors/news.js'
 import { fetchNewsFeed } from '../src/services/news.js'
 import type { ScrapingTask } from '../src/types/index.js'
 import { item, rss } from './newsFixtures.js'
@@ -106,6 +106,7 @@ describe('news: feeds', () => {
     const raw = await fetchNewsFeed(
       task('ann', {
         etag: '"v1"',
+        reader: READER,
         robots: { fetchedAt: Date.now(), body: '' },
       }),
       undefined,
@@ -115,6 +116,27 @@ describe('news: feeds', () => {
     expect(calls[0]!.headers['If-None-Match']).toBe('"v1"')
     expect(calls[0]!.headers['User-Agent']).not.toContain('@')
     expect(raw).toMatchObject({ entries: [], state: { etag: '"v1"' } })
+  })
+
+  test('unas reglas nuevas releen el feed entero, una sola vez', async () => {
+    const saved = {
+      etag: '"v1"',
+      lastModified: 'Sat, 26 Dec 2026 10:00:00 GMT',
+      robots: { fetchedAt: Date.now(), body: '' },
+    }
+    for (const old of [{}, { reader: READER - 1 }]) {
+      const { fetch, calls } = fake({
+        [ann.url]: () => new Response(rss(''), { headers: { etag: '"v2"' } }),
+      })
+      const raw = await fetchNewsFeed(
+        task('ann', { ...saved, ...old }),
+        undefined,
+        { fetch, ready }
+      )
+      expect(calls[0]!.headers['If-None-Match']).toBeUndefined()
+      expect(calls[0]!.headers['If-Modified-Since']).toBeUndefined()
+      expect(raw!.state).toMatchObject({ etag: '"v2"', reader: READER })
+    }
   })
 
   test('403 y Retry-After no se rodean', async () => {

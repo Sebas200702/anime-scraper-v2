@@ -7,7 +7,10 @@ import { MAX_VALUES_PER_QUERY } from '../../images/wikidata/sparql.js'
 import type { IdSource } from '../sparql.js'
 
 /** Artists are linked to a MAL person (and through staff to AniList). */
-const PROPERTIES: Record<ExtraKind, Partial<Record<IdSource, string>>> = {
+export const PROPERTIES: Record<
+  ExtraKind,
+  Partial<Record<IdSource, string>>
+> = {
   artist: { mal: 'P4084', anilist: 'P11227' },
   staff: { mal: 'P4084', anilist: 'P11227' },
   producer: { mal: 'P11490' },
@@ -87,6 +90,16 @@ ${branches.join(' UNION\n')}
   }
 }`
 }
+
+/** Every profile of every item that has the id, to see who shares one. */
+export const buildProfilesQuery = (
+  source: IdSource
+): string => `SELECT ?id ?prop ?value WHERE {
+  ?item wdt:${PROPERTIES.staff[source]} ?id .
+${LINKS.filter((l) => !l.includes('wikipedia'))
+  .map((b) => `  {\n      ${b}\n    }`)
+  .join(' UNION\n')}
+}`
 
 export const hasSource = (kind: ExtraKind, source: IdSource): boolean =>
   PROPERTIES[kind][source] !== undefined

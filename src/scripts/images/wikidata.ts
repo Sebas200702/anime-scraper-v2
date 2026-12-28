@@ -46,12 +46,13 @@ export const parseWikidataArgs = (argv: readonly string[]): WikidataArgs => {
   return args
 }
 
-const TARGET_SQL = {
+export const TARGET_SQL = {
   // Used staff first (they appear on anime pages), then the rest.
   staff: (limit: number) => sql`
     SELECT s.mal_id AS id FROM staff s
     WHERE NOT EXISTS (SELECT 1 FROM staff_media m
-      WHERE m.staff_id = s.mal_id AND m.media_type = 'poster')
+      WHERE m.staff_id = s.mal_id AND m.media_type = 'poster'
+        AND m.source IS DISTINCT FROM 'x')
     ORDER BY EXISTS (SELECT 1 FROM anime_staff a WHERE a.staff_id = s.mal_id) DESC,
       s.mal_id
     LIMIT ${limit}`,

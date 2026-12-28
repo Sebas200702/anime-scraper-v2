@@ -4,9 +4,13 @@
  */
 import { classify } from '../libs/news/classify.js'
 import { extractFacts } from '../libs/news/facts.js'
+import { datesWithYear } from '../libs/news/years.js'
 import type { RawFeed } from '../services/news.js'
 import type { ScrapingTask } from '../types/index.js'
 import type { NewsFeedResult } from '../types/news.js'
+
+/** Raised when more is read from the same text: stored signals take it. */
+export const READER = 5
 
 export const processNewsFeed = (
   raw: RawFeed | null,
@@ -23,11 +27,17 @@ export const processNewsFeed = (
       type: classify(entry.title),
       refs: entry.refs,
       enriched: entry.enriched,
-      facts: extractFacts({
-        title: entry.title,
-        html: entry.html,
-        publishedAt: entry.publishedAt,
-        language: raw.feed.language,
-      }),
+      facts: {
+        ...datesWithYear(
+          extractFacts({
+            title: entry.title,
+            html: entry.html,
+            publishedAt: entry.publishedAt,
+            language: raw.feed.language,
+          }),
+          entry.publishedAt
+        ),
+        reader: READER,
+      },
     })),
   }

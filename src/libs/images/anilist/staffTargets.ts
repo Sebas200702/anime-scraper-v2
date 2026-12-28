@@ -20,7 +20,8 @@ export const loadVoiceRoles = async (): Promise<VoiceRoleRow[]> => {
     has_image: boolean
   }>(sql`
     SELECT cva.character_id, ce.anilist_id, cva.staff_id, cva.language,
-           EXISTS (SELECT 1 FROM staff_media m WHERE m.staff_id = s.mal_id) AS has_image
+           EXISTS (SELECT 1 FROM staff_media m WHERE m.staff_id = s.mal_id
+             AND m.source IS DISTINCT FROM 'x') AS has_image
     FROM character_voice_actor cva
     JOIN character_external ce
       ON ce.character_id = cva.character_id AND ce.anilist_id IS NOT NULL
@@ -50,7 +51,8 @@ export const loadAnimeStaff = async (): Promise<AnimeStaffRow[]> => {
     has_image: boolean
   }>(sql`
     SELECT DISTINCT ast.anime_id, ae.anilist_id, ast.staff_id,
-           EXISTS (SELECT 1 FROM staff_media m WHERE m.staff_id = s.mal_id) AS has_image
+           EXISTS (SELECT 1 FROM staff_media m WHERE m.staff_id = s.mal_id
+             AND m.source IS DISTINCT FROM 'x') AS has_image
     FROM anime_staff ast
     JOIN anime_external_ids ae
       ON ae.anime_id = ast.anime_id AND ae.anilist_id IS NOT NULL

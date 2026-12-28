@@ -54,7 +54,8 @@ const LOAD: Record<'staff' | 'artist' | 'character', string> = {
 export const loadTargets = async (
   db: Db,
   kind: EntityKind,
-  limit?: number
+  limit?: number,
+  only?: number[]
 ): Promise<Target[]> => {
   const window = limit ? sql` LIMIT ${limit}` : sql``
   let query: string
@@ -63,7 +64,14 @@ export const loadTargets = async (
     if (!(await hasMagazines(db))) return []
     query = MAGAZINE
   } else query = LOAD[kind]
-  const { rows } = await db.execute(sql`${sql.raw(query)}${window}`)
+  // Around the query, so "shared by several rows" still sees every row.
+  const picked = only
+    ? sql`SELECT * FROM (${sql.raw(query)}) q WHERE q.id IN (${sql.join(
+        only.map((id) => sql`${id}::int`),
+        sql`, `
+      )}) ORDER BY q.id`
+    : sql.raw(query)
+  const { rows } = await db.execute(sql`${picked}${window}`)
   return (rows as Target[]).map((row) => ({
     ...row,
     id: Number(row.id),

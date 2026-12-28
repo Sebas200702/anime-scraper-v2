@@ -4,6 +4,7 @@
  */
 import type { NewsEvent, NewsFacts, NewsNovelty } from '../../types/news.js'
 import type { Claim, ClaimKind } from './claims.js'
+import { countIn, isMember } from './member.js'
 import { noveltyOf } from './novelty.js'
 import { type Labelled, refined } from './refine.js'
 import { norm } from './titles.js'
@@ -13,7 +14,8 @@ const STARTS: NewsEvent[] = ['premiere', 'delay', 'film', 'stream']
 const ANSWERS: Record<ClaimKind, NewsEvent[]> = {
   cast: ['cast'],
   staff: ['staff'],
-  studio: ['staff'],
+  // "Reveals More Staff" is no word about who animates it.
+  studio: [],
   songs: ['music'],
   streaming: ['stream'],
   dated: STARTS,
@@ -21,16 +23,6 @@ const ANSWERS: Record<ClaimKind, NewsEvent[]> = {
 }
 /** What is announced today has its first date today. */
 const FIRST: NewsEvent[] = [...STARTS, 'new-season', 'new-anime']
-
-const NUMBER = 'one two three four five six seven eight nine ten'.split(' ')
-/** "Adds 3 Cast Members". */
-const countIn = (headline: string) => {
-  const hit =
-    /\b(\d{1,2}|one|two|three|four|five|six|seven|eight|nine|ten)(?: (?:more|new|additional|main|voice|other))* (?:cast|voice|actors?|members?|seiyuu)\b/i.exec(
-      headline
-    )?.[1]
-  return hit ? Number(hit) || NUMBER.indexOf(hit.toLowerCase()) + 1 : undefined
-}
 
 export interface Story {
   headline: string
@@ -50,7 +42,18 @@ const namesOf = ({ kind, value }: Claim): string[] => {
 const isStart = ({ kind, value }: Claim) =>
   kind !== 'dated' || /^(premiere|broadcast|film|stream)\|/.test(value)
 
+/** The coming volume of a series that starts or ends belongs to its news. */
+const isBookRelease = ([news]: NewsEvent[], { kind, value }: Claim) =>
+  kind === 'dated' &&
+  ['ending', 'new-manga', 'license'].includes(news!) &&
+  /^release\|.* (volume|chapter) \d+$/.test(value)
+
 const first = (story: Story, claim: Claim): NewsNovelty => {
+  const label = wordedAs(story, claim)
+  return label === 'new' && !isMember(story.events, claim) ? 'unknown' : label
+}
+
+const wordedAs = (story: Story, claim: Claim): NewsNovelty => {
   const { headline, sentences, events, season, publishedAt } = story
   if (claim.kind === 'trailerUrl')
     return events.includes('trailer') ? 'new' : 'unknown'
@@ -60,6 +63,7 @@ const first = (story: Story, claim: Claim): NewsNovelty => {
   )
   const worded = noveltyOf(claim, season, publishedAt)
   if (worded !== 'unknown') return worded
+  if (isBookRelease(events, claim)) return 'new'
   if (isHeadline || named) return 'new'
   const kinds = claim.kind === 'dated' ? FIRST : ANSWERS[claim.kind]
   const isLead = sentences.slice(0, 2).includes(claim.from)

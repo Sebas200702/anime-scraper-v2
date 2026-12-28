@@ -83,7 +83,18 @@ describe('an unusable 200 answer is a failed query', () => {
       let calls = 0
       const store = scratch()
       const client = createSparqlClient({
-        http: async () => {
+        // The id list reads well; the facts do not.
+        http: async (_url, options) => {
+          if (!String(options?.body).includes('VALUES')) {
+            const listed = Array.from({ length: 120 }, (_, i) => ({
+              id: String(i + 1),
+            }))
+            return {
+              status: 200,
+              text: JSON.stringify(bindings(listed)),
+              headers,
+            }
+          }
           calls++
           return { status: 200, text, headers }
         },

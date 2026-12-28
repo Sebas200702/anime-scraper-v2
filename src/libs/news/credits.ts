@@ -22,6 +22,11 @@ const NOT_CREDIT =
   /^(official|source|related|read|also|via|image|synopsis|note)/i
 const STAFF =
   /^(chief |assistant )?(director|series composition|script|screenplay|character design(er)?|music|sound director|art director|original (creator|work|story)|animation( production)?|studio)$/i
+/** Jobs a list may give among its cast. */
+const JOB =
+  /(\b(artist|designer|photography|editing|editor|sound effects|supervisor|storyboards?|art setting|setting)|\b(color|prop|sub-?character|3d|cg|art|unit|chief|assistant|musical|technical|animation|sound|series|visual) (design|director|directors|directions?|key|designs?|works?))$/i
+/** A company in a list is no person. */
+const COMPANY_JOB = /\b(production|produced by|planning|distribution)$/i
 const STUDIO = /^(animation( production)?|studio)$/i
 const CAST_HEADING =
   /^((additional|new|returning|voice|main|supporting|previously announced) )*(voice )?(cast|reparto|elenco)( members)?:?$/i
@@ -66,7 +71,8 @@ export const creditsIn = (lines: string[]): Claim[] => {
     captions = 0
     if (g.role.length > MAX_PART || g.name.length > MAX_PART) continue
     if (STUDIO.test(g.role)) found.push(listed('studio', g.name, intro))
-    else if (STAFF.test(g.role))
+    else if (COMPANY_JOB.test(g.role)) continue
+    else if (STAFF.test(g.role) || (isCast && JOB.test(g.role)))
       found.push(listed('staff', `${g.role}: ${g.name}`, intro))
     else if (isCast) found.push(listed('cast', `${g.role}: ${g.name}`, intro))
   }
