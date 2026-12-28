@@ -108,14 +108,133 @@ describe('TaskDispatcher: a proxy answering 407', () => {
     })
   })
 
-  test('gives up after a few proxies', async () => {
+  test('gives up after a few proxies without failing the task', async () => {
     const urls = [1, 2, 3, 4, 5, 6].map((n) => `http://p:${n}`)
     const { dispatcher } = setup(urls)
 
-    const { summary, used } = await drain(dispatcher, onlyB)
+    const { summary, used, errors } = await drain(dispatcher, onlyB)
 
     expect(used).toEqual(urls.slice(0, 4))
-    expect(summary.byKind).toEqual({ proxy_auth: 1 })
+    expect(errors).toHaveLength(0)
+    expect(summary).toMatchObject({ failed: 0, unprocessedIds: [1] })
+    expect(summary.aborted).toBe(false)
+  })
+
+  test('a task out of swaps twice in one run stops the source', async () => {
+    const urls = Array.from({ length: 50 }, (_, n) => `http://p:${n}`)
+    const { dispatcher } = setup(urls)
+
+    const first = await drain(dispatcher, onlyB)
+    const second = await drain(dispatcher, onlyB)
+
+    expect(first.summary.aborted).toBe(false)
+    expect(second.summary).toMatchObject({
+      failed: 0,
+      unprocessedIds: [1],
+      aborted: true,
+      noProxy: true,
+    })
+  })
+
+  test('the same proxy handed out again is no failure of the task', async () => {
+    const { dispatcher } = setup(['http://a:1'])
+
+    const { summary, used, errors } = await drain(dispatcher, onlyB)
+
+    expect(used).toEqual(['http://a:1'])
+    expect(errors).toHaveLength(0)
+    expect(summary.unprocessedIds).toEqual([1])
+  })
+})
+
+/** 50 proxies y 20 tareas contra el pool real; `answer` decide cada request. */
+const drainPool = async (
+  answer: (request: number) => void,
+  { batch = false, maxInFlight = 1 } = {}
+) => {
+  proxyManager.proxies = Array.from({ length: 50 }, (_, n) =>
+    state(`http://p:${n}`)
+  )
+  const failed: number[] = []
+  let requests = 0
+  const dispatcher = new TaskDispatcher({
+    maxInFlight,
+    maxConsecutiveFailures: 10,
+    fetchBatchSize: batch ? 2 : undefined,
+    gate: new RateGate({ now: () => 0, sleep: async () => {} }),
+    acquireProxy: () => proxyManager.acquireFor(),
+    limitsFor: () => ({
+      host: 'kitsu.io',
+      limits: { perSecond: 0, perMinute: 1e9 },
+    }),
+    reportProxy: (url, error) => {
+      if (url && error) proxyManager.reportFailure(url, error.status)
+    },
+  })
+  const tasks = Array.from({ length: 20 }, (_, id) => ({ id, taskType: 't' }))
+  const summary = await dispatcher.drain(tasks, {
+    run: async () => answer(requests++),
+    runBatch: batch
+      ? async (group) => {
+          answer(requests++)
+          return new Map(group.map((task) => [task.id, undefined]))
+        }
+      : undefined,
+    onDone: () => {},
+    onError: (task) => {
+      failed.push(task.id)
+    },
+  })
+  return { summary, failed, requests }
+}
+
+describe('a pool of 50 proxies', () => {
+  for (const batch of [false, true]) {
+    for (const maxInFlight of [1, 10]) {
+      const name = `${batch ? 'batched' : 'single'}, ${maxInFlight} in flight`
+
+      test(`all refusing stops early and fails no task (${name})`, async () => {
+        const { summary, failed, requests } = await drainPool(
+          () => {
+            throw refused()
+          },
+          { batch, maxInFlight }
+        )
+
+        expect(failed).toEqual([])
+        expect(summary).toMatchObject({
+          processed: 0,
+          failed: 0,
+          byKind: {},
+          aborted: true,
+          noProxy: true,
+        })
+        expect(summary.unprocessedIds.toSorted((a, b) => a - b)).toEqual(
+          Array.from({ length: 20 }, (_, id) => id)
+        )
+        expect(requests).toBeLessThan(50)
+      })
+    }
+  }
+
+  test('one unlucky task does not stop the others', async () => {
+    const { summary, failed } = await drainPool((request) => {
+      if (request < 4) throw refused()
+    })
+
+    expect(failed).toEqual([])
+    expect(summary).toMatchObject({ processed: 19, unprocessedIds: [0] })
+    expect(summary.aborted).toBe(false)
+  })
+
+  test('a 403 of the source still counts for the task', async () => {
+    const { summary, failed } = await drainPool(() => {
+      throw new FetchError({ kind: 'blocked', url: 'https://x/1', status: 403 })
+    })
+
+    expect(failed).toHaveLength(10)
+    expect(summary).toMatchObject({ failed: 10, byKind: { blocked: 10 } })
+    expect(summary.noProxy).toBeUndefined()
   })
 })
 

@@ -447,7 +447,7 @@ export class GenericManager {
         // corrida. Lo pendiente lo toma el próximo tick o la recuperación.
         if (summary.noProxy) {
           console.error(
-            `🛑 ${source}: ningún proxy del pool está disponible; no se sale directo y se corta la fuente`
+            `🛑 ${source}: el pool no tiene proxies usables o no dejan de rechazar (407); no se sale directo y se corta la fuente`
           )
           break
         }
