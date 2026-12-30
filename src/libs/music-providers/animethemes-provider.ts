@@ -52,7 +52,9 @@ const parseThemes = (rawThemes: unknown[]): Theme[] =>
       typeof song.title === 'string'
         ? song.title
         : String(songTitle.romaji ?? songTitle.native ?? '')
-    const entries = arr(theme.animethemeentries).flatMap((rawEntry) => {
+    // REST: `animethemeentries`; GraphQL: `entries`.
+    const rawEntries = theme.animethemeentries ?? theme.entries
+    const entries = arr(rawEntries).flatMap((rawEntry) => {
       const entry = obj(rawEntry)
       const id = int(entry.id)
       if (id === undefined) return []
@@ -133,9 +135,9 @@ export class AnimeThemesMusicProvider implements MusicSourceProvider {
   }
 
   private async fetchGraphql(malId: number): Promise<unknown[]> {
-    const query = `{ findAnimeByExternalSite(site: MAL, id: [${malId}]) {
-      animethemes { id type sequence song { title { romaji native } }
-        animethemeentries { id version
+    const query = `{ filterAnimeByExternalSite(site: MAL, id: [${malId}]) {
+      themes { id type sequence song { title { romaji native } }
+        entries { id version
           videos { edges { node { id basename resolution audio { basename } } } } } }
     } }`
     const res = await this.fetchFn(GRAPHQL_URL, {
@@ -151,7 +153,7 @@ export class AnimeThemesMusicProvider implements MusicSourceProvider {
     if (res.status !== 200) throw new Error(`GraphQL HTTP ${res.status}`)
     const body = obj(await res.json())
     if (arr(body.errors).length > 0) throw new Error('GraphQL returned errors')
-    return arr(obj(body.data).findAnimeByExternalSite)
+    return arr(obj(body.data).filterAnimeByExternalSite)
   }
 
   /** REST first; any REST failure falls back to GraphQL. */
@@ -165,8 +167,9 @@ export class AnimeThemesMusicProvider implements MusicSourceProvider {
 
   async resolveMusic(lookup: MusicLookup): Promise<NormalizedMusicSource[]> {
     const animeList = await this.fetchAnime(lookup.animeMalId)
+    // REST: `animethemes`; GraphQL: `themes`.
     const themes = animeList.flatMap((anime) =>
-      parseThemes(arr(obj(anime).animethemes))
+      parseThemes(arr(obj(anime).animethemes ?? obj(anime).themes))
     )
     const theme = matchTheme(lookup, themes)
     if (theme === undefined) return []

@@ -57,7 +57,7 @@ export const restAnime = (
   ],
 })
 
-/** `graphql.animethemes.moe` `findAnimeByExternalSite` shape. */
+/** `graphql.animethemes.moe` `filterAnimeByExternalSite` shape. */
 export const graphqlAnime = (
   themes: Array<{
     id: number
@@ -69,7 +69,7 @@ export const graphqlAnime = (
   }>
 ) => ({
   data: {
-    findAnimeByExternalSite: [
+    filterAnimeByExternalSite: [
       {
         slug: 'cowboy_bebop',
         resources: {
@@ -83,12 +83,12 @@ export const graphqlAnime = (
             },
           ],
         },
-        animethemes: themes.map((t) => ({
+        themes: themes.map((t) => ({
           id: t.id,
           type: t.type,
           sequence: t.sequence,
           song: { title: { romaji: t.title, native: null } },
-          animethemeentries: [
+          entries: [
             {
               id: t.entryId,
               version: 1,
