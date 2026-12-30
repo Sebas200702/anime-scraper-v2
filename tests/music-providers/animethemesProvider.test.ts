@@ -3,13 +3,17 @@ import { AnimeThemesMusicProvider } from '../../src/libs/music-providers/animeth
 import { graphqlAnime, json, lookup, restAnime } from './fixtures.js'
 
 const makeFetch = (handler: (url: string, init?: RequestInit) => Response) => {
-  const calls: Array<{ url: string; method: string }> = []
+  const calls: Array<{ url: string; method: string; body: string }> = []
   const fetchFn = (async (
     input: string | URL | Request,
     init?: RequestInit
   ) => {
     const url = String(input)
-    calls.push({ url, method: init?.method ?? 'GET' })
+    calls.push({
+      url,
+      method: init?.method ?? 'GET',
+      body: String(init?.body ?? ''),
+    })
     return handler(url, init)
   }) as typeof fetch
   return { fetchFn, calls }
@@ -129,6 +133,9 @@ describe('AnimeThemesMusicProvider', () => {
 
     expect(calls.map((c) => c.method)).toEqual(['GET', 'POST'])
     expect(calls[1]?.url).toContain('graphql.animethemes.moe')
+    expect(calls[1]?.body).toContain('filterAnimeByExternalSite')
+    expect(calls[1]?.body).toContain('themes {')
+    expect(calls[1]?.body).not.toContain('animethemes')
     expect(sources).toEqual([
       {
         provider: 'animethemes',
