@@ -168,3 +168,26 @@ describe('parseMiruroLiteral (modo estricto, contrato vigente)', () => {
     expect(value).toEqual({ a: 1, b: 'x', c: [true, null] })
   })
 })
+
+describe('clave __proto__ en datos de terceros', () => {
+  test.each([
+    '{__proto__:{polluted:1}}',
+    '{"__proto__":{polluted:1}}',
+    String.raw`{"\x5f_proto__":1}`,
+    '[{a:{__proto__:null}}]',
+  ])('literal %s falla en voz alta', (payload) => {
+    expect(() => parseMiruroLiteral(payload)).toThrow(MiruroParseError)
+    expect(() => parseMiruroHydration(payload)).toThrow(MiruroParseError)
+  })
+
+  test('asignación uneval a.__proto__=… falla en voz alta', () => {
+    const payload =
+      '(function(a,b){a.__proto__=b;return a}({},{polluted:1}))'
+    expect(() => parseMiruroHydration(payload)).toThrow(MiruroParseError)
+  })
+
+  test('constructor y prototype siguen siendo datos normales', () => {
+    const value = parseMiruroLiteral('{constructor:"a",prototype:"b"}')
+    expect(value).toEqual({ constructor: 'a', prototype: 'b' })
+  })
+})
