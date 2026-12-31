@@ -65,6 +65,12 @@ export const parseMiruroLiteral = (
     )
   }
 
+  // Datos de terceros: asignar `__proto__` cambiaría el prototipo del objeto
+  // en vez de crear una clave, así que se rechaza.
+  const assertSafeKey = (key: string): void => {
+    if (key === '__proto__') fail('clave __proto__ no permitida')
+  }
+
   const requireChar = (): string => {
     const c = payload.charAt(i)
     if (c === '') fail('fin inesperado del payload')
@@ -156,6 +162,7 @@ export const parseMiruroLiteral = (
         key = bare[0] as string
         i += key.length
       }
+      assertSafeKey(key)
       skipWhitespace()
       if (requireChar() !== ':') fail("':' esperado tras la clave")
       i += 1
@@ -430,6 +437,7 @@ export const parseMiruroLiteral = (
         fail(`sentencia uneval inválida ${payload.slice(i, i + 24)}`)
       }
       const name = stmt[1] as string
+      if (stmt[2] !== undefined) assertSafeKey(stmt[2])
       const target: UnevalTarget =
         stmt[2] !== undefined
           ? { kind: 'prop', key: stmt[2] }
