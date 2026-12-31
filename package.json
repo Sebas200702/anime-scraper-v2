@@ -3,7 +3,11 @@
   "module": "index.ts",
   "type": "module",
   "private": true,
-  "keywords": ["anime", "scraper", "jikan"],
+  "keywords": [
+    "anime",
+    "scraper",
+    "jikan"
+  ],
   "scripts": {
     "build": "tsc --project tsconfig.json && tsc-alias --project tsconfig.json ",
     "start": "bun dist/src/index.js",
@@ -114,5 +118,10 @@
   },
   "peerDependencies": {
     "typescript": "^5"
+  },
+  "overrides": {
+    "css-what": "^8.1.0",
+    "parse5": "^8.1.1",
+    "esbuild": "^0.28.2"
   }
 }
