@@ -683,6 +683,9 @@ bun dist/src/scripts/enrichRefresh.js --allow-remote         # schedule de Dokpl
   segundo. Un 429 se espera lo que diga `Retry-After` (mínimo 10 minutos) y
   sigue a la mitad de velocidad; un 403, o un segundo rechazo, detiene el paso.
   Cada rechazo queda en el log con su estado.
+- `manga:volumes`: tomo de cada capítulo según las listas de Wikipedia, cada 30
+  días por obra. Usa `proxies.json` si existe; con una sola IP Wikipedia
+  responde 429. Ver `docs/MANGA-CHAPTER-METADATA.md`.
 - `images:authors:check`: retira o reemplaza una foto solo si su URL da 404/410
   en dos días distintos (al menos 20 horas), y para retirar además el perfil debe responder sin
   foto, o no existir en dos días distintos. El valor anterior queda en

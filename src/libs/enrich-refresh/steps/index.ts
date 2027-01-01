@@ -12,6 +12,7 @@ import { artistImagesStep } from './artists.js'
 import { type AuthorOptions, authorSteps } from './authors.js'
 import { entityStep } from './entity.js'
 import { magazineLogosStep, studioLogosStep } from './logos.js'
+import { mangaVolumesStep } from './mangaVolumes.js'
 import { musicStep } from './music.js'
 import { wikidataStep } from './wikidata.js'
 
@@ -48,6 +49,7 @@ export const refreshSteps = (
       themes.pages,
       photoDeps(db, client, () => until)
     ),
+    mangaVolumesStep(db, client, () => until),
     studioLogosStep(),
     magazineLogosStep(),
     ...authorSteps(db, createProfiles({ rate }), {

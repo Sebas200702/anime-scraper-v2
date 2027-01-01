@@ -1,4 +1,6 @@
 export { type MangaMetadataContext, gatherMangaMetadata } from './gather.js'
 export { mergeChapterFacts, mergePublication } from './merge.js'
 export { createGetJson, useMetadataProxyPool } from './transport.js'
+export * from './corrections/index.js'
+export * from './volumes/index.js'
 export type * from './types.js'

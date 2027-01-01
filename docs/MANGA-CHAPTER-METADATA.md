@@ -21,8 +21,18 @@ Ids already stored in `manga_external_ids` skip the lookups.
 
 - One `manga_chapter_info` row per `(manga_id, number)`.
 - Title / native title / volume / page count: official MangaDex release, then
-  any MangaDex row, then MangaUpdates. A volume lower than one already seen on
-  an earlier chapter is a mislabel and is dropped.
+  any MangaDex row, then MangaUpdates. Volumes never go down as chapters go up:
+  the sequence with the most volumes is kept and a volume that breaks it is a
+  mislabel and is dropped.
+- Chapters no source places (`libs/manga-metadata/volumes`) take a volume only
+  on evidence: a special (`53.6`) goes with its whole chapter, a gap between
+  two chapters of one volume is that volume, and a gap between two volumes is
+  filled when the sizes of the work's complete volumes leave one possible
+  split. Those rows carry `volume-inferred` in `sources`: they are worked out
+  again on every save, never count as evidence, and a reported volume replaces
+  them. MyAnimeList totals of finished works close the end: everything in a
+  work of one volume, and what follows the last known chapter when that is
+  already in the last volume. The uncollected tail stays without a volume.
 - Date: earliest **official** release (MANGA Plus, Viz, English publishers of
   the series), then the first MangaUpdates release, then the MangaDex upload
   date. `published_official` / `published_by` say which.
@@ -48,6 +58,33 @@ Ids already stored in `manga_external_ids` skip the lookups.
 
 MangaDex `includeExternalUrl=1` returns external chapters **only**; leave it
 out to get all of them.
+
+## Volumes from Wikipedia (`libs/manga-wiki-volumes`)
+
+`enrich:refresh` step `manga:volumes` (every 30 days per work, English
+Wikipedia) reads the `Graphic novel list` templates of the works that lack
+volumes or chapters. The article comes from Wikidata (P4087, the MyAnimeList
+manga id), its own or the one of its franchise or original, never from a
+search by name; its `List of ... chapters` pages are followed.
+
+- A list must run from each volume into the next, and agree with the volumes
+  other sources report (75% equal, 90% within one volume). Otherwise the
+  article must be about this work only and match the MyAnimeList totals: both,
+  or one when there is nothing to compare. The list of a running work
+  must end near its newest chapter. An article of several works needs
+  three volumes in agreement, and a list longer than the finished work is
+  refused. Berserk, whose first volumes are
+  numbered apart, is refused.
+- Accepted chapters carry `wikipedia` in `sources`. Their volume beats the
+  label of a release, and chapters no other source has are added without a
+  date. Only numbers are stored, no text.
+
+Wikipedia answers `429` to one address after a few pages. With a
+`proxies.json` the step reads through the pool (20 calls at once, 10 a minute
+per address); without one it goes direct, slows down and waits `Retry-After`.
+
+Run it alone with `bun run enrich:refresh --only manga:volumes` (`--dry`
+counts the works due).
 
 Known coverage limit: licensed series have few English titles on MangaDex
 (their chapters were removed there). Dates and volumes stay complete through
@@ -159,6 +196,36 @@ Use the proxy pool with `MANGA_METADATA_MAX_WORKERS=30` and
 flight made MangaUpdates answer `503 The server is overloaded` and the drain
 stop. Run the drain directly: `manga-metadata-backfill.sh` retries failed
 rounds at once, which keeps the load on.
+
+## False dates and titles
+
+After every save `repositories/mangaCorrections.ts` takes out what cannot be
+true (`libs/manga-metadata/corrections`). An empty value is better than a false
+one:
+
+- **Dates.** A date later than that of three later chapters (by more than 45
+  days) is of a new upload, not of the release. So is a lone one out of order,
+  or one before the work started. An official date counts only when it is at
+  most 90 days after the first release: MANGA Plus republishes old chapters.
+- **Titles.** `Chapter 53`, `[END]`, `v2 :`, scan credits and bare numbers are
+  uploader notes. The note goes, the title stays.
+- **Chapters of another work** (`repositories/mangaForeignChapters.ts`).
+  MangaUpdates has one entry for a series and its pilot or sequel: of the works
+  that share it, the one MangaDex confirms keeps the chapters. A finished
+  one-shot never holds a series.
+
+## Volume backfill
+
+`bun run mangaMetadata:backfill-volumes` counts what would change in the stored
+volumes; `--apply` writes it (no requests, about 10 s, safe to repeat). Add
+`--requeue` once to read again the works that may have lost volumes to one
+wrong label (`v70` on chapter 1 dropped volumes 1 to 69), then drain as in
+step 5.
+
+Dry run on 2027-01-01 (production dump of 2026-12-28): 30,115 works with
+volumes, 9,350 chapters filled, 58 wrong labels corrected or removed, 574 works
+to read again. Hiding known volumes, specials came back right in 98% of the
+cases and chapters in gaps in 98% to 99%.
 
 ## Full backfill result (2026-12-15, local DB from the production dump)
 

@@ -4,6 +4,7 @@ import type {
   GatheredMetadata,
   PublicationRow,
 } from './types.js'
+import { keepVolumeOrder } from './volumes/index.js'
 import { isYearLabel } from './year-label.js'
 
 const earliest = (facts: readonly ChapterFact[]): ChapterFact | undefined =>
@@ -11,11 +12,24 @@ const earliest = (facts: readonly ChapterFact[]): ChapterFact | undefined =>
     .filter((fact) => fact.publishedAt !== undefined)
     .sort((a, b) => (a.publishedAt! < b.publishedAt! ? -1 : 1))[0]
 
-/** Official releases first, then MangaUpdates (release dates), then MangaDex. */
-const pickDate = (facts: readonly ChapterFact[]) =>
-  earliest(facts.filter((fact) => fact.official)) ??
-  earliest(facts.filter((fact) => fact.source === 'mangaupdates')) ??
-  earliest(facts)
+/** Later than this, the official release is a new edition of an old chapter. */
+const MAX_OFFICIAL_DELAY_MS = 90 * 86_400_000
+
+/**
+ * MangaUpdates (release dates) before MangaDex (upload dates), and the official
+ * release before both unless it came out long after the chapter did.
+ */
+const pickDate = (facts: readonly ChapterFact[]) => {
+  const official = earliest(facts.filter((fact) => fact.official))
+  const release =
+    earliest(facts.filter((fact) => fact.source === 'mangaupdates')) ??
+    earliest(facts)
+  if (!official?.publishedAt || !release?.publishedAt)
+    return official ?? release
+  const delay =
+    Date.parse(official.publishedAt) - Date.parse(release.publishedAt)
+  return delay > MAX_OFFICIAL_DELAY_MS ? release : official
+}
 
 const first = <K extends 'title' | 'titleNative' | 'volume' | 'pageCount'>(
   facts: readonly ChapterFact[],
@@ -35,8 +49,9 @@ const first = <K extends 'title' | 'titleNative' | 'volume' | 'pageCount'>(
  *
  * @remarks
  * Titles, volume and page count prefer an official MangaDex release, then any
- * MangaDex row, then MangaUpdates. The date prefers an official release, then
- * MangaUpdates (first release date), then the MangaDex upload date.
+ * MangaDex row, then MangaUpdates. The date prefers an official release made
+ * close to the first one, then MangaUpdates (first release date), then the
+ * MangaDex upload date.
  */
 export const mergeChapterFacts = (
   facts: readonly ChapterFact[]
@@ -67,19 +82,20 @@ export const mergeChapterFacts = (
 }
 
 /**
- * Volumes never go down as chapters go up: a volume below one already seen
- * on an earlier chapter is a mislabel (MangaPlus tags new chapters `1`) and
- * is dropped instead of stored.
+ * Volumes never go down as chapters go up: a volume that breaks the order of
+ * the rest is a mislabel (MangaPlus tags new chapters `1`) and is dropped
+ * instead of stored.
  */
 const dropRegressingVolumes = (rows: ChapterInfoRow[]): ChapterInfoRow[] => {
-  let highest = 0
-  return rows.map((row) => {
-    if (row.volume === null) return row
-    const volume = Number(row.volume)
-    if (volume < highest) return { ...row, volume: null }
-    highest = volume
-    return row
-  })
+  const placed = rows.flatMap(({ number, volume }) =>
+    volume === null ? [] : [{ number: Number(number), volume: Number(volume) }]
+  )
+  const kept = new Set(keepVolumeOrder(placed).map(({ number }) => number))
+  return rows.map((row) =>
+    row.volume === null || kept.has(Number(row.number))
+      ? row
+      : { ...row, volume: null }
+  )
 }
 
 /** Latest released chapter (highest number with a date) from the merged rows. */
