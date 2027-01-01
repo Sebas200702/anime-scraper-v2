@@ -40,7 +40,15 @@ const stored = async () => {
   ])
 }
 
-const cleanup = () => db.execute(sql`DELETE FROM manga WHERE mal_id = ${MANGA}`)
+const SERIES = MANGA + 1
+
+const cleanup = async () => {
+  // Not every schema deletes the external ids with the work.
+  await db.execute(
+    sql`DELETE FROM manga_external_ids WHERE manga_id IN (${MANGA}, ${SERIES})`
+  )
+  await db.execute(sql`DELETE FROM manga WHERE mal_id IN (${MANGA}, ${SERIES})`)
+}
 
 describe.skipIf(!RUN)('stored chapter volumes (Postgres)', () => {
   beforeAll(async () => {
@@ -99,10 +107,7 @@ describe.skipIf(!RUN)('stored chapter volumes (Postgres)', () => {
   })
 
   test('a pilot does not keep the chapters of the series it shares an id with', async () => {
-    const SERIES = MANGA + 1
-    const OTHERS = sql`DELETE FROM manga WHERE mal_id = ${SERIES}`
     await cleanup()
-    await db.execute(OTHERS)
     await db.execute(
       sql`INSERT INTO manga (mal_id, title) VALUES (${MANGA}, 'P'), (${SERIES}, 'S')`
     )
@@ -130,6 +135,5 @@ describe.skipIf(!RUN)('stored chapter volumes (Postgres)', () => {
       sql`SELECT title FROM manga_chapter_info WHERE manga_id = ${SERIES}`
     )
     expect(rows).toEqual([{ title: null }])
-    await db.execute(OTHERS)
   })
 })
