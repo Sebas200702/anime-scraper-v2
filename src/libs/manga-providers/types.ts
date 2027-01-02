@@ -26,6 +26,7 @@ export interface MangaLookup {
 export interface MangaSeriesRef {
   readonly ref: string
   readonly title: string
+  readonly year?: number | null
   /** Canonical languages the source lists for the series (optional hint). */
   readonly availableLanguages?: readonly string[]
 }
