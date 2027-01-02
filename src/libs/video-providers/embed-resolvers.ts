@@ -23,6 +23,7 @@ type EmbedHost =
   | 'sibnet'
   | 'kwik'
   | 'uqload'
+  | 'vidmoly'
   | 'voe'
   | 'dood'
 
@@ -35,6 +36,7 @@ const HOST_RELIABILITY: readonly EmbedHost[] = [
   'sibnet',
   'kwik',
   'uqload',
+  'vidmoly',
   'voe',
   'dood',
 ]
@@ -78,10 +80,11 @@ const detectHost = (url: URL): EmbedHost | null => {
   }
   if (/(^|\.)kwik\.(si|cx|link)$/.test(hostname)) return 'kwik'
   if (/(^|\.)uqload\d*\.[a-z]{2,}$/.test(hostname)) return 'uqload'
+  if (/(^|\.)vidmoly\.(?:to|net|me|biz)$/.test(hostname)) return 'vidmoly'
   if (
     /(^|\.)voe\.sx$/.test(hostname) ||
     /(^|\.)voe-unblock\.[a-z]{2,}$/.test(hostname) ||
-    /(^|\.)(reputationsheriffkennethsand|markstyleall|mikaylaarealike|jilliandescribecompany)\.com$/.test(
+    /(^|\.)(reputationsheriffkennethsand|markstyleall|mikaylaarealike|jilliandescribecompany|derricknationtop)\.com$/.test(
       hostname
     )
   ) {
@@ -290,6 +293,49 @@ const VOE_SOURCE_PATTERNS = [
   /"mp4"\s*:\s*"([^"]+)"/i,
 ]
 
+const VOE_JUNK_PATTERNS = ['@$', '^^', '~@', '%?', '*~', '!!', '#&']
+
+const rot13 = (input: string): string =>
+  input.replace(/[a-zA-Z]/g, (ch) => {
+    const base = ch <= 'Z' ? 65 : 97
+    return String.fromCharCode(((ch.charCodeAt(0) - base + 13) % 26) + base)
+  })
+
+/** Decodes VOE's obfuscated `<script type="application/json">` payload (no eval). */
+const decodeVoePayload = (encoded: string): string | null => {
+  try {
+    let step = rot13(encoded)
+    for (const token of VOE_JUNK_PATTERNS) {
+      step = step.split(token).join('')
+    }
+    step = step.replace(/_/g, '')
+    const shifted = atob(step)
+      .split('')
+      .map((ch) => String.fromCharCode(ch.charCodeAt(0) - 3))
+      .reverse()
+      .join('')
+    const parsed = JSON.parse(atob(shifted)) as {
+      readonly source?: unknown
+      readonly direct_access_url?: unknown
+    }
+    if (
+      typeof parsed.source === 'string' &&
+      /^https?:\/\//i.test(parsed.source)
+    ) {
+      return parsed.source
+    }
+    if (
+      typeof parsed.direct_access_url === 'string' &&
+      /^https?:\/\//i.test(parsed.direct_access_url)
+    ) {
+      return parsed.direct_access_url
+    }
+    return null
+  } catch {
+    return null
+  }
+}
+
 const extractVoe = async (
   html: string,
   ctx: ExtractorContext
@@ -304,6 +350,20 @@ const extractVoe = async (
     })
     if (!response.ok) return null
     body = await response.text()
+  }
+
+  for (const script of body.matchAll(
+    /<script[^>]*type=["']application\/json["'][^>]*>([\s\S]*?)<\/script>/gi
+  )) {
+    try {
+      const arr = JSON.parse((script[1] ?? '').trim()) as unknown
+      if (Array.isArray(arr) && typeof arr[0] === 'string') {
+        const decoded = decodeVoePayload(arr[0])
+        if (decoded) return decoded
+      }
+    } catch {
+      // Try next script block.
+    }
   }
 
   const direct = firstMatch(body, VOE_SOURCE_PATTERNS)
@@ -356,6 +416,13 @@ const extractDood = async (
   return `${prefix}${randomAlphaNum(10)}?token=${token}&expiry=${Date.now()}`
 }
 
+const extractVidmoly: EmbedExtractor = (html) => {
+  const unescaped = html.replace(/\\\//g, '/')
+  return (
+    /(https?:\/\/[^"'\s<>]+\.m3u8[^"'\s<>]*)/i.exec(unescaped)?.[1] ?? null
+  )
+}
+
 const extractors: Readonly<Record<EmbedHost, EmbedExtractor>> = {
   yourupload: extractYourUpload,
   mp4upload: extractMp4Upload,
@@ -364,6 +431,7 @@ const extractors: Readonly<Record<EmbedHost, EmbedExtractor>> = {
   sibnet: extractSibnet,
   kwik: extractKwik,
   uqload: extractUqload,
+  vidmoly: extractVidmoly,
   voe: extractVoe,
   dood: extractDood,
 }

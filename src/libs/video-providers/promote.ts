@@ -16,6 +16,8 @@ export interface PreResolveContext {
   readonly anilistId: number | undefined
   readonly title: string | undefined
   readonly synonyms: readonly string[]
+  readonly year: number | undefined
+  readonly isAdult: boolean
   readonly episodeId: number | undefined
   readonly episodeNeedsMetadata: boolean
 }
@@ -79,23 +81,47 @@ export const loadPreResolveContext = async (
   const findTitles = async (): Promise<{
     title: string | undefined
     english: string | undefined
+    year: number | undefined
+    isAdult: boolean
   }> => {
-    if (request.title !== undefined) {
-      return { title: request.title, english: undefined }
-    }
     const rows = await db
-      .select({ title: anime.title, titleEnglish: anime.titleEnglish })
+      .select({
+        title: anime.title,
+        titleEnglish: anime.titleEnglish,
+        year: anime.year,
+        isAdult: anime.isAdult,
+      })
       .from(anime)
       .where(eq(anime.malId, malId))
       .limit(1)
     const row = rows[0]
-    if (row === undefined) return { title: undefined, english: undefined }
+    if (row === undefined) {
+      return {
+        title: request.title,
+        english: undefined,
+        year: undefined,
+        isAdult: false,
+      }
+    }
+    if (request.title !== undefined) {
+      return {
+        title: request.title,
+        english: undefined,
+        year: row.year ?? undefined,
+        isAdult: row.isAdult ?? false,
+      }
+    }
     const title = row.title || row.titleEnglish || undefined
     const english =
       row.titleEnglish && row.titleEnglish !== title
         ? row.titleEnglish
         : undefined
-    return { title, english }
+    return {
+      title,
+      english,
+      year: row.year ?? undefined,
+      isAdult: row.isAdult ?? false,
+    }
   }
 
   const findSynonyms = async (): Promise<string[]> => {
@@ -168,6 +194,8 @@ export const loadPreResolveContext = async (
     anilistId,
     title: titles.title,
     synonyms,
+    year: titles.year,
+    isAdult: titles.isAdult,
     episodeId: episodeInfo.id,
     episodeNeedsMetadata: episodeInfo.needsMetadata,
   }

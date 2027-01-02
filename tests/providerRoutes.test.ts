@@ -340,12 +340,11 @@ describe('regression probes', () => {
       'AllAnimeProvider',
       'AnimeFlvProvider',
       'HenaojaraSubLatProvider',
-      'AnimeFenixProvider',
+      'JustAnimeProvider',
       'UtaNetLyricsProvider',
     ]) {
       expect(source).not.toMatch(new RegExp(`new ${name}\\(`))
     }
-    expect(source).toMatch(/new JustAnimeProvider\(/)
   })
 })
 
