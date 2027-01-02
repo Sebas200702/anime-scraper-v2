@@ -68,7 +68,7 @@ describe('createMangaDbStore.loadContext', () => {
     })
   })
 
-  test('collects titles and synonyms, skipping empty ones', async () => {
+  test('collects titles, metadata, external ids and expectedChapters', async () => {
     const { db } = fakeDb(
       [
         [
@@ -76,24 +76,59 @@ describe('createMangaDbStore.loadContext', () => {
             title: 'Chainsaw Man',
             titleEnglish: null,
             titleJapanese: 'CSM-JA',
+            year: 2018,
+            type: 'manga',
+            status: 'finished',
+            chapters: 97,
+            isAdult: false,
           },
         ],
         [{ title: 'Chensô Man' }],
+        [
+          {
+            anilistId: 105778,
+            mangadexId: 'a77742b1-befd-49a4-bff5-1ad4e6b0ef7b',
+            mangaupdatesId: 151847,
+            mangabakaId: 42,
+          },
+        ],
+        [{ latestChapter: '102.00', totalChapters: 100 }],
       ],
       {}
     )
     expect(await createMangaDbStore(db).loadContext(1)).toEqual({
       status: 'found',
+      anilistId: 105778,
+      mangadexId: 'a77742b1-befd-49a4-bff5-1ad4e6b0ef7b',
+      mangaupdatesId: 151847,
+      mangabakaId: 42,
+      year: 2018,
+      type: 'manga',
+      publicationStatus: 'finished',
+      expectedChapters: 102,
+      isAdult: false,
       titles: ['Chainsaw Man', 'CSM-JA', 'Chensô Man'],
     })
   })
 
-  test('tolerates a missing synonyms table (42P01) but not other errors', async () => {
-    const row = { title: 'A', titleEnglish: null, titleJapanese: null }
+  test('tolerates missing optional tables (42P01) but not other errors', async () => {
+    const row = {
+      title: 'A',
+      titleEnglish: null,
+      titleJapanese: null,
+      year: null,
+      type: null,
+      status: null,
+      chapters: null,
+      isAdult: null,
+    }
     const missing = Object.assign(new Error('x'), { code: '42P01' })
     expect(
       await createMangaDbStore(
-        fakeDb([[row], missing as never], {}).db
+        fakeDb(
+          [[row], missing as never, missing as never, missing as never],
+          {}
+        ).db
       ).loadContext(1)
     ).toEqual({ status: 'found', titles: ['A'] })
 

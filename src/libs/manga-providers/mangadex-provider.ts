@@ -9,7 +9,7 @@ import { MangaDexGuard, isMangaDexEnabled } from './mangadex-guard.js'
 import { TO_MANGADEX } from './mangadex-languages.js'
 import { allTitles, availableLanguages, pickTitle } from './mangadex-parsers.js'
 import { guardProvider } from './run-provider.js'
-import { pickMangaMatch } from './title-match.js'
+import { pickMangaMatch, selectSearchTitles } from './title-match.js'
 import type {
   MangaLookup,
   MangaPages,
@@ -61,8 +61,45 @@ export class MangaDexProvider implements MangaSourceProvider {
   search(lookup: MangaLookup): Promise<MangaSeriesRef | undefined> {
     return guardProvider(this.id, 'search', undefined, async () => {
       if (!this.enabled) return undefined
-      for (const title of lookup.titles.slice(0, MAX_SEARCH_TITLES)) {
-        const query = new URLSearchParams({ title, limit: '10' })
+      // Direct crosswalk fast-path: skips title search completely.
+      if (lookup.mangadexId !== undefined && UUID.test(lookup.mangadexId)) {
+        try {
+          const body = asRecord(
+            await this.client.get(`/manga/${lookup.mangadexId}`)
+          )
+          const attributes = asRecord(asRecord(body?.data)?.attributes)
+          if (attributes !== null) {
+            return {
+              ref: lookup.mangadexId,
+              title: pickTitle(attributes) || (lookup.titles[0] ?? ''),
+              availableLanguages: availableLanguages(attributes),
+            }
+          }
+        } catch {
+          // Fall back to the known UUID even if metadata fetch fails transiently.
+        }
+        return {
+          ref: lookup.mangadexId,
+          title: lookup.titles[0] ?? '',
+        }
+      }
+
+      const contentRatings =
+        lookup.isAdult === true
+          ? ['safe', 'suggestive', 'erotica', 'pornographic']
+          : ['safe', 'suggestive', 'erotica']
+
+      for (const title of selectSearchTitles(lookup.titles, {
+        max: MAX_SEARCH_TITLES,
+      })) {
+        const query = new URLSearchParams({
+          title,
+          limit: '10',
+          'order[relevance]': 'desc',
+        })
+        for (const rating of contentRatings) {
+          query.append('contentRating[]', rating)
+        }
         const body = asRecord(await this.client.get(`/manga?${query}`))
         const entries = Array.isArray(body?.data) ? body.data : []
         const candidates = entries.flatMap((entry) => {
@@ -72,15 +109,36 @@ export class MangaDexProvider implements MangaSourceProvider {
           if (id === undefined || attributes === null) return []
           return [{ id, attributes }]
         })
-        // The MAL link is an exact identity; titles are the fallback.
-        const linked = candidates.find(
-          ({ attributes }) =>
-            asRecord(attributes.links)?.mal === String(lookup.malId)
-        )
-        const names = candidates.flatMap(({ id, attributes }) =>
-          allTitles(attributes).map((name) => ({ ref: id, title: name }))
-        )
-        const match = linked ? undefined : pickMangaMatch(names, lookup.titles)
+        // MAL and AniList links are exact identities; titles are the fallback.
+        const linked = candidates.find(({ attributes }) => {
+          const links = asRecord(attributes.links)
+          if (links?.mal === String(lookup.malId)) return true
+          return (
+            lookup.anilistId !== undefined &&
+            links?.al === String(lookup.anilistId)
+          )
+        })
+        const titlePool =
+          lookup.isAdult === false
+            ? candidates.filter(
+                ({ attributes }) => attributes.contentRating !== 'pornographic'
+              )
+            : candidates
+        const names = titlePool.flatMap(({ id, attributes }) => {
+          const year =
+            typeof attributes.year === 'number' ? attributes.year : null
+          return allTitles(attributes).map((name) => ({
+            ref: id,
+            title: name,
+            year,
+          }))
+        })
+        const match = linked
+          ? undefined
+          : pickMangaMatch(names, lookup.titles, {
+              year: lookup.year,
+              type: lookup.type,
+            })
         const hit = linked ?? candidates.find(({ id }) => id === match?.ref)
         if (hit === undefined) continue
         return {

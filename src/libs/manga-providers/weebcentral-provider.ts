@@ -1,9 +1,10 @@
-import { createProviderFetch } from '../video-providers/provider-proxy.js'
 import { decodeHtmlEntities } from '../video-providers/spanish-slug-match.js'
-import { BROWSER_USER_AGENT } from './constants.js'
-import { fetchText, MinIntervalGate } from './http.js'
+import type { MinIntervalGate } from './http.js'
+import { createMemoryStore } from './kv-store.js'
+import type { KeyValueStore } from './kv-store.js'
 import { guardProvider } from './run-provider.js'
-import { pickMangaMatch } from './title-match.js'
+import { SiteClient, isSourceEnabled } from './site-client.js'
+import { pickMangaMatch, selectSearchTitles } from './title-match.js'
 import type {
   MangaLookup,
   MangaPages,
@@ -33,31 +34,47 @@ const IMAGE_SRC = /\bsrc="(https?:\/\/[^"]+)"/
 export interface WeebCentralProviderOptions {
   readonly fetchImpl?: typeof fetch
   readonly gate?: MinIntervalGate
+  readonly enabled?: boolean
+  readonly store?: KeyValueStore
+  readonly intervalMs?: number
 }
 
 /** WeebCentral: English, HTMX endpoints that return HTML fragments. */
 export class WeebCentralProvider implements MangaSourceProvider {
   readonly id = WEEBCENTRAL_ID
-  readonly languages = [LANGUAGE]
-  private readonly fetchImpl: typeof fetch
-  private readonly gate: MinIntervalGate
+  readonly languages: readonly string[]
+  private readonly enabled: boolean
+  private readonly client: SiteClient
+  private readonly gate: MinIntervalGate | undefined
 
   constructor(options: WeebCentralProviderOptions = {}) {
-    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
-    this.gate = options.gate ?? new MinIntervalGate(WEEBCENTRAL_MIN_INTERVAL_MS)
+    this.enabled = options.enabled ?? isSourceEnabled('WEEBCENTRAL')
+    this.languages = this.enabled ? [LANGUAGE] : []
+    this.gate = options.gate
+    this.client = new SiteClient({
+      id: WEEBCENTRAL_ID,
+      fetchImpl: options.fetchImpl,
+      store:
+        options.store ?? (options.fetchImpl ? createMemoryStore() : undefined),
+      intervalMs:
+        options.intervalMs ??
+        (options.gate ? 0 : WEEBCENTRAL_MIN_INTERVAL_MS),
+      headers: { 'hx-request': 'true' },
+    })
   }
 
   private async get(path: string): Promise<string> {
-    await this.gate.wait()
-    return fetchText(`${ORIGIN}${path}`, {
-      fetchImpl: this.fetchImpl,
-      headers: { 'user-agent': BROWSER_USER_AGENT, 'hx-request': 'true' },
-    })
+    if (this.gate !== undefined) await this.gate.wait()
+    return this.client.text(`${ORIGIN}${path}`)
   }
 
   search(lookup: MangaLookup): Promise<MangaSeriesRef | undefined> {
     return guardProvider(this.id, 'search', undefined, async () => {
-      for (const title of lookup.titles.slice(0, MAX_SEARCH_TITLES)) {
+      if (!this.enabled) return undefined
+      for (const title of selectSearchTitles(lookup.titles, {
+        max: MAX_SEARCH_TITLES,
+        latinOnly: true,
+      })) {
         const query = new URLSearchParams({
           text: title,
           sort: 'Best Match',
@@ -72,7 +89,10 @@ export class WeebCentralProvider implements MangaSourceProvider {
             title: decodeHtmlEntities(name ?? ''),
           })
         )
-        const match = pickMangaMatch(candidates, lookup.titles)
+        const match = pickMangaMatch(candidates, lookup.titles, {
+          year: lookup.year,
+          type: lookup.type,
+        })
         if (match) return match
       }
       return undefined
@@ -84,7 +104,8 @@ export class WeebCentralProvider implements MangaSourceProvider {
     languages: readonly string[]
   ): Promise<readonly RawMangaChapter[]> {
     return guardProvider(this.id, 'listChapters', [], async () => {
-      if (!languages.includes(LANGUAGE) || !ULID.test(series.ref)) return []
+      if (!this.enabled || !languages.includes(LANGUAGE) || !ULID.test(series.ref))
+        return []
       const html = await this.get(`/series/${series.ref}/full-chapter-list`)
       return [...html.matchAll(CHAPTER_ITEM)].map(([, id, label]) => ({
         language: LANGUAGE,
@@ -96,7 +117,7 @@ export class WeebCentralProvider implements MangaSourceProvider {
 
   getPages(ref: string): Promise<MangaPages | undefined> {
     return guardProvider(this.id, 'getPages', undefined, async () => {
-      if (!ULID.test(ref)) return undefined
+      if (!this.enabled || !ULID.test(ref)) return undefined
       const query = new URLSearchParams({
         is_prev: 'False',
         current_page: '1',

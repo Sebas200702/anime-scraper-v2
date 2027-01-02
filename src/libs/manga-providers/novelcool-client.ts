@@ -12,7 +12,7 @@ import {
   parseReaderImages,
   parseSearchHits,
 } from './novelcool-parsers.js'
-import { pickMangaMatch } from './title-match.js'
+import { pickMangaMatch, selectSearchTitles } from './title-match.js'
 
 const SERIES_PATH = /^\/novel\/[^\s"<>?#]+\.html$/
 
@@ -52,7 +52,10 @@ export class NovelCoolClient {
     subdomain: string,
     titles: readonly string[]
   ): Promise<{ ref: string; title: string } | undefined> {
-    for (const title of titles.slice(0, NOVELCOOL_MAX_SEARCH_TITLES)) {
+    for (const title of selectSearchTitles(titles, {
+      max: NOVELCOOL_MAX_SEARCH_TITLES,
+      latinOnly: true,
+    })) {
       const html = await this.get(
         subdomain,
         `/search/?${new URLSearchParams({ name: title })}`
@@ -68,9 +71,15 @@ export class NovelCoolClient {
     const first = await this.get(subdomain, `${path}-10-1.html`)
     const urls = parseReaderImages(first)
     const batches = Math.min(parseBatchCount(first), NOVELCOOL_MAX_BATCHES)
-    for (let batch = 2; batch <= batches; batch += 1) {
-      const html = await this.get(subdomain, `${path}-10-${batch}.html`)
-      urls.push(...parseReaderImages(html))
+    const remaining: number[] = []
+    for (let batch = 2; batch <= batches; batch += 1) remaining.push(batch)
+    const concurrency = 2
+    for (let i = 0; i < remaining.length; i += concurrency) {
+      const chunk = remaining.slice(i, i + concurrency)
+      const pages = await Promise.all(
+        chunk.map((batch) => this.get(subdomain, `${path}-10-${batch}.html`))
+      )
+      for (const html of pages) urls.push(...parseReaderImages(html))
     }
     return [...new Set(urls)]
   }

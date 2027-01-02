@@ -16,17 +16,46 @@ import {
   parseUnhealthyAfterMs,
 } from './libs/egress/egress-health.js'
 import { startEgress } from './libs/egress/start.js'
+import { AnimeSamaProvider } from './libs/manga-providers/animesama-provider.js'
+import { BakaInUaProvider } from './libs/manga-providers/bakainua-provider.js'
+import { ChireadsProvider } from './libs/manga-providers/chireads-provider.js'
 import { createMangaDbStore } from './libs/manga-providers/db-store.js'
+import { FareeqXProvider } from './libs/manga-providers/fareeqx-provider.js'
+import { FmTeamProvider } from './libs/manga-providers/fmteam-provider.js'
+import { FreeWebNovelProvider } from './libs/manga-providers/freewebnovel-provider.js'
+import { GoMangaProvider } from './libs/manga-providers/gomanga-provider.js'
 import { InMangaProvider } from './libs/manga-providers/inmanga-provider.js'
+import { KakuyomuProvider } from './libs/manga-providers/kakuyomu-provider.js'
+import { KiryuuProvider } from './libs/manga-providers/kiryuu-provider.js'
+import { KomikuProvider } from './libs/manga-providers/komiku-provider.js'
+import { createDefaultStore } from './libs/manga-providers/kv-store-redis.js'
+import { createMadaraNovelProviders } from './libs/manga-providers/madara-novel-provider.js'
 import { MangaDexProvider } from './libs/manga-providers/mangadex-provider.js'
 import { MangaFlixProvider } from './libs/manga-providers/mangaflix-provider.js'
 import { MangaKatanaProvider } from './libs/manga-providers/mangakatana-provider.js'
+import { MangaLibProvider } from './libs/manga-providers/mangalib-provider.js'
 import { MangaLivreProvider } from './libs/manga-providers/mangalivre-provider.js'
 import { MangaPillProvider } from './libs/manga-providers/mangapill-provider.js'
+import { MangaWorldProvider } from './libs/manga-providers/mangaworld-provider.js'
 import { ManhwaWebProvider } from './libs/manga-providers/manhwaweb-provider.js'
-import { NovelCoolProvider } from './libs/manga-providers/novelcool-provider.js'
+import { NovelBinProvider } from './libs/manga-providers/novelbin-provider.js'
+import {
+  NovelFullComProvider,
+  NovelFullProvider,
+} from './libs/manga-providers/novelfull-provider.js'
+import { NovelManiaProvider } from './libs/manga-providers/novelmania-provider.js'
+import { OlympusProvider } from './libs/manga-providers/olympus-provider.js'
+import { QuanbenProvider } from './libs/manga-providers/quanben-provider.js'
+import { RanobeLibProvider } from './libs/manga-providers/ranobelib-provider.js'
+import { ReadNovelFullProvider } from './libs/manga-providers/readnovelfull-provider.js'
 import { MangaProviderRegistry } from './libs/manga-providers/registry.js'
+import { RemangaProvider } from './libs/manga-providers/remanga-provider.js'
+import { RewayatClubProvider } from './libs/manga-providers/rewayatclub-provider.js'
+import { ScanVfProvider } from './libs/manga-providers/scanvf-provider.js'
+import { SyosetuProvider } from './libs/manga-providers/syosetu-provider.js'
+import { TsundokuProvider } from './libs/manga-providers/tsundoku-provider.js'
 import { WeebCentralProvider } from './libs/manga-providers/weebcentral-provider.js'
+import { XiaoWazProvider } from './libs/manga-providers/xiaowaz-provider.js'
 import { AnimeThemesMusicProvider } from './libs/music-providers/animethemes-provider.js'
 import { createMusicDbStore } from './libs/music-providers/db-store.js'
 import { DeezerPreviewProvider } from './libs/music-providers/deezer-preview-provider.js'
@@ -253,19 +282,65 @@ const lyricsResolver = new MusicLyricsResolver(
 )
 
 // Manga source plugins (on-demand, silent): add new providers to this array.
+// Probed and skipped (2027-01):
+// - ComicK (api.comick.dev): unlocked with impit, but /chapter/* returns empty md_images (external links only, e.g. MangaPlus).
+// - m440.in (es): search + reader work, but intermediate chapters are encrypted client-side in UsaPoncho/exis.js (not rescued).
+// - Bato.to: closed ("THIS WEBSITE HAS BEEN CLOSED"); batotoo.com TLS error.
+// - MangaPark: .net ECONNRESET, .io TLS error.
+// - AllManga (api.allanime.day): chapterPages returns NEED_CAPTCHA.
+// - ZonaTMO / VisorTMO: DNS ENOTFOUND/EAI_AGAIN.
+// - IkigaiMangas: 401 Unauthenticated.
+// - LekManga / 3asq / MangaKakalot.gg: CF challenge.
+// - MangaTR: DDoS-Guard 403.
+// - Atsumaru / ReadManga: 404.
+// - MangaPlus: 403 Forbidden (nginx) via browser UAs; MangaReader.to / WeebDex: timeout.
+// Novel text sources probed and skipped (2027-01):
+// - SkyNovels API: 410 APP_UPDATE_REQUIRED.
+// - tatakai.me (api.tatakai.me): metadata-only API (/api/v3/manga/search, /api/v3/novel/home); chapters come from external user extensions.
+// - novelasligeras.net / centralnovel.com: 403 / CF challenge (direct and WARP).
+// - novelasligeras.org / NovelCool (en/es): DNS EAI_AGAIN / timeout.
 const mangaRegistry = new MangaProviderRegistry(
   [
     new MangaDexProvider(),
+    new MangaLibProvider(),
+    new RemangaProvider(),
     new MangaLivreProvider(),
     new WeebCentralProvider(),
     new ManhwaWebProvider(),
-    new NovelCoolProvider(),
+    new OlympusProvider(),
+    // NovelCoolProvider disabled: DNS EAI_AGAIN/timeout on every subdomain. Code kept.
     new MangaPillProvider(),
     new MangaKatanaProvider(),
     new InMangaProvider(),
     new MangaFlixProvider(),
+    new ScanVfProvider(),
+    new FmTeamProvider(),
+    new AnimeSamaProvider(),
+    new KiryuuProvider(),
+    new KomikuProvider(),
+    new FareeqXProvider(),
+    new GoMangaProvider(),
+    new MangaWorldProvider(),
+    // Text-format light novel / novel providers (isolated by contentFormat='text').
+    new RanobeLibProvider(),
+    new FreeWebNovelProvider(),
+    new NovelBinProvider(),
+    new NovelFullProvider(),
+    new NovelFullComProvider(),
+    new ReadNovelFullProvider(),
+    new ChireadsProvider(),
+    new XiaoWazProvider(),
+    new NovelManiaProvider(),
+    new TsundokuProvider(),
+    new SyosetuProvider(),
+    new KakuyomuProvider(),
+    new QuanbenProvider(),
+    new RewayatClubProvider(),
+    new BakaInUaProvider(),
+    ...createMadaraNovelProviders(),
   ],
-  createMangaDbStore()
+  createMangaDbStore(),
+  { cacheStore: createDefaultStore() }
 )
 
 const providerHandler = createProviderServerHandler({

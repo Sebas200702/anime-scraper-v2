@@ -24,6 +24,87 @@ describe('MangaDexProvider.search', () => {
     const series = await provider.search({ ...lookup, titles: ['Whatever'] })
     expect(series).toMatchObject({ ref: SERIES_ID, title: 'Chainsaw Man' })
     expect(calls[0]?.headers['user-agent']).toBe(MANGADEX_USER_AGENT)
+    expect(calls[0]?.url).toContain('contentRating%5B%5D=safe')
+    expect(calls[0]?.url).toContain('contentRating%5B%5D=suggestive')
+    expect(calls[0]?.url).toContain('contentRating%5B%5D=erotica')
+    expect(calls[0]?.url).toContain('order%5Brelevance%5D=desc')
+  })
+
+  test('matches by AniList link when MAL link is absent', async () => {
+    const { fetchImpl } = createMockFetch([
+      {
+        match: '/manga?title=',
+        reply: {
+          data: [
+            {
+              id: SERIES_ID,
+              attributes: {
+                title: { en: 'Different Title' },
+                altTitles: [],
+                links: { al: '105778' },
+                availableTranslatedLanguages: ['en', 'es'],
+              },
+            },
+          ],
+        },
+      },
+    ])
+    const provider = new MangaDexProvider({ fetchImpl })
+    const series = await provider.search({
+      malId: 999999,
+      anilistId: 105778,
+      titles: ['Chainsaw Man'],
+    })
+    expect(series).toMatchObject({ ref: SERIES_ID })
+  })
+
+  test('uses mangadexId crosswalk directly and aligns pornographic rating with isAdult', async () => {
+    const direct = createMockFetch([
+      {
+        match: `/manga/${SERIES_ID}`,
+        reply: {
+          data: {
+            id: SERIES_ID,
+            attributes: {
+              title: { en: 'Chainsaw Man' },
+              altTitles: [],
+              availableTranslatedLanguages: ['en', 'es'],
+            },
+          },
+        },
+      },
+    ])
+    const directProvider = new MangaDexProvider({ fetchImpl: direct.fetchImpl })
+    const hit = await directProvider.search({
+      malId: 116778,
+      mangadexId: SERIES_ID,
+      titles: ['Chainsaw Man'],
+    })
+    expect(hit).toEqual({
+      ref: SERIES_ID,
+      title: 'Chainsaw Man',
+      availableLanguages: ['en', 'es'],
+    })
+    expect(direct.calls).toHaveLength(1)
+    expect(direct.calls[0]?.url).toContain(`/manga/${SERIES_ID}`)
+
+    const adult = createMockFetch([searchRoute])
+    const adultProvider = new MangaDexProvider({ fetchImpl: adult.fetchImpl })
+    await adultProvider.search({
+      malId: 1,
+      isAdult: true,
+      titles: ['Chainsaw Man'],
+    })
+    expect(adult.calls[0]?.url).toContain('contentRating%5B%5D=pornographic')
+
+    const safe = createMockFetch([searchRoute])
+    const safeProvider = new MangaDexProvider({ fetchImpl: safe.fetchImpl })
+    await safeProvider.search({
+      malId: 1,
+      isAdult: false,
+      titles: ['Chainsaw Man'],
+    })
+    expect(safe.calls[0]?.url).not.toContain('contentRating%5B%5D=pornographic')
   })
 
   test('falls back to the exact title and skips colored/doujin variants', async () => {

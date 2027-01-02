@@ -233,6 +233,141 @@ describe('MangaProviderRegistry.startResolve', () => {
     await expect(handle.full).rejects.toThrow('db down')
     await expect(handle.first).rejects.toThrow('db down')
   })
+
+  test('caches series ref across resolves and exposes current() snapshot', async () => {
+    const a = fakeProvider({ id: 'a', chapters: [raw({ ref: 'c1' })] })
+    const { store } = fakeStore()
+    const registry = new MangaProviderRegistry([a.provider], store)
+
+    const firstHandle = registry.startResolve({ malId: 77, languages: ['en'] })
+    const firstResult = await firstHandle.full
+    expect(firstHandle.current?.()).toEqual(firstResult)
+    expect(a.lookups).toHaveLength(1)
+
+    await registry.startResolve({ malId: 77, languages: ['en'] }).full
+    expect(a.lookups).toHaveLength(1)
+  })
+
+  test('rejects wrong-series collision when finished expectedChapters is wildly exceeded', async () => {
+    const wrong = fakeProvider({
+      id: 'wrong',
+      chapters: [raw({ number: '1' }), raw({ number: '250' })],
+    })
+    const { store, persisted } = fakeStore({
+      status: 'found',
+      titles: ['Short Manga'],
+      type: 'manga',
+      publicationStatus: 'finished',
+      expectedChapters: 12,
+    })
+    const registry = new MangaProviderRegistry([wrong.provider], store)
+    const result = await registry.startResolve({ malId: 99, languages: ['en'] })
+      .full
+    expect(result.resolved).toBe(false)
+    expect(result.chaptersPromoted).toBe(0)
+    expect(persisted).toHaveLength(0)
+  })
+
+  test('isolates light_novel/novel to text providers and manga/manhwa to image providers', async () => {
+    const comicProvider = fakeProvider({
+      id: 'comic',
+      languages: ['en', 'ru'],
+      chapters: [raw({ language: 'ru', number: '1', ref: 'img1' })],
+    })
+    const novelProviderBase = fakeProvider({
+      id: 'ranobelib',
+      languages: ['ru'],
+      chapters: [raw({ language: 'ru', number: '1', ref: 'txt1' })],
+    })
+    const novelProvider: MangaSourceProvider = {
+      ...novelProviderBase.provider,
+      contentFormat: 'text',
+    }
+
+    const lnStore = fakeStore({
+      status: 'found',
+      type: 'light_novel',
+      titles: ['Overlord'],
+    })
+    const lnRegistry = new MangaProviderRegistry(
+      [comicProvider.provider, novelProvider],
+      lnStore.store
+    )
+    const lnResult = await lnRegistry.startResolve({
+      malId: 81669,
+      languages: ['ru'],
+    }).full
+    expect(lnResult.providers).toEqual(['ranobelib'])
+    expect(comicProvider.lookups).toHaveLength(0)
+    expect(novelProviderBase.lookups).toHaveLength(1)
+
+    const manhwaStore = fakeStore({
+      status: 'found',
+      type: 'manhwa',
+      titles: ['Solo Leveling'],
+    })
+    const manhwaRegistry = new MangaProviderRegistry(
+      [comicProvider.provider, novelProvider],
+      manhwaStore.store
+    )
+    const manhwaResult = await manhwaRegistry.startResolve({
+      malId: 121496,
+      languages: ['ru'],
+    }).full
+    expect(manhwaResult.providers).toEqual(['comic'])
+    expect(comicProvider.lookups).toHaveLength(1)
+    expect(novelProviderBase.lookups).toHaveLength(1)
+  })
+
+  test('runs dual supportedMediaKinds providers for both comic and novel lookups', async () => {
+    const comicOnly = fakeProvider({
+      id: 'comic-only',
+      languages: ['es'],
+      chapters: [raw({ language: 'es', number: '1', ref: 'c1' })],
+    })
+    const textOnlyBase = fakeProvider({
+      id: 'text-only',
+      languages: ['es'],
+      chapters: [raw({ language: 'es', number: '1', ref: 't1' })],
+    })
+    const textOnly: MangaSourceProvider = {
+      ...textOnlyBase.provider,
+      contentFormat: 'text',
+    }
+    const dualBase = fakeProvider({
+      id: 'manhwaweb',
+      languages: ['es'],
+      chapters: [raw({ language: 'es', number: '1', ref: 'd1' })],
+    })
+    const dual: MangaSourceProvider = {
+      ...dualBase.provider,
+      supportedMediaKinds: ['comic', 'novel'],
+    }
+
+    const novelStore = fakeStore({
+      status: 'found',
+      type: 'novel',
+      titles: ['Test Novel'],
+    })
+    const novelRes = await new MangaProviderRegistry(
+      [comicOnly.provider, textOnly, dual],
+      novelStore.store
+    ).startResolve({ malId: 10, languages: ['es'] }).full
+    expect(novelRes.providers).toEqual(['text-only', 'manhwaweb'])
+    expect(comicOnly.lookups).toHaveLength(0)
+
+    const comicStore = fakeStore({
+      status: 'found',
+      type: 'manhwa',
+      titles: ['Test Manhwa'],
+    })
+    const comicRes = await new MangaProviderRegistry(
+      [comicOnly.provider, textOnly, dual],
+      comicStore.store
+    ).startResolve({ malId: 20, languages: ['es'] }).full
+    expect(comicRes.providers).toEqual(['comic-only', 'manhwaweb'])
+    expect(textOnlyBase.lookups).toHaveLength(1)
+  })
 })
 
 describe('MangaProviderRegistry.resolvePages', () => {

@@ -12,7 +12,7 @@ import {
   type SiteClientOptions,
   isSourceEnabled,
 } from './site-client.js'
-import { pickMangaMatch } from './title-match.js'
+import { pickMangaMatch, selectSearchTitles } from './title-match.js'
 import type {
   MangaLookup,
   MangaPages,
@@ -45,12 +45,18 @@ export class MangaFlixProvider implements MangaSourceProvider {
   search(lookup: MangaLookup): Promise<MangaSeriesRef | undefined> {
     return guardProvider(this.id, 'search', undefined, async () => {
       if (!this.enabled) return undefined
-      for (const title of lookup.titles.slice(0, MAX_SEARCH_TITLES)) {
+      for (const title of selectSearchTitles(lookup.titles, {
+        max: MAX_SEARCH_TITLES,
+        latinOnly: true,
+      })) {
         const query = new URLSearchParams({ query: title })
         const body = await this.client.json(
           `${MANGAFLIX_API}/search/mangas?${query}`
         )
-        const match = pickMangaMatch(parseSearchHits(body), lookup.titles)
+        const match = pickMangaMatch(parseSearchHits(body), lookup.titles, {
+          year: lookup.year,
+          type: lookup.type,
+        })
         if (match && OBJECT_ID.test(match.ref)) return match
       }
       return undefined

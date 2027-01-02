@@ -1,9 +1,10 @@
 import { decodeHtmlEntities } from '../video-providers/spanish-slug-match.js'
-import { createProviderFetch } from '../video-providers/provider-proxy.js'
-import { BROWSER_USER_AGENT } from './constants.js'
-import { asRecord, asString, fetchJson, fetchText } from './http.js'
+import { asRecord, asString } from './http.js'
+import { createMemoryStore } from './kv-store.js'
+import type { KeyValueStore } from './kv-store.js'
 import { guardProvider } from './run-provider.js'
-import { pickMangaMatch } from './title-match.js'
+import { SiteClient, isSourceEnabled } from './site-client.js'
+import { pickMangaMatch, selectSearchTitles } from './title-match.js'
 import type {
   MangaLookup,
   MangaPages,
@@ -25,36 +26,44 @@ const IMAGE_SRC = /\b(?:data-src|src)="([^"]+)"/
 
 export interface MangaLivreProviderOptions {
   readonly fetchImpl?: typeof fetch
+  readonly enabled?: boolean
+  readonly store?: KeyValueStore
+  readonly intervalMs?: number
 }
 
 /** MangaLivre.blog: WordPress REST search, HTML chapter list and reader. */
 export class MangaLivreProvider implements MangaSourceProvider {
   readonly id = MANGALIVRE_ID
-  readonly languages = [LANGUAGE]
-  private readonly fetchImpl: typeof fetch
+  readonly languages: readonly string[]
+  private readonly enabled: boolean
+  private readonly client: SiteClient
 
   constructor(options: MangaLivreProviderOptions = {}) {
-    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
-  }
-
-  private get http() {
-    return {
-      fetchImpl: this.fetchImpl,
-      headers: { 'user-agent': BROWSER_USER_AGENT },
-    }
+    this.enabled = options.enabled ?? isSourceEnabled('MANGALIVRE')
+    this.languages = this.enabled ? [LANGUAGE] : []
+    this.client = new SiteClient({
+      id: MANGALIVRE_ID,
+      fetchImpl: options.fetchImpl,
+      store:
+        options.store ?? (options.fetchImpl ? createMemoryStore() : undefined),
+      intervalMs: options.intervalMs ?? (options.fetchImpl ? 0 : undefined),
+    })
   }
 
   search(lookup: MangaLookup): Promise<MangaSeriesRef | undefined> {
     return guardProvider(this.id, 'search', undefined, async () => {
-      for (const title of lookup.titles.slice(0, MAX_SEARCH_TITLES)) {
+      if (!this.enabled) return undefined
+      for (const title of selectSearchTitles(lookup.titles, {
+        max: MAX_SEARCH_TITLES,
+        latinOnly: true,
+      })) {
         const query = new URLSearchParams({
           search: title,
           per_page: '10',
           _fields: 'id,slug,title,link',
         })
-        const body = await fetchJson(
-          `${ORIGIN}/wp-json/wp/v2/manga?${query}`,
-          this.http
+        const body = await this.client.json(
+          `${ORIGIN}/wp-json/wp/v2/manga?${query}`
         )
         const candidates = (Array.isArray(body) ? body : []).flatMap(
           (entry) => {
@@ -65,7 +74,10 @@ export class MangaLivreProvider implements MangaSourceProvider {
             return [{ ref: slug, title: decodeHtmlEntities(name) }]
           }
         )
-        const match = pickMangaMatch(candidates, lookup.titles)
+        const match = pickMangaMatch(candidates, lookup.titles, {
+          year: lookup.year,
+          type: lookup.type,
+        })
         if (match) return match
       }
       return undefined
@@ -77,8 +89,9 @@ export class MangaLivreProvider implements MangaSourceProvider {
     languages: readonly string[]
   ): Promise<readonly RawMangaChapter[]> {
     return guardProvider(this.id, 'listChapters', [], async () => {
-      if (!languages.includes(LANGUAGE) || !SLUG.test(series.ref)) return []
-      const html = await fetchText(`${ORIGIN}/manga/${series.ref}/`, this.http)
+      if (!this.enabled || !languages.includes(LANGUAGE) || !SLUG.test(series.ref))
+        return []
+      const html = await this.client.text(`${ORIGIN}/manga/${series.ref}/`)
       return [...html.matchAll(CHAPTER_ITEM)].map(([, number, path]) => ({
         language: LANGUAGE,
         number: number ?? '',
@@ -89,8 +102,8 @@ export class MangaLivreProvider implements MangaSourceProvider {
 
   getPages(ref: string): Promise<MangaPages | undefined> {
     return guardProvider(this.id, 'getPages', undefined, async () => {
-      if (!CHAPTER_PATH.test(ref)) return undefined
-      const html = await fetchText(`${ORIGIN}${ref}`, this.http)
+      if (!this.enabled || !CHAPTER_PATH.test(ref)) return undefined
+      const html = await this.client.text(`${ORIGIN}${ref}`)
       const pages = [...html.matchAll(READER_IMAGE)].flatMap(([tag]) => {
         const url = IMAGE_SRC.exec(tag)?.[1]
         return url === undefined ? [] : [{ url: decodeHtmlEntities(url) }]

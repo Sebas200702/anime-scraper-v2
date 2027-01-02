@@ -34,8 +34,12 @@ describe('language expansion', () => {
       expect(MANGA_PROVIDER_CHAIN[canonical]?.[0]).toBeDefined()
     }
     expect(TO_MANGADEX['zh-Hant']).toBe('zh-hk')
-    expect(MANGA_PROVIDER_CHAIN.ja).toEqual(['mangadex'])
-    expect(MANGA_PROVIDER_CHAIN.de).toEqual(['mangadex', 'novelcool'])
+    expect(MANGA_PROVIDER_CHAIN.ja).toEqual([
+      'mangadex',
+      'syosetu',
+      'kakuyomu',
+    ])
+    expect(MANGA_PROVIDER_CHAIN.de).toEqual(['mangadex'])
   })
 
   test('search exposes the canonical available languages', async () => {
