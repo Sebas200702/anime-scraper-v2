@@ -12,10 +12,14 @@ export type MangaContentFormat = 'images' | 'text'
 export const NOVEL_MEDIA_TYPES: ReadonlySet<string> = new Set([
   'light_novel',
   'novel',
+  'web_novel',
 ])
 
+const normalizeMediaType = (type: string): string =>
+  type.trim().toLowerCase().replace(/[\s-]+/g, '_')
+
 export const isNovelMediaType = (type?: string | null): boolean =>
-  typeof type === 'string' && NOVEL_MEDIA_TYPES.has(type.trim().toLowerCase())
+  typeof type === 'string' && NOVEL_MEDIA_TYPES.has(normalizeMediaType(type))
 
 export const contentFormatForMediaType = (
   type?: string | null

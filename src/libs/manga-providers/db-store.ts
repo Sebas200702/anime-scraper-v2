@@ -1,4 +1,4 @@
-import { eq, sql } from 'drizzle-orm'
+import { and, eq, inArray, notExists, notInArray, sql } from 'drizzle-orm'
 import { manga, mangaTitleSynonym } from '../../schemas/manga.js'
 import { mangaChapter, mangaChapterSource } from '../../schemas/mangaChapter.js'
 import { mangaExternalIds } from '../../schemas/mangaExternal.js'
@@ -214,5 +214,39 @@ export const createMangaDbStore = (db: Db = defaultDb): MangaStore => ({
         })
     }
     return chapterRows.length
+  },
+
+  async pruneIncompatibleSources(malId, allowedProviders) {
+    const chapterIdsSubquery = db
+      .select({ id: mangaChapter.id })
+      .from(mangaChapter)
+      .where(eq(mangaChapter.mangaId, malId))
+
+    const sourceCondition =
+      allowedProviders.length > 0
+        ? and(
+            inArray(mangaChapterSource.chapterId, chapterIdsSubquery),
+            notInArray(mangaChapterSource.provider, [...allowedProviders])
+          )
+        : inArray(mangaChapterSource.chapterId, chapterIdsSubquery)
+
+    const deletedSources = await db
+      .delete(mangaChapterSource)
+      .where(sourceCondition)
+      .returning({ chapterId: mangaChapterSource.chapterId })
+
+    await db.delete(mangaChapter).where(
+      and(
+        eq(mangaChapter.mangaId, malId),
+        notExists(
+          db
+            .select({ one: sql`1` })
+            .from(mangaChapterSource)
+            .where(eq(mangaChapterSource.chapterId, mangaChapter.id))
+        )
+      )
+    )
+
+    return deletedSources.length
   },
 })

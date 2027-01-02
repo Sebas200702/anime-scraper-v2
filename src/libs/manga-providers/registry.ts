@@ -45,6 +45,11 @@ export interface MangaStore {
     malId: number,
     chapters: readonly NormalizedMangaChapter[]
   ): Promise<number>
+  /** Deletes stored sources not in `allowedProviders` and prunes orphan chapters. */
+  pruneIncompatibleSources?(
+    malId: number,
+    allowedProviders: readonly string[]
+  ): Promise<number>
 }
 
 export interface MangaRegistryOptions {
@@ -209,6 +214,25 @@ export class MangaProviderRegistry {
     const languages = resolveLanguages(request.languages)
     const wanted = new Set(languages)
     const targetKind = mediaKindForType(lookup.type)
+    if (
+      targetKind === 'novel' &&
+      this.store.pruneIncompatibleSources !== undefined
+    ) {
+      const allowedNovelProviders = this.providers
+        .filter((provider) => providerSupportsKind(provider, 'novel'))
+        .map((provider) => provider.id)
+      try {
+        await this.store.pruneIncompatibleSources(
+          request.malId,
+          allowedNovelProviders
+        )
+      } catch (error) {
+        logProvider('warn', 'prune_incompatible_failed', {
+          malId: request.malId,
+          error: errorMessage(error),
+        })
+      }
+    }
     const eligible = this.providers.filter(
       (provider) =>
         providerSupportsKind(provider, targetKind) &&
