@@ -62,7 +62,7 @@ describe('MangaProviderRegistry novel gating and stale-source pruning', () => {
       contentFormat: 'text',
       async search() {
         novelSearched = true
-        return { id: 'overlord', title: 'Overlord' }
+        return { ref: 'overlord', title: 'Overlord' }
       },
       async listChapters() {
         return [
