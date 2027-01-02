@@ -65,14 +65,21 @@ import { MusicLyricsResolver } from './libs/music-providers/lyrics-resolver.js'
 import { NeteaseLyricsProvider } from './libs/music-providers/netease-lyrics-provider.js'
 import { MusicPreviewResolver } from './libs/music-providers/preview-resolver.js'
 import { MusicProviderRegistry } from './libs/music-providers/registry.js'
+import { AniLibriaProvider } from './libs/video-providers/anilibria-provider.js'
 import { AnimeAv1Provider } from './libs/video-providers/animeav1-provider.js'
+import { AnimeFenixProvider } from './libs/video-providers/animefenix-provider.js'
 import {
   AnimeGratisEsProvider,
   AnimeGratisProvider,
 } from './libs/video-providers/animegratis-provider.js'
+import { AnimeSamaVideoProvider } from './libs/video-providers/animesama-video-provider.js'
+import { AnimeWorldProvider } from './libs/video-providers/animeworld-provider.js'
+import { AniWorldProvider } from './libs/video-providers/aniworld-provider.js'
 import { AniyanProvider } from './libs/video-providers/aniyan-provider.js'
+import { DocchiProvider } from './libs/video-providers/docchi-provider.js'
+import { HentaiHavenProvider } from './libs/video-providers/hentaihaven-provider.js'
+import { HStreamProvider } from './libs/video-providers/hstream-provider.js'
 import { JkAnimeProvider } from './libs/video-providers/jkanime-provider.js'
-import { JustAnimeProvider } from './libs/video-providers/justanime-provider.js'
 import {
   LatanimeEsProvider,
   LatanimeProvider,
@@ -87,6 +94,7 @@ import {
   isTokoConfigured,
 } from './libs/video-providers/tatakai-provider.js'
 import { TioAnimeProvider } from './libs/video-providers/tioanime-provider.js'
+import { WyzieSubtitleProvider } from './libs/video-providers/wyzie-subtitle-provider.js'
 import { taskRepository } from './repositories/tasks.js'
 import { createProviderServerHandler } from './server/providerServer.js'
 import { discoveryWarnings } from './shared/discoveryWarnings.js'
@@ -242,11 +250,11 @@ const providerRegistry = new ProviderRegistry(
     // AnimeKaiProvider disabled: permanently shut down; animekai.to parked. Code kept.
     new NineAnimeProvider(),
     new AniyanProvider(),
-    new JustAnimeProvider(),
+    // JustAnimeProvider disabled: core.justanime.to/api returns 403 (0/6 hits, ~3.1s avg wasted per resolve). Code kept.
     new AnimeAv1Provider(),
     // AnimeFlvProvider disabled: origin 522 on every route. Code kept.
     new TioAnimeProvider(),
-    // AnimeFenixProvider disabled: search takes ~40s and the origin flaps. Code kept.
+    new AnimeFenixProvider(),
     new LatanimeProvider(),
     new LatanimeEsProvider(),
     // HenaojaraSubLatProvider disabled: origin 520 on every route. Code kept.
@@ -255,10 +263,22 @@ const providerRegistry = new ProviderRegistry(
     new AnimeGratisProvider(),
     new AnimeGratisEsProvider(),
     new MonosChinosProvider(),
+    new AnimeSamaVideoProvider(),
+    new DocchiProvider(),
+    new AniLibriaProvider(),
+    new AnimeWorldProvider(),
+    // AniWorldProvider disabled: /r?t= redirects return 403 intermittently from datacenter/unauthenticated IPs. Code kept (vidmoly extractor active in embed-resolvers.ts).
+    new HStreamProvider(),
+    new HentaiHavenProvider(),
     // AnimeOnlineProvider / AnimeOnlineEsProvider disabled: animeonline.ninja NXDOMAIN; veranime.ninja CF 403. Code kept.
   ],
   db,
-  [new OpenSubtitlesProvider()]
+  [
+    new OpenSubtitlesProvider(),
+    ...(process.env.WYZIE_API_KEY?.trim()
+      ? [new WyzieSubtitleProvider({ apiKey: process.env.WYZIE_API_KEY.trim() })]
+      : []),
+  ]
 )
 
 // Music source plugins: add new providers to this array.

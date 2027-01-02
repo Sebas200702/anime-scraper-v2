@@ -204,7 +204,7 @@ abstract class LatanimeBase implements VideoSourceProvider {
         if (found.has(language)) continue
         const slug = pickSeries(
           entries.filter((entry) => entry.language === language),
-          { title: lookup.title, synonyms: lookup.synonyms }
+          { title: lookup.title, synonyms: lookup.synonyms, year: lookup.year }
         )
         if (slug) found.set(language, slug)
       }

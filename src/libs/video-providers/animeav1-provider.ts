@@ -153,6 +153,7 @@ export class AnimeAv1Provider implements VideoSourceProvider {
       const slug = pickSeries(extractSearchCandidates(html), {
         title: lookup.title,
         synonyms: lookup.synonyms,
+        year: lookup.year,
       })
       if (slug !== null) {
         this.slugCache.set(cacheKey, slug)

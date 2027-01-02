@@ -18,10 +18,29 @@ export interface OpenSubtitlesProviderOptions {
   readonly openSubtitlesBaseUrl?: string
 }
 
+interface AniZipEpisodeEntry {
+  readonly seasonNumber?: unknown
+  readonly episodeNumber?: unknown
+}
+
 interface AniZipMappingsResponse {
   readonly mappings?: {
     readonly imdb_id?: unknown
+    readonly type?: unknown
   } | null
+  readonly episodes?: Readonly<Record<string, AniZipEpisodeEntry>> | null
+}
+
+interface AniZipEpisodeMapping {
+  readonly seasonNumber: number
+  readonly episodeNumber: number
+}
+
+interface AniZipMapping {
+  readonly imdbId: string | null
+  readonly type: string | null
+  readonly hasEpisodes: boolean
+  readonly episodes: Readonly<Record<string, AniZipEpisodeMapping>>
 }
 
 interface StremioSubtitleEntry {
@@ -48,7 +67,7 @@ export class OpenSubtitlesProvider implements SubtitleProvider {
   private readonly fetchImpl: typeof fetch
   private readonly aniZipBaseUrl: string
   private readonly openSubtitlesBaseUrl: string
-  private readonly imdbIdCache = new Map<number, string | null>()
+  private readonly mappingCache = new Map<number, AniZipMapping | null>()
 
   constructor(options: OpenSubtitlesProviderOptions = {}) {
     this.fetchImpl = options.fetchImpl ?? createRoutedFetch('opensubtitles')
@@ -60,9 +79,9 @@ export class OpenSubtitlesProvider implements SubtitleProvider {
     )
   }
 
-  async resolveImdbId(malId: number): Promise<string | null> {
-    if (this.imdbIdCache.has(malId)) {
-      return this.imdbIdCache.get(malId) ?? null
+  async resolveMapping(malId: number): Promise<AniZipMapping | null> {
+    if (this.mappingCache.has(malId)) {
+      return this.mappingCache.get(malId) ?? null
     }
 
     try {
@@ -76,7 +95,7 @@ export class OpenSubtitlesProvider implements SubtitleProvider {
 
       if (!response.ok) {
         if (response.status === 404) {
-          this.imdbIdCache.set(malId, null)
+          this.mappingCache.set(malId, null)
         }
         return null
       }
@@ -87,25 +106,77 @@ export class OpenSubtitlesProvider implements SubtitleProvider {
         typeof rawImdbId === 'string' && IMDB_ID_PATTERN.test(rawImdbId)
           ? rawImdbId
           : null
+      const rawType = data?.mappings?.type
+      const type =
+        typeof rawType === 'string' && rawType.trim().length > 0
+          ? rawType.trim().toUpperCase()
+          : null
 
-      this.imdbIdCache.set(malId, imdbId)
-      return imdbId
+      const episodes: Record<string, AniZipEpisodeMapping> = {}
+      const rawEpisodes = data?.episodes
+      const hasEpisodes =
+        rawEpisodes !== null &&
+        typeof rawEpisodes === 'object' &&
+        !Array.isArray(rawEpisodes)
+      if (hasEpisodes) {
+        for (const [key, entry] of Object.entries(rawEpisodes)) {
+          const s = entry?.seasonNumber
+          const e = entry?.episodeNumber
+          if (
+            typeof s === 'number' &&
+            Number.isInteger(s) &&
+            s >= 0 &&
+            typeof e === 'number' &&
+            Number.isInteger(e) &&
+            e >= 1
+          ) {
+            episodes[key] = { seasonNumber: s, episodeNumber: e }
+          }
+        }
+      }
+
+      const mapping: AniZipMapping = { imdbId, type, hasEpisodes, episodes }
+      this.mappingCache.set(malId, mapping)
+      return mapping
     } catch {
       return null
     }
+  }
+
+  async resolveImdbId(malId: number): Promise<string | null> {
+    const mapping = await this.resolveMapping(malId)
+    return mapping?.imdbId ?? null
   }
 
   async resolveSubtitles(
     lookup: SubtitleProviderLookup
   ): Promise<readonly NormalizedSubtitleTrack[]> {
     try {
-      const imdbId = await this.resolveImdbId(lookup.malId)
-      if (imdbId === null) {
+      const mapping = await this.resolveMapping(lookup.malId)
+      if (mapping === null || mapping.imdbId === null) {
         return []
       }
 
-      const season = lookup.season ?? 1
-      const url = `${this.openSubtitlesBaseUrl}/subtitles/series/${imdbId}:${season}:${lookup.episodeNumber}.json`
+      let url: string
+      if (mapping.type === 'MOVIE') {
+        if (lookup.episodeNumber !== 1) return []
+        url = `${this.openSubtitlesBaseUrl}/subtitles/movie/${mapping.imdbId}.json`
+      } else {
+        const mapped = mapping.episodes[String(lookup.episodeNumber)]
+        if (mapped !== undefined && mapped.seasonNumber >= 1) {
+          url = `${this.openSubtitlesBaseUrl}/subtitles/series/${mapping.imdbId}:${mapped.seasonNumber}:${mapped.episodeNumber}.json`
+        } else if (mapped !== undefined && mapped.seasonNumber === 0) {
+          // Special / OVA — never guess season 1.
+          return []
+        } else if (lookup.season !== undefined && lookup.season >= 1) {
+          url = `${this.openSubtitlesBaseUrl}/subtitles/series/${mapping.imdbId}:${lookup.season}:${lookup.episodeNumber}.json`
+        } else if (!mapping.hasEpisodes) {
+          // Legacy AniZip response without `episodes`: only safe when caller explicitly provided season or no episodes map exists.
+          return []
+        } else {
+          return []
+        }
+      }
 
       const response = await this.fetchImpl(url, {
         headers: { accept: 'application/json' },

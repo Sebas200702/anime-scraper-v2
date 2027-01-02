@@ -189,15 +189,21 @@ export class ProviderRegistry {
 
     const bestSourceByKey = new Map<string, NormalizedVideoSource>()
     const subtitleByKey = new Map<string, NormalizedSubtitleTrack>()
+    const nativeLanguages = new Set<string>()
     const contributingProviders: string[] = []
 
     // Canonical code + src is the dedup key; unknown languages are dropped.
-    const addSubtitle = (rawSubtitle: NormalizedSubtitleTrack): void => {
+    const addSubtitle = (
+      rawSubtitle: NormalizedSubtitleTrack,
+      isNative: boolean
+    ): void => {
       const subtitle = normalizeSubtitleTrack(rawSubtitle)
       if (subtitle === null) return
+      if (!isNative && nativeLanguages.has(subtitle.language)) return
       const key = `${subtitle.language}\0${subtitle.src}`
       if (!subtitleByKey.has(key)) {
         subtitleByKey.set(key, subtitle)
+        if (isNative) nativeLanguages.add(subtitle.language)
       }
     }
 
@@ -219,14 +225,14 @@ export class ProviderRegistry {
       }
 
       for (const rawSubtitle of result.subtitles) {
-        addSubtitle(rawSubtitle)
+        addSubtitle(rawSubtitle, true)
       }
     }
 
     for (const entry of subtitleSettled) {
       if (entry.status !== 'fulfilled') continue
       for (const rawSubtitle of entry.value) {
-        addSubtitle(rawSubtitle)
+        addSubtitle(rawSubtitle, false)
       }
     }
 
@@ -284,12 +290,16 @@ export class ProviderRegistry {
     let anilistId = request.anilistId
     let title = request.title
     let synonyms: readonly string[] = []
+    let year: number | undefined
+    let isAdult = false
 
     if (db !== null) {
       const context = await loadPreResolveContext(db, request)
       anilistId = context.anilistId ?? anilistId
       title = context.title ?? title
       synonyms = context.synonyms
+      year = context.year
+      isAdult = context.isAdult
       if (
         context.episodeNeedsMetadata &&
         !this.enrichInFlight.has(request.malId)
@@ -309,6 +319,8 @@ export class ProviderRegistry {
       episodeNumber: request.episodeNumber,
       title,
       ...(synonyms.length > 0 ? { synonyms: [...synonyms] } : {}),
+      ...(year !== undefined ? { year } : {}),
+      ...(isAdult ? { isAdult: true } : {}),
     }
     const subtitleLookup: SubtitleProviderLookup = {
       malId: request.malId,
@@ -320,36 +332,38 @@ export class ProviderRegistry {
     const pending = new Set(this.providers.map((provider) => provider.id))
     let pendingSubtitleCount = this.subtitleProviders.length
     const contributing = new Map<string, number>()
-    const seenSubtitles = new Set<string>()
+    const seenNativeSubtitles = new Set<string>()
+    const seenExternalSubtitles = new Set<string>()
+    const nativeLanguages = new Set<string>()
     let sourcesPromoted = 0
-    let subtitlesPromoted = 0
     const collectedSources: NormalizedVideoSource[] = []
-    const collectedSubtitles: NormalizedSubtitleTrack[] = []
+    const collectedNativeSubtitles: NormalizedSubtitleTrack[] = []
+    const collectedExternalSubtitles: NormalizedSubtitleTrack[] = []
     let signaled = false
 
-    const snapshot = (): ResolveAndPromoteResult => ({
-      resolved: sourcesPromoted > 0,
-      sourcesPromoted,
-      subtitlesPromoted,
-      providers: [...contributing.entries()]
-        .sort((a, b) => a[1] - b[1])
-        .map(([id]) => id),
-      complete: pending.size === 0 && pendingSubtitleCount === 0,
-      pendingProviders: [...pending],
-      sources: [...collectedSources],
-      subtitles: [...collectedSubtitles],
-    })
-    exposeSnapshot(snapshot)
+    const effectiveSubtitles = (): NormalizedSubtitleTrack[] => [
+      ...collectedNativeSubtitles,
+      ...collectedExternalSubtitles.filter(
+        (track) => !nativeLanguages.has(track.language)
+      ),
+    ]
 
-    const collect = (
-      sources: NormalizedVideoSource[],
-      subtitles: NormalizedSubtitleTrack[]
-    ): void => {
-      collectedSources.push(...sources)
-      collectedSubtitles.push(...subtitles)
-      sourcesPromoted += sources.length
-      subtitlesPromoted += subtitles.length
+    const snapshot = (): ResolveAndPromoteResult => {
+      const subtitles = effectiveSubtitles()
+      return {
+        resolved: sourcesPromoted > 0,
+        sourcesPromoted,
+        subtitlesPromoted: subtitles.length,
+        providers: [...contributing.entries()]
+          .sort((a, b) => a[1] - b[1])
+          .map(([id]) => id),
+        complete: pending.size === 0 && pendingSubtitleCount === 0,
+        pendingProviders: [...pending],
+        sources: [...collectedSources],
+        subtitles,
+      }
     }
+    exposeSnapshot(snapshot)
 
     const warn = (label: string, error: unknown): void => {
       console.warn(
@@ -370,13 +384,18 @@ export class ProviderRegistry {
           Promise.resolve().then(() => provider.resolveEpisode(lookup))
         )
         sources = dedupeSources(result.sources)
-        subtitles = dedupeSubtitles(result.subtitles, seenSubtitles)
+        subtitles = dedupeSubtitles(result.subtitles, seenNativeSubtitles)
       } catch (error) {
         if (!(error instanceof ProviderDeadlineError)) {
           warn(provider.id, error)
         }
       }
-      collect(sources, subtitles)
+      collectedSources.push(...sources)
+      sourcesPromoted += sources.length
+      for (const track of subtitles) {
+        collectedNativeSubtitles.push(track)
+        nativeLanguages.add(track.language)
+      }
       pending.delete(provider.id)
       if (sources.length > 0) {
         contributing.set(provider.id, index)
@@ -399,13 +418,13 @@ export class ProviderRegistry {
             provider.resolveSubtitles(subtitleLookup)
           )
         )
-        subtitles = dedupeSubtitles(tracks, seenSubtitles)
+        subtitles = dedupeSubtitles(tracks, seenExternalSubtitles)
       } catch (error) {
         if (!(error instanceof ProviderDeadlineError)) {
           warn(`${provider.id} subtitles`, error)
         }
       }
-      collect([], subtitles)
+      collectedExternalSubtitles.push(...subtitles)
       pendingSubtitleCount -= 1
     }
 

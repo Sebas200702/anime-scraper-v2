@@ -16,6 +16,8 @@ export interface VideoProviderLookup {
   readonly episodeNumber: number
   readonly title?: string
   readonly synonyms?: readonly string[]
+  readonly year?: number | null
+  readonly isAdult?: boolean
   readonly preferredAudio?: readonly VideoAudioTrack[]
 }
 

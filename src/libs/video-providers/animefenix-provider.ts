@@ -1,5 +1,5 @@
 import { orderEmbeds, resolveEmbed } from './embed-resolvers.js'
-import { createRoutedFetch } from './provider-routes.js'
+import { createImpitFetch } from './impit-fetch.js'
 import { spanishSourceLanguages } from './source-languages.js'
 import {
   type SlugCandidate,
@@ -238,9 +238,9 @@ export class AnimeFenixProvider implements VideoSourceProvider {
       /\/+$/,
       ''
     )
-    this.fetchImpl = options.fetchImpl ?? createRoutedFetch('animefenix')
-    this.embedFetchImpl =
-      options.embedFetchImpl ?? options.fetchImpl ?? globalThis.fetch
+    const defaultFetch = options.fetchImpl ?? createImpitFetch()
+    this.fetchImpl = defaultFetch
+    this.embedFetchImpl = options.embedFetchImpl ?? defaultFetch
     this.timeoutMs = options.timeoutMs ?? DEFAULT_TIMEOUT_MS
   }
 
