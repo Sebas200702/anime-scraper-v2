@@ -1,4 +1,5 @@
 import { normalizeTitle } from '../video-providers/spanish-slug-match.js'
+import { isNovelMediaType } from './media-format.js'
 
 export interface MangaTitleCandidate {
   readonly ref: string
@@ -102,7 +103,7 @@ const resolveAmbiguity = <T extends MangaTitleCandidate>(
     if (byYear.length === 1) return byYear[0]
   }
 
-  if (type?.trim().toLowerCase() === 'light_novel') {
+  if (isNovelMediaType(type)) {
     const lnOnly = pool.filter((candidate) =>
       /(?:\((?:ln|light\s+novel|novela\s+ligera)\)|\[(?:ln|light\s+novel|novela\s+ligera)\])/i.test(
         candidate.title
@@ -132,8 +133,7 @@ export const pickMangaMatch = <T extends MangaTitleCandidate>(
   const wantedStripped = new Set<string>()
   const allowedVariants = new Set<string>()
   const normalizedType = options.type?.trim().toLowerCase()
-  const isNovelLookup =
-    normalizedType === 'novel' || normalizedType === 'light_novel'
+  const isNovelLookup = isNovelMediaType(options.type)
   if (normalizedType === 'one_shot' || normalizedType === 'oneshot') {
     allowedVariants.add('one shot')
     allowedVariants.add('oneshot')
