@@ -278,6 +278,31 @@ describe('POST /v1/resolve-manga-pages', () => {
     })
   })
 
+  test('returns format text and paragraphs for light novel chapters', async () => {
+    const { handler } = build({
+      pages: {
+        format: 'text',
+        pages: [],
+        text: ['Paragraph one.', 'Paragraph two.'],
+      },
+    })
+    const response = await handler(
+      post(
+        '/v1/resolve-manga-pages',
+        { provider: 'ranobelib', ref: 'r' },
+        SECRET
+      )
+    )
+    expect(response.status).toBe(200)
+    expect(await response.json()).toEqual({
+      resolved: true,
+      format: 'text',
+      pages: [],
+      text: ['Paragraph one.', 'Paragraph two.'],
+      pageCount: 2,
+    })
+  })
+
   test('resolved false with no pages when nothing is found', async () => {
     const { handler } = build({ pages: undefined })
     const response = await handler(

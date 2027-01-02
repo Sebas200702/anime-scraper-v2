@@ -10,6 +10,14 @@
 export interface MangaLookup {
   readonly malId: number
   readonly anilistId?: number
+  readonly mangadexId?: string
+  readonly mangaupdatesId?: number
+  readonly mangabakaId?: number
+  readonly year?: number
+  readonly type?: string
+  readonly status?: string
+  readonly expectedChapters?: number
+  readonly isAdult?: boolean
   /** Primary title first, then English/Japanese titles and synonyms. */
   readonly titles: readonly string[]
 }
@@ -37,14 +45,29 @@ export interface RawMangaChapter {
   readonly external?: boolean
 }
 
+import type { MangaContentFormat, MangaMediaKind } from './media-format.js'
+
+export type { MangaContentFormat, MangaMediaKind }
+
 export interface MangaPages {
+  readonly format?: MangaContentFormat
   readonly pages: readonly { readonly url: string }[]
+  /** Prose paragraphs for `text`-format sources (e.g. light novels). */
+  readonly text?: readonly string[]
   /** Headers the image fetch needs (e.g. `Referer`). */
   readonly headers?: Readonly<Record<string, string>>
 }
 
 export interface MangaSourceProvider {
   readonly id: string
+  /** Content format served by this provider; defaults to `'images'`. */
+  readonly contentFormat?: MangaContentFormat
+  /**
+   * Media kinds this provider can safely serve (`'comic'`, `'novel'`).
+   * When omitted, derived from `contentFormat`: `'text'` -> `['novel']`,
+   * `'images'` -> `['comic']`.
+   */
+  readonly supportedMediaKinds?: readonly MangaMediaKind[]
   /** Canonical BCP-47 languages this provider can serve. */
   readonly languages: readonly string[]
   search(lookup: MangaLookup): Promise<MangaSeriesRef | undefined>
@@ -93,4 +116,6 @@ export interface MangaResolveResult {
 export interface MangaResolveHandle {
   readonly first: Promise<MangaResolveResult>
   readonly full: Promise<MangaResolveResult>
+  /** Live snapshot: includes providers that settled after `first` resolved. */
+  current?(): MangaResolveResult
 }

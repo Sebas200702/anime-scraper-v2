@@ -1,8 +1,10 @@
-import { createProviderFetch } from '../video-providers/provider-proxy.js'
-import { BROWSER_USER_AGENT } from './constants.js'
-import { asRecord, asString, fetchJson } from './http.js'
+import { asRecord, asString } from './http.js'
+import { createMemoryStore } from './kv-store.js'
+import type { KeyValueStore } from './kv-store.js'
+import { isNovelMediaType } from './media-format.js'
 import { guardProvider } from './run-provider.js'
-import { pickMangaMatch } from './title-match.js'
+import { SiteClient, isSourceEnabled } from './site-client.js'
+import { pickMangaMatch, selectSearchTitles } from './title-match.js'
 import type {
   MangaLookup,
   MangaPages,
@@ -21,6 +23,9 @@ const SAFE_ID = /^[A-Za-z0-9._-]{1,200}$/
 
 export interface ManhwaWebProviderOptions {
   readonly fetchImpl?: typeof fetch
+  readonly enabled?: boolean
+  readonly store?: KeyValueStore
+  readonly intervalMs?: number
 }
 
 /**
@@ -29,41 +34,72 @@ export interface ManhwaWebProviderOptions {
  */
 export class ManhwaWebProvider implements MangaSourceProvider {
   readonly id = MANHWAWEB_ID
-  readonly languages = [LANGUAGE]
-  private readonly fetchImpl: typeof fetch
+  readonly supportedMediaKinds = ['comic', 'novel'] as const
+  readonly languages: readonly string[]
+  private readonly enabled: boolean
+  private readonly client: SiteClient
 
   constructor(options: ManhwaWebProviderOptions = {}) {
-    this.fetchImpl = options.fetchImpl ?? createProviderFetch()
-  }
-
-  private get(path: string): Promise<unknown> {
-    return fetchJson(`${API}${path}`, {
-      fetchImpl: this.fetchImpl,
+    this.enabled = options.enabled ?? isSourceEnabled('MANHWAWEB')
+    this.languages = this.enabled ? [LANGUAGE] : []
+    this.client = new SiteClient({
+      id: MANHWAWEB_ID,
+      fetchImpl: options.fetchImpl,
+      store:
+        options.store ?? (options.fetchImpl ? createMemoryStore() : undefined),
+      intervalMs: options.intervalMs ?? (options.fetchImpl ? 0 : undefined),
       headers: {
-        'user-agent': BROWSER_USER_AGENT,
         referer: SITE,
         origin: SITE.slice(0, -1),
       },
     })
   }
 
+  private get(path: string): Promise<unknown> {
+    return this.client.json(`${API}${path}`)
+  }
+
   search(lookup: MangaLookup): Promise<MangaSeriesRef | undefined> {
     return guardProvider(this.id, 'search', undefined, async () => {
-      for (const title of lookup.titles.slice(0, MAX_SEARCH_TITLES)) {
-        const query = new URLSearchParams({ buscar: title, page: '0' })
+      if (!this.enabled) return undefined
+      const wantNovel = isNovelMediaType(lookup.type)
+      for (const title of selectSearchTitles(lookup.titles, {
+        max: MAX_SEARCH_TITLES,
+        latinOnly: true,
+      })) {
+        const query = new URLSearchParams(
+          wantNovel
+            ? { buscar: title, page: '0', tipo: 'novela' }
+            : { buscar: title, page: '0' }
+        )
         const body = asRecord(await this.get(`/manhwa/library?${query}`))
         const entries = Array.isArray(body?.data) ? body.data : []
         const candidates = entries.flatMap((entry) => {
           const record = asRecord(entry)
           const id = asString(record?._id)
-          // The catalog mixes adult entries in; only explicit `no` passes.
-          if (id === undefined || record?._erotico !== 'no') return []
+          const entryTipo = asString(record?._tipo)?.trim().toLowerCase()
+          if (wantNovel ? entryTipo !== 'novela' : entryTipo === 'novela') {
+            return []
+          }
+          // The catalog mixes adult entries in; allow adult rows only when lookup.isAdult is true.
+          const isErotic = record?._erotico
+          if (
+            id === undefined ||
+            (lookup.isAdult === true
+              ? isErotic !== 'no' && isErotic !== 'si'
+              : isErotic !== 'no')
+          ) {
+            return []
+          }
           return [record?.the_real_name, record?.name_esp].flatMap((name) => {
             const value = asString(name)
             return value === undefined ? [] : [{ ref: id, title: value }]
           })
         })
-        const match = pickMangaMatch(candidates, lookup.titles)
+        const match = pickMangaMatch(candidates, lookup.titles, {
+          year: lookup.year,
+          type: lookup.type,
+        })
         if (match) return match
       }
       return undefined
@@ -75,7 +111,8 @@ export class ManhwaWebProvider implements MangaSourceProvider {
     languages: readonly string[]
   ): Promise<readonly RawMangaChapter[]> {
     return guardProvider(this.id, 'listChapters', [], async () => {
-      if (!languages.includes(LANGUAGE) || !SAFE_ID.test(series.ref)) return []
+      if (!this.enabled || !languages.includes(LANGUAGE) || !SAFE_ID.test(series.ref))
+        return []
       const body = asRecord(
         await this.get(`/manhwa/see/${encodeURIComponent(series.ref)}`)
       )
@@ -83,7 +120,14 @@ export class ManhwaWebProvider implements MangaSourceProvider {
       return entries.flatMap((entry): RawMangaChapter[] => {
         const record = asRecord(entry)
         const number = record?.chapter
-        const ref = asString(record?.link)?.split('/').pop()
+        const versions = Array.isArray(record?.versions) ? record.versions : []
+        const latestVersionLink = versions
+          .map((version) => asString(asRecord(version)?.link))
+          .filter((link): link is string => link !== undefined && link !== '')
+          .at(-1)
+        const ref = (latestVersionLink ?? asString(record?.link))
+          ?.split('/')
+          .pop()
         if (typeof number !== 'number' || ref === undefined) return []
         if (!SAFE_ID.test(ref)) return []
         return [{ language: LANGUAGE, number: String(number), ref }]
@@ -93,7 +137,7 @@ export class ManhwaWebProvider implements MangaSourceProvider {
 
   getPages(ref: string): Promise<MangaPages | undefined> {
     return guardProvider(this.id, 'getPages', undefined, async () => {
-      if (!SAFE_ID.test(ref)) return undefined
+      if (!this.enabled || !SAFE_ID.test(ref)) return undefined
       const body = asRecord(
         await this.get(`/chapters/see_new/${encodeURIComponent(ref)}`)
       )

@@ -1,4 +1,5 @@
 import { canonicalizeLanguage } from '../languages/canonical.js'
+import { isYearLabel } from '../manga-metadata/year-label.js'
 import { parseChapterNumber } from './chapter-number.js'
 import {
   MANGA_PROVIDER_CHAIN,
@@ -108,4 +109,77 @@ export const normalizeChapters = (
       sources: normalized,
     }
   })
+}
+
+export interface MangaMetadataGuard {
+  readonly status?: string
+  readonly expectedChapters?: number
+  /** True when the provider matched by exact external ID (e.g. mangadexId). */
+  readonly trustedSeries?: boolean
+}
+
+export interface MetadataFilterResult {
+  readonly chapters: NormalizedMangaChapter[]
+  readonly rejectedSeries: boolean
+}
+
+/**
+ * Drops year-typed phantom chapters (`2019` right after chapter `72`) and,
+ * for finished series with a known chapter count, rejects homonym
+ * wrong-series collisions and caps far-out-of-range outlier chapters.
+ */
+export const filterChaptersByMetadata = (
+  chapters: readonly NormalizedMangaChapter[],
+  guard: MangaMetadataGuard
+): MetadataFilterResult => {
+  if (chapters.length === 0) return { chapters: [], rejectedSeries: false }
+
+  const byLanguage = new Map<string, NormalizedMangaChapter[]>()
+  for (const chapter of chapters) {
+    const group = byLanguage.get(chapter.language)
+    if (group === undefined) byLanguage.set(chapter.language, [chapter])
+    else group.push(chapter)
+  }
+
+  const afterYearFilter: NormalizedMangaChapter[] = []
+  for (const group of byLanguage.values()) {
+    group.sort((a, b) => Number(a.number) - Number(b.number))
+    let previous = 0
+    for (const chapter of group) {
+      const value = Number(chapter.number)
+      const knownInRange =
+        guard.expectedChapters !== undefined && guard.expectedChapters >= value
+      if (!knownInRange && isYearLabel(chapter.number, previous)) {
+        continue
+      }
+      previous = value
+      afterYearFilter.push(chapter)
+    }
+  }
+
+  const expected = guard.expectedChapters
+  if (
+    guard.status !== 'finished' ||
+    expected === undefined ||
+    !Number.isFinite(expected) ||
+    expected < 1
+  ) {
+    return { chapters: afterYearFilter, rejectedSeries: false }
+  }
+
+  let maxNum = 0
+  for (const chapter of afterYearFilter) {
+    const value = Number(chapter.number)
+    if (value > maxNum) maxNum = value
+  }
+
+  if (!guard.trustedSeries && maxNum > expected * 2 + 20) {
+    return { chapters: [], rejectedSeries: true }
+  }
+
+  const cap = expected + Math.max(10, Math.ceil(expected * 0.15))
+  const kept = afterYearFilter.filter(
+    (chapter) => Number(chapter.number) <= cap
+  )
+  return { chapters: kept, rejectedSeries: false }
 }

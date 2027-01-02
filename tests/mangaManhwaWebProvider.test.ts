@@ -118,4 +118,103 @@ describe('ManhwaWebProvider', () => {
     expect(calls).toHaveLength(0)
     expect(await provider.getPages('missing_1-1_01')).toBeUndefined()
   })
+
+  test('supports dual comic and novela catalogs without cross-contamination and prefers latest version link', async () => {
+    const novelId = 'iron-blood-novel_1752094484215'
+    const { fetchImpl, calls } = createMockFetch([
+      {
+        match: 'tipo=novela',
+        reply: () =>
+          Response.json({
+            data: [
+              {
+                _id: novelId,
+                _erotico: 'no',
+                _tipo: 'novela',
+                the_real_name: 'Iron Blood Sword Hound',
+              },
+              {
+                _id: 'comic-dupe_1',
+                _erotico: 'no',
+                _tipo: 'manhwa',
+                the_real_name: 'Iron Blood Sword Hound',
+              },
+            ],
+          }),
+      },
+      {
+        match: `${API}/manhwa/library?`,
+        reply: () =>
+          Response.json({
+            data: [
+              {
+                _id: novelId,
+                _erotico: 'no',
+                _tipo: 'novela',
+                the_real_name: 'Iron Blood Sword Hound',
+              },
+            ],
+          }),
+      },
+      {
+        match: `${API}/manhwa/see/${novelId}`,
+        reply: () =>
+          Response.json({
+            _tipo: 'novela',
+            chapters: [
+              {
+                chapter: 1,
+                link: `https://manhwaweb.com/leer/${novelId}-1_01`,
+                versions: [
+                  { link: `https://manhwaweb.com/leer/${novelId}-1_02` },
+                ],
+              },
+            ],
+          }),
+      },
+      {
+        match: `${API}/chapters/see_new/${novelId}-1_02`,
+        reply: () =>
+          Response.json({
+            img: [`https://img2mw.xyz/manhwas/${novelId}/chapter_1/001.webp`],
+          }),
+      },
+    ])
+
+    const provider = new ManhwaWebProvider({ fetchImpl })
+    expect(provider.supportedMediaKinds).toEqual(['comic', 'novel'])
+
+    // Comic lookup skips `_tipo: 'novela'` rows.
+    expect(
+      await provider.search({
+        malId: 1,
+        type: 'manhwa',
+        titles: ['Iron Blood Sword Hound'],
+      })
+    ).toBeUndefined()
+
+    // Novel lookup sends `tipo=novela` and matches only `_tipo: 'novela'`.
+    const novelHit = await provider.search({
+      malId: 2,
+      type: 'light_novel',
+      titles: ['Iron Blood Sword Hound'],
+    })
+    expect(novelHit).toEqual({ ref: novelId, title: 'Iron Blood Sword Hound' })
+    const novelSearchUrl = new URL(calls[1]?.url ?? '')
+    expect(novelSearchUrl.searchParams.get('tipo')).toBe('novela')
+
+    // Latest version link (`_02`) beats stale top-level link (`_01`).
+    const chapters = await provider.listChapters(novelHit!, ['es'])
+    expect(chapters).toEqual([
+      { language: 'es', number: '1', ref: `${novelId}-1_02` },
+    ])
+
+    const pages = await provider.getPages(`${novelId}-1_02`)
+    expect(pages).toEqual({
+      pages: [
+        { url: `https://img2mw.xyz/manhwas/${novelId}/chapter_1/001.webp` },
+      ],
+      headers: { Referer: 'https://manhwaweb.com/' },
+    })
+  })
 })

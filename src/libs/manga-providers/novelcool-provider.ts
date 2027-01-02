@@ -42,6 +42,7 @@ export interface NovelCoolProviderOptions {
  */
 export class NovelCoolProvider implements MangaSourceProvider {
   readonly id = NOVELCOOL_ID
+  readonly contentFormat = 'images' as const
   readonly languages: readonly string[]
   private readonly enabled: boolean
   private readonly client: NovelCoolClient

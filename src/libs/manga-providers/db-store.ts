@@ -1,6 +1,8 @@
 import { eq, sql } from 'drizzle-orm'
 import { manga, mangaTitleSynonym } from '../../schemas/manga.js'
 import { mangaChapter, mangaChapterSource } from '../../schemas/mangaChapter.js'
+import { mangaExternalIds } from '../../schemas/mangaExternal.js'
+import { mangaPublicationInfo } from '../../schemas/mangaMetadata.js'
 import { db as defaultDb } from '../db.js'
 import type { MangaStore } from './registry.js'
 import type { NormalizedMangaChapter } from './types.js'
@@ -31,6 +33,11 @@ export const createMangaDbStore = (db: Db = defaultDb): MangaStore => ({
         title: manga.title,
         titleEnglish: manga.titleEnglish,
         titleJapanese: manga.titleJapanese,
+        year: manga.year,
+        type: manga.type,
+        status: manga.status,
+        chapters: manga.chapters,
+        isAdult: manga.isAdult,
       })
       .from(manga)
       .where(eq(manga.malId, malId))
@@ -49,9 +56,96 @@ export const createMangaDbStore = (db: Db = defaultDb): MangaStore => ({
       if (!isUndefinedTableError(error)) throw error
     }
 
+    let anilistId: number | undefined
+    let mangadexId: string | undefined
+    let mangaupdatesId: number | undefined
+    let mangabakaId: number | undefined
+    try {
+      const rows = await db
+        .select({
+          anilistId: mangaExternalIds.anilistId,
+          mangadexId: mangaExternalIds.mangadexId,
+          mangaupdatesId: mangaExternalIds.mangaupdatesId,
+          mangabakaId: mangaExternalIds.mangabakaId,
+        })
+        .from(mangaExternalIds)
+        .where(eq(mangaExternalIds.mangaId, malId))
+        .limit(1)
+      const ext = Array.isArray(rows) ? rows[0] : undefined
+      if (typeof ext?.anilistId === 'number' && ext.anilistId > 0) {
+        anilistId = ext.anilistId
+      }
+      if (typeof ext?.mangadexId === 'string' && ext.mangadexId.trim() !== '') {
+        mangadexId = ext.mangadexId.trim()
+      }
+      if (typeof ext?.mangaupdatesId === 'number' && ext.mangaupdatesId > 0) {
+        mangaupdatesId = ext.mangaupdatesId
+      }
+      if (typeof ext?.mangabakaId === 'number' && ext.mangabakaId > 0) {
+        mangabakaId = ext.mangabakaId
+      }
+    } catch (error) {
+      if (!isUndefinedTableError(error)) throw error
+    }
+
+    const chapterCandidates: number[] = []
+    if (
+      typeof row.chapters === 'number' &&
+      Number.isFinite(row.chapters) &&
+      row.chapters > 0
+    ) {
+      chapterCandidates.push(row.chapters)
+    }
+
+    try {
+      const rows = await db
+        .select({
+          latestChapter: mangaPublicationInfo.latestChapter,
+          totalChapters: mangaPublicationInfo.totalChapters,
+        })
+        .from(mangaPublicationInfo)
+        .where(eq(mangaPublicationInfo.mangaId, malId))
+        .limit(1)
+      const pub = Array.isArray(rows) ? rows[0] : undefined
+      if (
+        typeof pub?.totalChapters === 'number' &&
+        Number.isFinite(pub.totalChapters) &&
+        pub.totalChapters > 0
+      ) {
+        chapterCandidates.push(pub.totalChapters)
+      }
+      const latestNum =
+        pub?.latestChapter !== undefined && pub?.latestChapter !== null
+          ? Number(pub.latestChapter)
+          : Number.NaN
+      if (Number.isFinite(latestNum) && latestNum > 0) {
+        chapterCandidates.push(latestNum)
+      }
+    } catch (error) {
+      if (!isUndefinedTableError(error)) throw error
+    }
+
+    const expectedChapters =
+      chapterCandidates.length > 0 ? Math.max(...chapterCandidates) : undefined
+
     const titles = [row.title, row.titleEnglish, row.titleJapanese, ...synonyms]
     return {
       status: 'found',
+      ...(anilistId !== undefined ? { anilistId } : {}),
+      ...(mangadexId !== undefined ? { mangadexId } : {}),
+      ...(mangaupdatesId !== undefined ? { mangaupdatesId } : {}),
+      ...(mangabakaId !== undefined ? { mangabakaId } : {}),
+      ...(typeof row.year === 'number' && row.year > 0
+        ? { year: row.year }
+        : {}),
+      ...(typeof row.type === 'string' && row.type.trim() !== ''
+        ? { type: row.type }
+        : {}),
+      ...(typeof row.status === 'string' && row.status.trim() !== ''
+        ? { publicationStatus: row.status }
+        : {}),
+      ...(expectedChapters !== undefined ? { expectedChapters } : {}),
+      ...(typeof row.isAdult === 'boolean' ? { isAdult: row.isAdult } : {}),
       titles: titles.filter((title): title is string => Boolean(title)),
     }
   },

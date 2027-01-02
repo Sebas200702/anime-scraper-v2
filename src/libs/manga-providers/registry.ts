@@ -3,8 +3,11 @@ import {
   DEFAULT_MANGA_PROVIDER_DEADLINE_MS,
   SUPPORTED_MANGA_LANGUAGES,
 } from './constants.js'
-import { normalizeChapters } from './normalize.js'
+import { type KeyValueStore, createMemoryStore } from './kv-store.js'
+import { type MangaMediaKind, mediaKindForType } from './media-format.js'
+import { filterChaptersByMetadata, normalizeChapters } from './normalize.js'
 import { errorMessage, logProvider, withDeadline } from './run-provider.js'
+import { readSeriesCache, writeSeriesCache } from './series-cache.js'
 import type {
   MangaLookup,
   MangaPages,
@@ -21,6 +24,14 @@ export type MangaContextResult =
   | {
       readonly status: 'found'
       readonly anilistId?: number
+      readonly mangadexId?: string
+      readonly mangaupdatesId?: number
+      readonly mangabakaId?: number
+      readonly year?: number
+      readonly type?: string
+      readonly publicationStatus?: string
+      readonly expectedChapters?: number
+      readonly isAdult?: boolean
       /** Title, English/Japanese titles and synonyms from the DB. */
       readonly titles: readonly string[]
     }
@@ -38,6 +49,8 @@ export interface MangaStore {
 
 export interface MangaRegistryOptions {
   readonly providerDeadlineMs?: number
+  /** Shared cache backend for `(provider, malId) -> MangaSeriesRef`. */
+  readonly cacheStore?: KeyValueStore
 }
 
 const EMPTY_RESULT: MangaResolveResult = {
@@ -68,9 +81,22 @@ const resolveLanguages = (requested?: readonly string[]): string[] => {
   return [...new Set(codes)]
 }
 
+const providerSupportsKind = (
+  provider: MangaSourceProvider,
+  kind: MangaMediaKind
+): boolean => {
+  if (provider.supportedMediaKinds !== undefined) {
+    return provider.supportedMediaKinds.includes(kind)
+  }
+  return (provider.contentFormat ?? 'images') === 'text'
+    ? kind === 'novel'
+    : kind === 'comic'
+}
+
 export class MangaProviderRegistry {
   readonly providers: readonly MangaSourceProvider[]
   private readonly store: MangaStore
+  private readonly cacheStore: KeyValueStore
   private readonly providerDeadlineMs: number
 
   constructor(
@@ -80,6 +106,7 @@ export class MangaProviderRegistry {
   ) {
     this.providers = [...providers]
     this.store = store
+    this.cacheStore = options.cacheStore ?? createMemoryStore()
     this.providerDeadlineMs =
       options.providerDeadlineMs !== undefined && options.providerDeadlineMs > 0
         ? options.providerDeadlineMs
@@ -124,7 +151,10 @@ export class MangaProviderRegistry {
       resolveFirst = resolve
       rejectFirst = reject
     })
-    const full = this.runResolve(request, resolveFirst).then(
+    let current = (): MangaResolveResult => EMPTY_RESULT
+    const full = this.runResolve(request, resolveFirst, (read) => {
+      current = read
+    }).then(
       (result) => {
         resolveFirst(result)
         return result
@@ -136,12 +166,13 @@ export class MangaProviderRegistry {
     )
     first.catch(() => undefined)
     full.catch(() => undefined)
-    return { first, full }
+    return { first, full, current: () => current() }
   }
 
   private async runResolve(
     request: MangaResolveRequest,
-    signalFirst: (result: MangaResolveResult) => void
+    signalFirst: (result: MangaResolveResult) => void,
+    exposeSnapshot: (read: () => MangaResolveResult) => void
   ): Promise<MangaResolveResult> {
     const context = await this.store.loadContext(request.malId)
     if (context.status === 'missing') return EMPTY_RESULT
@@ -151,6 +182,24 @@ export class MangaProviderRegistry {
       ...((request.anilistId ?? context.anilistId) !== undefined
         ? { anilistId: request.anilistId ?? context.anilistId }
         : {}),
+      ...(context.mangadexId !== undefined
+        ? { mangadexId: context.mangadexId }
+        : {}),
+      ...(context.mangaupdatesId !== undefined
+        ? { mangaupdatesId: context.mangaupdatesId }
+        : {}),
+      ...(context.mangabakaId !== undefined
+        ? { mangabakaId: context.mangabakaId }
+        : {}),
+      ...(context.year !== undefined ? { year: context.year } : {}),
+      ...(context.type !== undefined ? { type: context.type } : {}),
+      ...(context.publicationStatus !== undefined
+        ? { status: context.publicationStatus }
+        : {}),
+      ...(context.expectedChapters !== undefined
+        ? { expectedChapters: context.expectedChapters }
+        : {}),
+      ...(context.isAdult !== undefined ? { isAdult: context.isAdult } : {}),
       titles: uniqueTitles([
         request.title,
         ...context.titles,
@@ -159,8 +208,11 @@ export class MangaProviderRegistry {
     }
     const languages = resolveLanguages(request.languages)
     const wanted = new Set(languages)
-    const eligible = this.providers.filter((provider) =>
-      provider.languages.some((language) => wanted.has(language))
+    const targetKind = mediaKindForType(lookup.type)
+    const eligible = this.providers.filter(
+      (provider) =>
+        providerSupportsKind(provider, targetKind) &&
+        provider.languages.some((language) => wanted.has(language))
     )
 
     const pending = new Set(eligible.map(({ id }) => id))
@@ -181,12 +233,21 @@ export class MangaProviderRegistry {
       pendingProviders: [...pending],
       languages: [...promotedLanguages].sort(),
     })
+    exposeSnapshot(snapshot)
 
     const gather = async (
       provider: MangaSourceProvider
     ): Promise<readonly RawMangaChapter[]> => {
-      const series = await provider.search(lookup)
-      if (series === undefined) return []
+      let series = await readSeriesCache(
+        this.cacheStore,
+        provider.id,
+        lookup.malId
+      )
+      if (series === undefined) {
+        series = await provider.search(lookup)
+        if (series === undefined) return []
+        await writeSeriesCache(this.cacheStore, provider.id, lookup.malId, series)
+      }
       const served = languages.filter((language) =>
         provider.languages.includes(language)
       )
@@ -209,6 +270,22 @@ export class MangaProviderRegistry {
           [{ provider: provider.id, chapters: raw }],
           wanted
         )
+        const checked = filterChaptersByMetadata(chapters, {
+          status: lookup.status,
+          expectedChapters: lookup.expectedChapters,
+          trustedSeries:
+            provider.id === 'mangadex' && Boolean(lookup.mangadexId),
+        })
+        if (checked.rejectedSeries) {
+          logProvider('warn', 'series_chapter_mismatch', {
+            provider: provider.id,
+            malId: request.malId,
+            expectedChapters: lookup.expectedChapters,
+          })
+          chapters = []
+        } else {
+          chapters = checked.chapters
+        }
       } catch (error) {
         logProvider('warn', 'provider_failed', {
           provider: provider.id,

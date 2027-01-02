@@ -228,16 +228,23 @@ const createPagesRoute = (
     try {
       const { provider, ref, language } = parsed.value
       const result = await resolvePages(provider, ref, language)
-      if (result === undefined || result.pages.length === 0) {
+      const hasPages = result !== undefined && result.pages.length > 0
+      const hasText =
+        result !== undefined &&
+        result.text !== undefined &&
+        result.text.length > 0
+      if (result === undefined || (!hasPages && !hasText)) {
         return json({ resolved: false, pages: [], pageCount: 0 })
       }
       return json({
         resolved: true,
+        ...(result.format !== undefined ? { format: result.format } : {}),
         pages: result.pages.map(({ url }) => ({ url })),
+        ...(result.text !== undefined ? { text: [...result.text] } : {}),
         ...(result.headers !== undefined
           ? { headers: { ...result.headers } }
           : {}),
-        pageCount: result.pages.length,
+        pageCount: hasPages ? result.pages.length : (result.text?.length ?? 0),
       })
     } catch (error) {
       return json({ error: errorMessage(error) }, resolveErrorStatus(error))
@@ -262,7 +269,9 @@ export const createMangaRoutes = (
       createPagesRoute(
         checkEmpty(
           options.resolvePages,
-          (result) => result === undefined || result.pages.length === 0
+          (result) =>
+            result === undefined ||
+            (result.pages.length === 0 && (result.text?.length ?? 0) === 0)
         ),
         options
       )
