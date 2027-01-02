@@ -4,7 +4,7 @@ import type { Signal } from './group.js'
 import { norm, tokens } from './titles.js'
 
 /** Parts of one news: a trailer brings date, cast and song. */
-const SOFT = new Set<NewsEvent>([
+export const SOFT = new Set<NewsEvent>([
   'premiere',
   'trailer',
   'cast',
@@ -30,10 +30,22 @@ const contains = (a: string, b: string) => {
 const same = (a: string, b: string) =>
   [...words(a)].sort().join() === [...words(b)].sort().join()
 
+/** "Ruri Dragon" and "RuriDragon", even inside a longer name. */
+const joined = (a: string, b: string) => {
+  const [x, y] = [[...words(a)], [...words(b)]]
+  const glued = x.join('')
+  if (glued.length < 8 || x.length > 2) return false
+  if (x.length === 2) return y.includes(glued)
+  return y.some((part, i) => part + y[i + 1] === glued)
+}
+
 const sameWork = (a: Signal, b: Signal) =>
   a.entities.some((e) => b.entities.includes(e)) ||
   (a.works ?? []).some((w) =>
-    (b.works ?? []).some((v) => w === v || same(w, v) || contains(w, v))
+    (b.works ?? []).some(
+      (v) =>
+        w === v || same(w, v) || contains(w, v) || joined(w, v) || joined(v, w)
+    )
   )
 
 const volume = (title: string) => /\bvolume (\d+)\b/.exec(norm(title))?.[1]

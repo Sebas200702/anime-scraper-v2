@@ -134,32 +134,98 @@ describe.skipIf(!RUN)('news (Postgres)', () => {
   const storyOf = async (path: string) =>
     (await signals()).find((r) => r.url === `${host}/${path}`)!
 
+  const reset = async () => {
+    await db.execute(sql`DELETE FROM news_article WHERE slug LIKE 'news-test%'`)
+    await db.execute(sql`DELETE FROM news_story WHERE id IN
+      (SELECT story_id FROM news_signal WHERE url LIKE ${`${host}%`})`)
+    await db.execute(sql`DELETE FROM news_signal WHERE url LIKE ${`${host}%`}`)
+  }
+
+  const stored = async (path: string) =>
+    (
+      await db.execute(sql`SELECT title, story_id FROM news_signal
+        WHERE url = ${`${host}/${path}`}`)
+    ).rows[0] as { title: string; story_id: number | null }
+
+  const stories = async () =>
+    (await db.execute(sql`SELECT id, type FROM news_story ORDER BY id`)).rows
+
+  const close = async (path: string, state: string) => {
+    const { story_id } = await stored(path)
+    await article(
+      story_id!,
+      state === 'approved' ? 'draft' : state,
+      `news-test-${state}`
+    )
+    if (state === 'approved')
+      await db.execute(sql`UPDATE news_article SET approved_at = now()
+        WHERE story_id = ${story_id}`)
+    return story_id!
+  }
+
   test.each(['published', 'discarded', 'approved'])(
-    'una historia con artículo %s no recibe señales nuevas',
+    'a news told by a %s story is stored with no story',
     async (state) => {
-      await db.execute(
-        sql`DELETE FROM news_article WHERE slug LIKE 'news-test%'`
-      )
-      await db.execute(
-        sql`DELETE FROM news_signal WHERE url LIKE ${`${host}%`}`
-      )
+      await reset()
       await save('ann', item('p1'))
-      const old = await storyOf('p1')
-      await article(
-        old.story_id,
-        state === 'approved' ? 'draft' : state,
-        `news-test-${state}`
-      )
-      if (state === 'approved')
-        await db.execute(sql`UPDATE news_article SET approved_at = now()
-          WHERE story_id = ${old.story_id}`)
-      const before = await db.execute(sql`SELECT * FROM news_article`)
-      await save('mal', item('p2'))
-      expect((await storyOf('p2')).story_id).not.toBe(old.story_id)
-      const after = await db.execute(sql`SELECT * FROM news_article`)
-      expect(after.rows).toEqual(before.rows)
+      const old = await close('p1', state)
+      const snapshot = async () => ({
+        articles: (await db.execute(sql`SELECT * FROM news_article`)).rows,
+        stories: await stories(),
+        links: await entities(old),
+      })
+      const before = await snapshot()
+      const log = spyOn(console, 'log')
+      try {
+        await save('mal', item('p2'))
+        expect((await stored('p2')).story_id).toBeNull()
+        expect(await snapshot()).toEqual(before)
+        expect(log.mock.calls).toEqual([
+          [`news: mal ${host}/p2 already told in story ${old}`],
+        ])
+        // Read again: still stored once, with no story, and not logged.
+        await save('mal', item('p2', { title: 'Another Title' }))
+        expect(await stored('p2')).toEqual({
+          title: 'Another Title',
+          story_id: null,
+        })
+        expect(await stories()).toEqual(before.stories)
+        expect(log.mock.calls).toHaveLength(1)
+      } finally {
+        log.mockRestore()
+      }
     }
   )
+
+  test('a second trailer a day later opens its own story', async () => {
+    await reset()
+    const facts = { events: ['trailer'], eventWork: 'Zzyzx' }
+    await save('ann', item('t1', { facts }))
+    const old = await close('t1', 'published')
+    const publishedAt = new Date('2026-12-27T11:00:00Z')
+    await save('mal', item('t2', { facts, publishedAt }))
+    const { story_id } = await stored('t2')
+    expect(story_id).not.toBeNull()
+    expect(story_id).not.toBe(old)
+  })
+
+  test('an open match comes before a closed one that scores higher', async () => {
+    await reset()
+    await save('ann', item('o1'))
+    await close('o1', 'published')
+    const open = (
+      await db.execute(
+        sql`INSERT INTO news_story (type) VALUES ('trailer') RETURNING id`
+      )
+    ).rows[0]!.id
+    await db.execute(sql`INSERT INTO news_signal
+      (source_id, source_name, url, title, published_at, story_id)
+      VALUES ('animeCorner', 'c', ${`${host}/o2`},
+        'Zzyzx Lighthouse Chronicle Trailer Reveals Online Today',
+        '2026-12-26T10:00:00Z', ${open})`)
+    await save('mal', item('o3'))
+    expect((await stored('o3')).story_id).toBe(open as number)
+  })
 
   test('una aprobación en curso no se salta', async () => {
     await db.execute(sql`DELETE FROM news_article WHERE slug LIKE 'news-test%'`)
@@ -181,7 +247,12 @@ describe.skipIf(!RUN)('news (Postgres)', () => {
     } finally {
       client.release()
     }
-    expect((await storyOf('r2')).story_id).not.toBe(old.story_id)
+    expect(
+      (
+        await db.execute(sql`SELECT story_id FROM news_signal
+          WHERE url = ${`${host}/r2`}`)
+      ).rows
+    ).toEqual([{ story_id: null }])
   })
 
   test('un item malo se salta sin perder el resto', async () => {

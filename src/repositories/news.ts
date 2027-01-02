@@ -9,16 +9,12 @@ import { newsFeed } from '../libs/news/feeds.js'
 import { factsAfter } from '../libs/news/stored.js'
 import type { CatalogIndex } from '../libs/news/titles.js'
 import { newsSignal } from '../schemas/newsSignal.js'
-import type {
-  NewsEvent,
-  NewsFacts,
-  NewsFeedResult,
-  NewsItem,
-} from '../types/news.js'
+import type { NewsFacts, NewsFeedResult, NewsItem } from '../types/news.js'
 import { sanitizeError } from '../utils/sanitizeError.js'
 import { catalogIndex } from './news/catalog.js'
 import { linksFor } from './news/links.js'
-import { describeStory, storyFor, worksOf } from './news/stories.js'
+import { signalOf } from './news/signalOf.js'
+import { describeStory, logTold, storyFor } from './news/stories.js'
 import type { Tx } from './news/tx.js'
 import { invalidItem } from './news/validate.js'
 import { taskRepository } from './tasks.js'
@@ -55,26 +51,15 @@ const insert = async (
   const facts: NewsFacts = { ...item.facts }
   if (malIds.length) facts.malIds = malIds
   if (candidates.length) facts.candidates = candidates
-  const { events, eventSeason, eventWork } = item.facts
-  const storyId = await storyFor(
+  const placed = await storyFor(
     tx,
-    {
-      sourceId: feed,
-      type: item.type,
-      title: item.title,
-      entities: links.map((l) => `${l.type}:${l.id}`),
-      events: events as NewsEvent[] | undefined,
-      season: eventSeason as string | undefined,
-      works: worksOf(
-        eventWork as string | undefined,
-        index,
-        item.facts.eventAliases as string[] | undefined
-      ),
-    },
+    signalOf(feed, item, links, index),
     item.publishedAt ?? new Date(),
     index
   )
-  await describeStory(tx, storyId, item.type, links)
+  // Already told: kept so the URL stays known, and the story left as it is.
+  const storyId = 'storyId' in placed ? placed.storyId : null
+  if (storyId !== null) await describeStory(tx, storyId, item.type, links)
   await tx.insert(newsSignal).values({
     sourceId: feed,
     sourceName: newsFeed(feed)?.name ?? feed,
@@ -84,6 +69,7 @@ const insert = async (
     facts: capFacts(facts),
     storyId,
   })
+  if ('toldIn' in placed) logTold(feed, item.url, placed.toldIn)
 }
 
 // `|| 0`: sin fecha o con una inválida (NaN) no descuadra el orden del resto.
